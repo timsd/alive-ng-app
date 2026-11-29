@@ -277,7 +277,7 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
-server.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, () => {
   console.log(`[alive-api] Always-on Unified API listening on :${PORT} (${ROUTES.length} routes)`);
   // Pre-warm Paystack config & FX cache immediately on boot
   paystackPaymentsHandler({
