@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../../config/appwrite_backend_config.dart';
 import '../../constants/app_constants.dart';
 import '../../models/donation_models.dart';
+import '../../services/always_on_api_client.dart';
 import '../../services/appwrite_client.dart';
 import '../../services/donation_service.dart';
 import '../../utils/error_handler.dart';
@@ -53,25 +54,20 @@ class _PaymentCallbackScreenState extends State<PaymentCallbackScreen> {
     try {
       Map<String, dynamic>? resultPayload;
 
-      // 1. First attempt via Appwrite Functions SDK
+      // 1. First attempt via Always-On API (automatic fallback to Appwrite Functions SDK)
       try {
-        final functions = Functions(appwriteClient);
-        final execution = await functions.createExecution(
-          functionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
-          body: jsonEncode({
+        final resp = await AlwaysOnApiClient.instance.post(
+          path: '/api/paystack',
+          fallbackFunctionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
+          body: {
             'action': 'verify_transaction',
             'reference': ref,
-          }),
-          xasync: false,
-          method: appwrite_enums.ExecutionMethod.pOST,
+          },
+          timeout: const Duration(seconds: 18),
         );
 
-        final bodyStr = execution.responseBody.trim();
-        if (bodyStr.isNotEmpty) {
-          final decoded = jsonDecode(bodyStr);
-          if (decoded is Map<String, dynamic>) {
-            resultPayload = decoded;
-          }
+        if (resp.data.isNotEmpty) {
+          resultPayload = resp.data;
         }
       } catch (_) {
         // Fallback to direct HTTP

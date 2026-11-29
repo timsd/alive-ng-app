@@ -135,6 +135,9 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
     _loadSelectedProject();
     _loadProjects();
     _fetchExchangeRate();
+    // Pre-warm payment gateway immediately on opening Donate so tapping
+    // "Donate" launches Paystack checkout with zero cold-start delay.
+    PaymentService().initialize().catchError((_) {});
   }
 
   double _exchangeRate = ExchangeRateService.fallbackRate;

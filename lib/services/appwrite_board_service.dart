@@ -6,6 +6,7 @@ import 'package:appwrite/appwrite.dart';
 import '../config/appwrite_backend_config.dart';
 import 'appwrite_client.dart';
 import '../utils/app_exception.dart';
+import '../utils/display_name_utils.dart';
 import '../utils/docx_report_generator.dart';
 import '../utils/logger.dart';
 
@@ -334,8 +335,8 @@ class AppwriteBoardService {
       final fallbackLoc = [city, state].where((s) => s.isNotEmpty).join(', ');
 
       return DocxSenderDetails(
-        name: pick(['full_name', 'fullName', 'display_name', 'displayName', 'name']),
-        chapter: pick(['chapter', 'chapter_name', 'chapterName']),
+        name: extractProfileDisplayName(data),
+        chapter: pick(['local_chapter', 'chapter', 'chapter_name', 'chapterName']),
         location: pick(['location', 'address']).isNotEmpty
             ? pick(['location', 'address'])
             : fallbackLoc,

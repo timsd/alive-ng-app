@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
+import '../../../utils/display_name_utils.dart';
+import '../../../widgets/user_avatar.dart';
 
 /// Bottom sheet widget for moderating a specific conference participant
 /// (promoting to host/co-host, muting, lowering hand, granting screen share, removing).
@@ -47,10 +49,11 @@ class MeetingParticipantActionsSheet extends StatelessWidget {
   }
 
   String _formatParticipantName(ParticipantInfo p) {
-    if (p.name.isNotEmpty && !p.name.startsWith('user_') && !p.name.startsWith('guest_')) {
-      return p.name;
-    }
-    return 'Participant (${p.identity.length > 5 ? p.identity.substring(0, 5) : p.identity})';
+    return sanitizeDisplayName(
+      p.name,
+      identity: p.identity,
+      fallback: 'ALIVE Member',
+    );
   }
 
   @override
@@ -95,21 +98,11 @@ class MeetingParticipantActionsSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Row(
                 children: [
-                  CircleAvatar(
+                  UserAvatar(
+                    imageUrl: participant.avatarUrl,
+                    displayName: displayName,
                     radius: 22,
                     backgroundColor: const Color(0xFFD49B28),
-                    backgroundImage: (participant.avatarUrl != null && participant.avatarUrl!.isNotEmpty)
-                        ? NetworkImage(participant.avatarUrl!)
-                        : null,
-                    onBackgroundImageError: (participant.avatarUrl != null && participant.avatarUrl!.isNotEmpty)
-                        ? (_, __) {}
-                        : null,
-                    child: (participant.avatarUrl != null && participant.avatarUrl!.isNotEmpty)
-                        ? null
-                        : Text(
-                            displayName.isNotEmpty ? displayName[0].toUpperCase() : 'M',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

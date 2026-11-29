@@ -3,6 +3,17 @@ class AppwriteBackendConfig {
     'APPWRITE_ENDPOINT',
     defaultValue: 'https://api.alivenigeria.org/v1',
   );
+  /// Always-on Coolify Node API (`https://pay.alivenigeria.org`) serving
+  /// Payments, Paystack Webhooks, LiveKit Tokens/Broadcast, Google Auth, Push,
+  /// Email, and Account Deletion with zero sleep and zero serverless cold
+  /// starts. Automatically falls back to Appwrite Functions if unreachable.
+  static const String alwaysOnApiUrl = String.fromEnvironment(
+    'ALIVE_API_URL',
+    defaultValue: String.fromEnvironment(
+      'PAYMENT_API_URL',
+      defaultValue: 'https://pay.alivenigeria.org',
+    ),
+  );
   static const String projectId = String.fromEnvironment(
     'APPWRITE_PROJECT_ID',
     defaultValue: '6a3bef53002f5090dedf',

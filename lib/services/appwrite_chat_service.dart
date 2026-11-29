@@ -312,6 +312,14 @@ class AppwriteChatService extends ChangeNotifier {
           }
         } catch (_) {}
       }
+      if (senderAvatar.isEmpty) {
+        try {
+          final chatUser = await getChatUser(user.$id);
+          if (chatUser?.avatar != null && chatUser!.avatar!.trim().isNotEmpty) {
+            senderAvatar = chatUser.avatar!.trim();
+          }
+        } catch (_) {}
+      }
 
       final row = await _tables.createRow(
         databaseId: databaseId,

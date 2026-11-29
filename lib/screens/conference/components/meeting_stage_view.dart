@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/meeting_models.dart';
 import '../../../providers/appwrite_auth_provider.dart';
 import '../../../services/ports/meeting_gateway.dart';
+import '../../../widgets/user_avatar.dart';
 import '../../../widgets/voice_activity_bars.dart';
 
 String formatMeetingParticipantName(ParticipantInfo p) {
@@ -207,28 +208,18 @@ class MeetingVideoGridStage extends ConsumerWidget {
                           final effectiveAvatar = p.isLocal
                               ? (ref.watch(currentUserAvatarUrlProvider) ?? p.avatarUrl)
                               : p.avatarUrl;
-                          final hasAvatar = effectiveAvatar != null && effectiveAvatar.isNotEmpty;
 
                           return Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              CircleAvatar(
+                              UserAvatar(
+                                imageUrl: effectiveAvatar,
+                                displayName: name,
                                 radius: 28,
                                 backgroundColor: p.isLocal
                                     ? const Color(0xFF3B82F6)
                                     : const Color(0xFF10B981),
-                                backgroundImage: hasAvatar ? NetworkImage(effectiveAvatar) : null,
-                                onBackgroundImageError: hasAvatar ? (_, __) {} : null,
-                                child: hasAvatar
-                                    ? null
-                                    : Text(
-                                        name.isNotEmpty ? name[0].toUpperCase() : 'M',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                fontSize: 22,
                               ),
                               const SizedBox(height: 8),
                               Text(
@@ -401,7 +392,6 @@ class MeetingParticipantStrip extends ConsumerWidget {
           final effectiveAvatar = p.isLocal
               ? (ref.watch(currentUserAvatarUrlProvider) ?? p.avatarUrl)
               : p.avatarUrl;
-          final hasAvatar = effectiveAvatar != null && effectiveAvatar.isNotEmpty;
 
           return InkWell(
             onTap: () => onParticipantTap(p),
@@ -427,23 +417,14 @@ class MeetingParticipantStrip extends ConsumerWidget {
                     liveVideo
                   else
                     Center(
-                      child: CircleAvatar(
+                      child: UserAvatar(
+                        imageUrl: effectiveAvatar,
+                        displayName: name,
                         radius: 18,
                         backgroundColor: p.isLocal
                             ? const Color(0xFF3B82F6)
                             : const Color(0xFF10B981),
-                        backgroundImage: hasAvatar ? NetworkImage(effectiveAvatar) : null,
-                        onBackgroundImageError: hasAvatar ? (_, __) {} : null,
-                        child: hasAvatar
-                            ? null
-                            : Text(
-                                name.isNotEmpty ? name[0].toUpperCase() : 'M',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
+                        fontSize: 12,
                       ),
                     ),
                   // Name and status overlay

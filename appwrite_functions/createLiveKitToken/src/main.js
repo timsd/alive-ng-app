@@ -6,6 +6,20 @@ const rawServiceUrl = (process.env.LIVEKIT_URL || 'https://livekit.alivenigeria.
   .replace(/^wss:\/\//, 'https://')
   .replace(/\/$/, '');
 
+async function withTimeout(promise, ms, fallbackValue = null) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallbackValue), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function formatRoomDisplayName(roomName, metadataStr) {
   if (metadataStr) {
     try {
@@ -267,12 +281,18 @@ async function getTargetUsers(databases, databaseId, usersTableId, targetAudienc
 }
 
 export default async ({ req, res, log, error }) => {
+  if (req.method === 'GET') {
+    return res.json({ ok: true, warm: true, service: 'createLiveKitToken', ts: Date.now() });
+  }
   if (req.method !== 'POST') return res.json({ error: 'Method not allowed. Use POST.' }, 405);
 
   try {
     const triggerType = String(req.headers['x-appwrite-trigger'] || '').trim().toLowerCase();
     const isInternal = triggerType === 'event' || triggerType === 'schedule';
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    if (body.action === 'warmup' || body.action === 'ping') {
+      return res.json({ ok: true, warm: true, ts: Date.now() });
+    }
     const authenticatedUserId = String(req.headers['x-appwrite-user-id'] || '').trim() || (isInternal ? String(body.identity || '').trim() : '');
     const { action, roomName, participantName, identity, meetingType = 'general', notifyMembers = false } = body;
 
@@ -293,7 +313,7 @@ export default async ({ req, res, log, error }) => {
     if (action === 'listRooms') {
       try {
         const roomService = new RoomServiceClient(rawServiceUrl, apiKey, apiSecret);
-        const liveRooms = await roomService.listRooms();
+        const liveRooms = await withTimeout(roomService.listRooms(), 6000, []);
         const visibleRooms = (liveRooms || [])
           .filter((r) => {
             const name = String(r.name || '');
@@ -399,7 +419,7 @@ export default async ({ req, res, log, error }) => {
       let roomExists = false;
       try {
         const roomService = new RoomServiceClient(rawServiceUrl, apiKey, apiSecret);
-        const existing = await roomService.listRooms([targetRoom]);
+        const existing = await withTimeout(roomService.listRooms([targetRoom]), 5000, []);
         roomExists = Array.isArray(existing) && existing.some((r) => r.name === targetRoom && Number(r.numParticipants || 0) > 0);
       } catch (_) {}
       if (!roomExists) {
@@ -514,10 +534,11 @@ export default async ({ req, res, log, error }) => {
               });
             }
           };
-          // Cap push dispatch wait to 8s so token generation can never hit Appwrite's 30s sync timeout
+          // Cap push dispatch wait to 1.2s so the host enters the room
+          // immediately without waiting on push fan-out.
           await Promise.race([
             dispatchPush(),
-            new Promise((resolve) => setTimeout(resolve, 8000)),
+            new Promise((resolve) => setTimeout(resolve, 1200)),
           ]);
           if (log) log(`Targeted meeting notification dispatched for ${targetAudience} (${targetChapter}) -> users=${targetUsers.length}, topics=${targetTopics.join(',')}`);
         }

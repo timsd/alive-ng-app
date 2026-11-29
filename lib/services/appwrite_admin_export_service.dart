@@ -6,6 +6,7 @@ import 'package:appwrite/models.dart' as models;
 
 import '../config/appwrite_backend_config.dart';
 import '../models/donation_report_models.dart';
+import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
 import '../utils/app_exception.dart';
 import '../utils/logger.dart';
@@ -199,35 +200,29 @@ class AppwriteAdminExportService {
     }
   }
 
-  /// Trigger the `paystack_payments` Appwrite function to sync recent live
-  /// Paystack transactions directly into `payment_logs`.
+  /// Trigger the always-on `/api/paystack` `sync_transactions` action (with
+  /// automatic fallback to the `paystack_payments` Appwrite function).
   Future<Map<String, dynamic>> syncLivePaystackTransactions({
     int perPage = 100,
   }) async {
-    final functions = Functions(appwriteClient);
-    final execution = await functions.createExecution(
-      functionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
-      body: jsonEncode({
+    final resp = await AlwaysOnApiClient.instance.post(
+      path: '/api/paystack',
+      fallbackFunctionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
+      body: {
         'action': 'sync_transactions',
         'per_page': perPage,
-      }),
-      xasync: false,
+      },
+      timeout: const Duration(seconds: 30),
     );
-    final raw = execution.responseBody.trim();
-    if (raw.isEmpty) {
-      if (execution.responseStatusCode >= 400) {
+    if (resp.rawBody.trim().isEmpty) {
+      if (resp.statusCode >= 400) {
         throw AppException(
-          'Paystack sync failed (status ${execution.responseStatusCode})',
+          'Paystack sync failed (status ${resp.statusCode})',
         );
       }
       return {};
     }
-    final decoded = jsonDecode(raw);
-    final map = decoded is Map<String, dynamic>
-        ? decoded
-        : (decoded is Map
-            ? Map<String, dynamic>.from(decoded)
-            : <String, dynamic>{});
+    final map = resp.data;
     if (execution.responseStatusCode >= 400 || map['error'] != null) {
       throw AppException(
         map['error']?.toString() ??

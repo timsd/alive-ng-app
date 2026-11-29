@@ -63,16 +63,22 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
         }
       }
 
-      // Add placeholder for any channel member IDs not in loaded user list
+      // Resolve any channel member IDs not in the initial user list cleanly
       for (final memberId in widget.channel.members) {
         if (!members.any((u) => u.id == memberId)) {
-          members.add(ChatUser(
-            id: memberId,
-            name:
-                'Member (${memberId.substring(0, memberId.length.clamp(0, 6))}...)',
-            email: '',
-            role: UserRole.member,
-          ));
+          ChatUser? resolved;
+          try {
+            resolved = await widget.chatService.getChatUser(memberId);
+          } catch (_) {}
+          members.add(
+            resolved ??
+                ChatUser(
+                  id: memberId,
+                  name: 'Former Member',
+                  email: '',
+                  role: UserRole.member,
+                ),
+          );
         }
       }
 

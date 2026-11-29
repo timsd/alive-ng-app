@@ -163,6 +163,15 @@ class ChapterMember {
     required this.metadata,
   });
 
+  /// Snapshot / hydrated human-readable name for this chapter member.
+  String? get displayName {
+    for (final key in const ['display_name', 'full_name', 'name']) {
+      final v = metadata[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty) return v;
+    }
+    return null;
+  }
+
   factory ChapterMember.fromJson(Map<String, dynamic> json) {
     return ChapterMember(
       id: json['id'] as String,

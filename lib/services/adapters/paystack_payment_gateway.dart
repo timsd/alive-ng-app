@@ -27,6 +27,7 @@ import '../ports/payment_gateway.dart';
 class PaystackPaymentGateway implements PaymentGateway {
   final Logger _logger = Logger('PaystackPaymentGateway');
   bool _initialized = false;
+  DateTime? _lastWarmupAt;
 
   PaystackPaymentGateway();
 
@@ -41,13 +42,33 @@ class PaystackPaymentGateway implements PaymentGateway {
       });
       _logger.info(
           'Paystack payment gateway initialized (active key: ${PaymentConfig.paystackPublicKey})');
-      // Fire-and-forget async warmup ping so the Appwrite function container is
-      // already awake by the time the member taps Donate.
-      _warmUpPaymentFunction();
     }
+    // Always fire a debounced warmup ping when entering a payment flow so the
+    // backend container is hot even if the app has been open for hours.
+    warmUp();
   }
 
-  void _warmUpPaymentFunction() {
+  /// Debounced fire-and-forget warmup ping (at most once every 2 minutes).
+  void warmUp() {
+    final now = DateTime.now();
+    if (_lastWarmupAt != null &&
+        now.difference(_lastWarmupAt!) < const Duration(minutes: 2)) {
+      return;
+    }
+    _lastWarmupAt = now;
+
+    // Warm up dedicated always-on API if configured
+    final directApi = PaymentConfig.alwaysOnPaymentApiUrl.trim();
+    if (directApi.isNotEmpty) {
+      try {
+        http
+            .get(Uri.parse(directApi.endsWith('/') ? '${directApi}health' : '$directApi/health'))
+            .timeout(const Duration(seconds: 4))
+            .then<void>((_) {}, onError: (_) {});
+      } catch (_) {}
+    }
+
+    // Warm up Appwrite payment function container
     try {
       final functions = Functions(appwriteClient);
       functions
@@ -257,8 +278,56 @@ class PaystackPaymentGateway implements PaymentGateway {
   }) async {
     final bodyJson = jsonEncode(payload);
 
-    // 1. First attempt via Appwrite Functions SDK (33s > Appwrite's 30s sync cap
-    //    so a 25s cold start is never aborted prematurely by the client).
+    // 0. If a dedicated always-on Payment API is configured, hit it first for
+    //    zero-sleep sub-second checkout (falls back seamlessly to Appwrite).
+    final directApi = PaymentConfig.alwaysOnPaymentApiUrl.trim();
+    if (directApi.isNotEmpty && attempt == 1) {
+      try {
+        final headers = <String, String>{
+          'Content-Type': 'application/json',
+        };
+        try {
+          final jwt = await Account(appwriteClient)
+              .createJWT()
+              .timeout(const Duration(seconds: 3));
+          headers['X-Appwrite-JWT'] = jwt.jwt;
+        } catch (_) {}
+
+        final res = await http
+            .post(Uri.parse(directApi), headers: headers, body: bodyJson)
+            .timeout(const Duration(seconds: 12));
+        if (res.body.trim().isNotEmpty) {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map<String, dynamic>) {
+            if (decoded['error'] != null) {
+              final err = decoded['error'].toString();
+              if (err.toLowerCase().contains('currency not supported')) {
+                throw Exception(
+                  'USD payment could not be processed with current settings. Please try NGN or contact support.',
+                );
+              }
+              throw Exception(err);
+            }
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              return decoded;
+            }
+          }
+        }
+      } catch (directErr) {
+        final s = directErr.toString().toLowerCase();
+        if (s.contains('currency not supported') ||
+            s.contains('invalid amount') ||
+            s.contains('invalid email') ||
+            s.contains('rejected')) {
+          rethrow;
+        }
+        _logger.warning(
+            'Always-on Payment API note ($directErr); falling back to Appwrite function...');
+      }
+    }
+
+    // 1. Primary Appwrite Functions SDK attempt (crisp 18s timeout; warm
+    //    container responds in < 500ms, cold start recovers on quick retry).
     var receivedStructuredError = false;
     var timedOutOnServer = false;
     try {
@@ -270,7 +339,7 @@ class PaystackPaymentGateway implements PaymentGateway {
             xasync: false,
             method: appwrite_enums.ExecutionMethod.pOST,
           )
-          .timeout(const Duration(seconds: 33));
+          .timeout(Duration(seconds: attempt == 1 ? 18 : 22));
 
       final bodyStr = execution.responseBody.trim();
       if (bodyStr.isNotEmpty) {

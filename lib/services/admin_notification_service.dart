@@ -1,6 +1,5 @@
 import 'dart:convert';
-import 'package:appwrite/appwrite.dart';
-import 'appwrite_client.dart';
+import 'always_on_api_client.dart';
 import '../utils/logger.dart';
 import '../models/app_models.dart';
 import 'appwrite_admin_notification_store.dart';
@@ -113,11 +112,10 @@ class AdminNotificationService {
         try {
           // Dispatch real server-side push to admins/approvals topics rather
           // than showing a local notification on the applicant's own phone.
-          final functions = Functions(appwriteClient);
-          await functions.createExecution(
-            functionId: AppwriteBackendConfig.sendPushFunctionId,
-            body: jsonEncode({'action': 'notify_admin_approval'}),
-            xasync: true,
+          await AlwaysOnApiClient.instance.postFireAndForget(
+            path: '/api/push',
+            fallbackFunctionId: AppwriteBackendConfig.sendPushFunctionId,
+            body: const {'action': 'notify_admin_approval'},
           );
           _logger.info('Dispatched server-side admin approval push for $applicantName');
         } catch (pushErr) {

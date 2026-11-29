@@ -20,7 +20,11 @@ final appwriteUserStreamProvider = authStateProvider;
 /// In-memory bytes for newly picked/uploaded avatar to render instantly (0ms)
 /// across all screens (GreetingHeader, ProfileScreen, EditProfileScreen)
 /// before and during network upload, ensuring immediate updates even on repeated changes.
-final pendingAvatarBytesProvider = StateProvider<Uint8List?>((ref) => null);
+/// Resets automatically whenever the authenticated user changes (sign out / switch).
+final pendingAvatarBytesProvider = StateProvider<Uint8List?>((ref) {
+  ref.watch(appwriteUserStreamProvider);
+  return null;
+});
 
 /// Reactive in-memory override for the user's most recently uploaded avatar URL.
 /// Ensures all screens (Home GreetingHeader, ProfileScreen, EditProfileScreen)
@@ -104,8 +108,19 @@ final currentUserProfileProvider = FutureProvider<UserProfile?>((ref) async {
       ).catchError((_) => document);
     }
 
-    // Fall back to locally cached avatar if remote document field is empty
-    if (profile.avatarUrl == null || profile.avatarUrl!.isEmpty) {
+    // Keep local SharedPreferences avatar cache hydrated after fresh sign-in
+    // (logout clears local user data, so re-hydrating ensures Chat & Meet get
+    // the durable avatar URL immediately on next launch/message).
+    if (profile.avatarUrl != null && profile.avatarUrl!.trim().isNotEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'cached_avatar_url_${user.uid}',
+          profile.avatarUrl!.trim(),
+        );
+      } catch (_) {}
+    } else {
+      // Fall back to locally cached avatar if remote document field is empty
       try {
         final prefs = await SharedPreferences.getInstance();
         final cached = prefs.getString('cached_avatar_url_${user.uid}');

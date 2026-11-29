@@ -1019,69 +1019,83 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
       BuildContext context, Map<String, dynamic> episode) async {
     showDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Download Episode'),
-        content: Text('Download "${episode['title']}" for offline listening?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
+      builder: (dialogCtx) {
+        final cs = Theme.of(dialogCtx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.of(dialogCtx).pop();
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Download Episode')),
+              IconButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          content: Text('Download "${episode['title']}" for offline listening?'),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onSurface,
+                        side: BorderSide(color: cs.outlineVariant),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.download_rounded, size: 17),
+                      onPressed: () async {
+                        Navigator.of(dialogCtx).pop();
+                        try {
+                          final audioUrl = _episodeAudioUrl(episode);
+                          if (audioUrl.isEmpty) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content:
+                                    Text('No audio available for this episode'),
+                              ),
+                            );
+                            return;
+                          }
 
-              // Show downloading notification
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Downloading: ${episode['title']}'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-
-              try {
-                final audioUrl = _episodeAudioUrl(episode);
-                if (audioUrl.isEmpty) {
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('No audio available for this episode')),
-                  );
-                  return;
-                }
-
-                final launched = await launchUrl(
-                  Uri.parse(audioUrl),
-                  mode: LaunchMode.externalApplication,
-                );
-                if (!launched) {
-                  throw Exception('Unable to open episode audio');
-                }
-
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Downloaded: ${episode['title']}'),
-                    action: SnackBarAction(
-                      label: 'Play',
-                      onPressed: () {
-                        _playEpisode(context, episode);
+                          final launched = await launchUrl(
+                            Uri.parse(audioUrl),
+                            mode: LaunchMode.externalApplication,
+                          );
+                          if (!launched) {
+                            throw Exception('Unable to open episode audio');
+                          }
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Error downloading episode: ${ErrorHandler.getUserFriendlyMessage(e)}',
+                              ),
+                            ),
+                          );
+                        }
                       },
+                      label: const Text('Download'),
                     ),
                   ),
-                );
-              } catch (e) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Error downloading episode: ${ErrorHandler.getUserFriendlyMessage(e)}')),
-                );
-              }
-            },
-            child: const Text('Download'),
-          ),
-        ],
-      ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

@@ -177,12 +177,14 @@ class _InAppPdfViewerScreenState extends State<InAppPdfViewerScreen> {
         http.Response? response;
 
         // Resilient attempt with quick automatic retry on transient mobile packet drops
+        // (do not retry permanent 4xx errors like 404/403).
         for (int attempt = 1; attempt <= 2; attempt++) {
           try {
             response = await http.get(uri).timeout(
                   const Duration(seconds: 25),
                 );
-            if (response.statusCode >= 200 && response.statusCode < 300) {
+            if ((response.statusCode >= 200 && response.statusCode < 300) ||
+                (response.statusCode >= 400 && response.statusCode < 500)) {
               break;
             }
           } catch (e) {
@@ -196,7 +198,14 @@ class _InAppPdfViewerScreenState extends State<InAppPdfViewerScreen> {
             response.statusCode < 300) {
           downloadedBytes = response.bodyBytes;
         } else {
-          throw 'Server returned status ${response?.statusCode ?? 500}';
+          final code = response?.statusCode ?? 500;
+          if (code == 404) {
+            throw 'This document could not be found on the server. It may have been moved or needs to be re-uploaded by an administrator.';
+          }
+          if (code == 401 || code == 403) {
+            throw 'You do not have permission to view this document. Please sign in again and retry.';
+          }
+          throw 'Unable to load document right now (HTTP $code). Please try again.';
         }
       }
 

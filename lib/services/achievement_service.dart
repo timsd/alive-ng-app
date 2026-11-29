@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../models/achievement_model.dart';
+import '../models/bible_game_models.dart';
+import 'bible_game_preferences_service.dart';
 import 'user_statistics_service.dart';
 
 /// Service for managing user achievements.
@@ -138,10 +142,11 @@ class AchievementService {
       iconName: 'record_voice_over',
       requiredCount: 1,
     ),
+    // Existing Game Achievements (preserved)
     Achievement(
       id: 'game_first',
       title: 'Quiz Rookie',
-      description: 'Complete your first quiz',
+      description: 'Complete your first quiz or Bible verse challenge',
       category: AchievementCategory.game,
       tier: AchievementTier.bronze,
       iconName: 'quiz',
@@ -150,7 +155,7 @@ class AchievementService {
     Achievement(
       id: 'game_perfect',
       title: 'Perfect Score',
-      description: 'Get a perfect score on a quiz',
+      description: 'Get a 100% perfect score on a quiz or Bible verse',
       category: AchievementCategory.game,
       tier: AchievementTier.silver,
       iconName: 'trophy',
@@ -159,11 +164,49 @@ class AchievementService {
     Achievement(
       id: 'game_ten',
       title: 'Bible Trivia Master',
-      description: 'Complete 10 quizzes',
+      description: 'Complete 10 quizzes or Bible verse challenges',
       category: AchievementCategory.game,
       tier: AchievementTier.gold,
       iconName: 'workspace_premium',
       requiredCount: 10,
+    ),
+
+    // New Bible Game Memorization Achievements
+    Achievement(
+      id: 'game_meditator',
+      title: 'Mindful Meditator',
+      description: 'Complete 5 verses using Meditation Preview',
+      category: AchievementCategory.game,
+      tier: AchievementTier.bronze,
+      iconName: 'self_improvement',
+      requiredCount: 5,
+    ),
+    Achievement(
+      id: 'game_pack_creator',
+      title: 'Verse Pack Builder',
+      description: 'Add 3 custom verses to My Verse Pack',
+      category: AchievementCategory.game,
+      tier: AchievementTier.bronze,
+      iconName: 'bookmark_add',
+      requiredCount: 3,
+    ),
+    Achievement(
+      id: 'game_bundle_starter',
+      title: 'Bundle Explorer',
+      description: 'Add a topical Verse Bundle to your library',
+      category: AchievementCategory.game,
+      tier: AchievementTier.silver,
+      iconName: 'collections_bookmark',
+      requiredCount: 1,
+    ),
+    Achievement(
+      id: 'game_champion',
+      title: 'Bible Game Champion',
+      description: 'Master 25 Bible verses across Voice, Fill Gaps & Ref',
+      category: AchievementCategory.game,
+      tier: AchievementTier.platinum,
+      iconName: 'military_tech',
+      requiredCount: 25,
     ),
 
     // Streak/Consistency Achievements
@@ -323,12 +366,49 @@ class AchievementService {
 
   List<Achievement> getAllAchievements() => _defaultAchievements;
 
+  Achievement? getAchievementById(String id) {
+    for (final a in _defaultAchievements) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  /// Evaluates current progress count for any [AchievementCategory.game] badge
+  /// by merging offline-first local stats with optional remote server stats.
+  int evaluateGameAchievementCount(
+    String achievementId,
+    BibleGameLocalStats localStats, {
+    int remoteQuizzesCompleted = 0,
+  }) {
+    final totalVerses =
+        math.max(localStats.versesCompleted, remoteQuizzesCompleted);
+    switch (achievementId) {
+      case 'game_first':
+      case 'game_ten':
+      case 'game_champion':
+        return totalVerses;
+      case 'game_meditator':
+        return localStats.meditationCompletions;
+      case 'game_pack_creator':
+        return localStats.customVersesAdded;
+      case 'game_bundle_starter':
+        return localStats.bundlesAdded;
+      case 'game_perfect':
+        return localStats.perfectScores;
+      default:
+        return totalVerses;
+    }
+  }
+
   List<Achievement> getAchievementsByCategory(AchievementCategory category) {
     return _defaultAchievements.where((a) => a.category == category).toList();
   }
 
   Future<List<AchievementProgress>> getUserProgress(String userId) async {
     try {
+      await BibleGamePreferencesService.instance
+          .ensureLoaded(triggerCloudSync: false);
+      final localGameStats = BibleGamePreferencesService.instance.localStats;
       final stats = await UserStatisticsService.instance.getUserStatistics(userId);
       final prayersOffered = stats['prayers_offered'] ?? 0;
       final studySessions = stats['study_sessions_completed'] ?? 0;
@@ -377,7 +457,11 @@ class AchievementService {
             isEarned = currentCount >= achievement.requiredCount;
             break;
           case AchievementCategory.game:
-            currentCount = stats['quizzes_completed'] ?? 0;
+            currentCount = evaluateGameAchievementCount(
+              achievement.id,
+              localGameStats,
+              remoteQuizzesCompleted: stats['quizzes_completed'] ?? 0,
+            );
             isEarned = currentCount >= achievement.requiredCount;
             break;
         }

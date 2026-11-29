@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import '../../widgets/in_app_pdf_viewer.dart';
@@ -861,10 +863,43 @@ class _TractsScreenState extends ConsumerState<TractsScreen>
   }
 
   /// Opens the tract PDF directly in the in-app viewer without requiring
-  /// a donation. The PDF icon is for previewing/reading only.
+  /// a donation. Prefers a locally cached offline PDF if available; otherwise
+  /// loads the remote URL (refreshing from Appwrite if the cached URL is stale).
   void _viewOriginalPDF(Tract tract) async {
     try {
-      // Resolve the PDF URL directly - no donation check needed for viewing
+      // 1. Open directly from local offline cache on mobile when present.
+      if (!kIsWeb &&
+          tract.localPdfPath != null &&
+          tract.localPdfPath!.trim().isNotEmpty &&
+          !tract.localPdfPath!.trim().startsWith('http')) {
+        try {
+          final localFile = File(tract.localPdfPath!.trim());
+          if (await localFile.exists()) {
+            final bytes = await localFile.readAsBytes();
+            if (bytes.length >= 5 &&
+                bytes[0] == 0x25 &&
+                bytes[1] == 0x50 &&
+                bytes[2] == 0x44 &&
+                bytes[3] == 0x46) {
+              if (!mounted) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => InAppPdfViewerScreen(
+                    title: tract.title,
+                    pdfBytes: bytes,
+                  ),
+                ),
+              );
+              return;
+            }
+          }
+        } catch (_) {
+          // Fall through to remote URL fetch
+        }
+      }
+
+      // 2. Resolve the PDF URL directly - no donation check needed for viewing
       String? downloadUrl = await _resolveTractPdfUrl(tract);
 
       // Fallback: try to get URL from donation service if storage lookup fails
@@ -895,14 +930,19 @@ class _TractsScreenState extends ConsumerState<TractsScreen>
       if (!mounted) return;
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Error'),
-          content: Text('Error opening PDF: ${ErrorHandler.getUserFriendlyMessage(e)}'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('OK')),
-          ],
+        builder: (dialogCtx) => AlertDialog(
+          titlePadding: const EdgeInsets.fromLTRB(24, 16, 12, 8),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Unable to Open Document')),
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+              ),
+            ],
+          ),
+          content: Text(ErrorHandler.getUserFriendlyMessage(e)),
         ),
       );
     }

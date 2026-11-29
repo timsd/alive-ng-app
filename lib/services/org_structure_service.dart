@@ -90,6 +90,7 @@ class OrgStructureService {
   static final TablesDB _tables = TablesDB(appwriteClient);
 
   List<DynamicOrgOffice>? _cache;
+  List<Map<String, dynamic>>? _activeHolderRowsCache;
   DateTime? _cachedAt;
   bool _loading = false;
   Completer<List<DynamicOrgOffice>>? _inFlight;
@@ -99,9 +100,103 @@ class OrgStructureService {
     return _load(forceRefresh: forceRefresh);
   }
 
-  /// Grouped leadership roster built from live Appwrite offices (or seed fallback).
+  /// Pure helper that turns raw `org_office_holders` rows into grouped
+  /// [OrgPerson] records matching the Leadership Directory exactly — even for
+  /// leaders whose email/user account has not been linked yet.
+  static List<OrgPerson> buildLeadershipPeopleFromHolderRows(
+    List<Map<String, dynamic>> rawRows, {
+    List<DynamicOrgOffice> officeDefs = const [],
+  }) {
+    final officeDefById = <String, DynamicOrgOffice>{
+      for (final o in officeDefs) o.id.toLowerCase(): o,
+    };
+
+    final activeRows = rawRows.where((r) {
+      final isCurrent = r['is_current'] != false && r['is_current'] != 'false';
+      final status = (r['status'] ?? '').toString().toLowerCase().trim();
+      return isCurrent && status != 'archived' && status != 'completed';
+    }).toList();
+
+    if (activeRows.isEmpty) return const [];
+
+    // Group by normalized person name so dual-role leaders (e.g. Executive
+    // President + Board of Directors) stay merged under one OrgPerson while
+    // preserving their exact display casing.
+    final displayNames = <String, String>{};
+    final officesByPerson = <String, List<OrgOffice>>{};
+
+    for (final row in activeRows) {
+      final name = (row['full_name'] ?? row['holder_name'] ?? '')
+          .toString()
+          .trim();
+      if (name.isEmpty) continue;
+
+      final rawOid = (row['office_id'] ?? '').toString().trim();
+      final oidLower = rawOid.toLowerCase();
+      final isTrustee =
+          oidLower == 'trustee' || oidLower == 'board_of_trustees';
+      final isBod = oidLower == 'bod' || oidLower == 'board_of_directors';
+
+      final def = officeDefById[oidLower];
+      final seed = orgOfficeById(rawOid) ?? orgOfficeById(oidLower);
+
+      final rawTitle = (row['office_title'] ?? '').toString().trim();
+      final title = rawTitle.isNotEmpty
+          ? rawTitle
+          : (def?.title.isNotEmpty == true
+              ? def!.title
+              : (seed?.title ??
+                  (isTrustee
+                      ? 'Trustee'
+                      : (isBod ? 'Board of Directors' : 'Director'))));
+
+      final iconName = def?.iconName ??
+          seed?.iconName ??
+          (isTrustee
+              ? (oidLower == 'board_of_trustees' ? 'shield' : 'verified_user')
+              : (isBod ? 'business_center' : 'work'));
+
+      final office = OrgOffice(
+        id: rawOid.isNotEmpty ? oidLower : (isTrustee ? 'trustee' : (isBod ? 'bod' : 'director')),
+        title: title,
+        iconName: iconName,
+        reportsTo: def?.reportsTo ?? seed?.reportsTo,
+        holderName: name,
+        namesRestrictedToLeadership: isTrustee || isBod,
+      );
+
+      final key = name.toLowerCase();
+      displayNames.putIfAbsent(key, () => name);
+      final list = officesByPerson.putIfAbsent(key, () => <OrgOffice>[]);
+      final alreadyHasSameOffice = list.any(
+        (o) =>
+            o.id.toLowerCase() == office.id.toLowerCase() &&
+            o.title.toLowerCase() == office.title.toLowerCase(),
+      );
+      if (!alreadyHasSameOffice) {
+        list.add(office);
+      }
+    }
+
+    return officesByPerson.entries
+        .map((e) => OrgPerson(name: displayNames[e.key]!, offices: e.value))
+        .toList(growable: false);
+  }
+
+  /// Grouped leadership roster built from live Appwrite `org_office_holders`
+  /// (same source of truth as the Leadership Directory), falling back to
+  /// `org_offices` / seed data only when `org_office_holders` has no active rows.
   Future<List<OrgPerson>> getLeadershipPeople({bool forceRefresh = false}) async {
     final offices = await _load(forceRefresh: forceRefresh);
+    final liveHolders = _activeHolderRowsCache;
+    if (liveHolders != null && liveHolders.isNotEmpty) {
+      final fromHolders = buildLeadershipPeopleFromHolderRows(
+        liveHolders,
+        officeDefs: offices,
+      );
+      if (fromHolders.isNotEmpty) return fromHolders;
+    }
+
     if (offices.isEmpty) return leadershipPeople;
 
     final people = <String, List<OrgOffice>>{};
@@ -271,6 +366,7 @@ class OrgStructureService {
   /// Discards the cache; call after an admin changes an assignment.
   void invalidate() {
     _cache = null;
+    _activeHolderRowsCache = null;
     _cachedAt = null;
   }
 
@@ -289,39 +385,106 @@ class OrgStructureService {
 
     () async {
       try {
-        // 1. Load office definitions from org_offices
-        final officesResponse = await _tables.listRows(
-          databaseId: AppwriteBackendConfig.databaseId,
-          tableId: AppwriteBackendConfig.orgOfficesCollectionId,
-          queries: [Query.limit(200)],
-        );
+        // 1. Load office definitions from org_offices (non-fatal if empty/unreadable)
+        List<dynamic> officeRows = const [];
+        try {
+          final officesResponse = await _tables.listRows(
+            databaseId: AppwriteBackendConfig.databaseId,
+            tableId: AppwriteBackendConfig.orgOfficesCollectionId,
+            queries: [Query.limit(200)],
+          );
+          officeRows = officesResponse.rows;
+        } catch (e) {
+          _logger.warning('org_offices read skipped; relying on org_office_holders + seed: $e');
+        }
 
-        // 2. Load current holders from org_office_holders
+        // 2. Load current holders from org_office_holders (same source of truth
+        //    as Leadership Directory — filter out archived/completed rows).
         final holdersResponse = await _tables.listRows(
           databaseId: AppwriteBackendConfig.databaseId,
           tableId: AppwriteBackendConfig.orgOfficeHoldersCollectionId,
           queries: [Query.limit(200)],
         );
 
-        // Build a map of office_id -> holder data
-        final holderMap = <String, Map<String, dynamic>>{};
-        for (final row in holdersResponse.rows) {
-          final oid = (row.data['office_id'] as String? ?? '').trim();
-          if (oid.isNotEmpty) holderMap[oid] = row.data;
+        final activeHolderRows = holdersResponse.rows
+            .map((r) => Map<String, dynamic>.from(r.data))
+            .where((d) {
+              final isCurrent =
+                  d['is_current'] != false && d['is_current'] != 'false';
+              final status =
+                  (d['status'] ?? '').toString().toLowerCase().trim();
+              return isCurrent && status != 'archived' && status != 'completed';
+            })
+            .toList();
+
+        _activeHolderRowsCache = activeHolderRows;
+
+        // Group active holders by office_id (supporting multi-holder offices
+        // like BOD and Trustees without overwriting previous members!)
+        final holdersByOfficeId = <String, List<Map<String, dynamic>>>{};
+        for (final data in activeHolderRows) {
+          final oid = (data['office_id'] as String? ?? '').trim().toLowerCase();
+          if (oid.isNotEmpty) {
+            holdersByOfficeId.putIfAbsent(oid, () => []).add(data);
+          }
         }
 
-        // Merge: office definition + current holder
-        final result = <DynamicOrgOffice>[];
-        for (final row in officesResponse.rows) {
-          final officeData = Map<String, dynamic>.from(row.data);
-          final oid = (officeData['office_id'] as String? ?? officeData['\$id'] as String? ?? '').trim();
+        final allBodNames = <String>[
+          for (final h in [
+            ...?holdersByOfficeId['board_of_directors'],
+            ...?holdersByOfficeId['bod'],
+          ])
+            if ((h['full_name'] ?? h['holder_name'] ?? '')
+                .toString()
+                .trim()
+                .isNotEmpty)
+              (h['full_name'] ?? h['holder_name']).toString().trim(),
+        ];
+        final allTrusteeNames = <String>[
+          for (final h in [
+            ...?holdersByOfficeId['board_of_trustees'],
+            ...?holdersByOfficeId['trustee'],
+          ])
+            if ((h['full_name'] ?? h['holder_name'] ?? '')
+                .toString()
+                .trim()
+                .isNotEmpty)
+              (h['full_name'] ?? h['holder_name']).toString().trim(),
+        ];
 
-          // Merge holder info if available
-          if (holderMap.containsKey(oid)) {
-            final h = holderMap[oid]!;
-            officeData['holder_name'] = h['full_name'] ?? h['holder_name'];
-            officeData['holder_email'] = h['email'] ?? h['holder_email'];
-            officeData['holder_user_id'] = h['user_id'] ?? h['holder_user_id'];
+        // Single-entry override map for seed fallback compatibility
+        final holderMap = <String, Map<String, dynamic>>{
+          for (final entry in holdersByOfficeId.entries)
+            if (entry.value.isNotEmpty) entry.key: entry.value.first,
+        };
+
+        // Merge: office definition + active holder(s)
+        final result = <DynamicOrgOffice>[];
+        for (final row in officeRows) {
+          final officeData = Map<String, dynamic>.from(row.data);
+          final oid = (officeData['office_id'] as String? ??
+                  officeData['\$id'] as String? ??
+                  '')
+              .trim()
+              .toLowerCase();
+
+          final matchedHolders = holdersByOfficeId[oid];
+          if (matchedHolders != null && matchedHolders.isNotEmpty) {
+            final primary = matchedHolders.first;
+            officeData['holder_name'] =
+                primary['full_name'] ?? primary['holder_name'];
+            officeData['holder_email'] =
+                primary['email'] ?? primary['holder_email'];
+            officeData['holder_user_id'] =
+                primary['user_id'] ?? primary['holder_user_id'];
+          }
+
+          if ((oid == 'board_of_directors' || oid == 'bod') &&
+              allBodNames.isNotEmpty) {
+            officeData['member_names'] = allBodNames.toSet().toList();
+          } else if ((oid == 'board_of_trustees' || oid == 'trustee') &&
+              allTrusteeNames.isNotEmpty) {
+            officeData['member_names'] = allTrusteeNames.toSet().toList();
           }
 
           result.add(DynamicOrgOffice.fromDocument(officeData));
@@ -334,7 +497,7 @@ class OrgStructureService {
           return;
         }
 
-        // If Appwrite returned empty, fall back to seed
+        // If Appwrite org_offices returned empty, fall back to seed + live holders
         _logger.info('org_offices collection empty; using seed data from kOrgOffices');
         _completeSeed(completer, holderMap);
       } catch (e, s) {

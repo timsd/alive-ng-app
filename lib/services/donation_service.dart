@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
 import '../config/payment_config.dart';
+import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
 import 'payment_service.dart';
 import 'ports/payment_gateway.dart';
@@ -931,16 +932,14 @@ class DonationService {
 
         // Trigger server-side verification which also sends the Resend receipt
         try {
-          final functions = Functions(appwriteClient);
-          await functions.createExecution(
-            functionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
-            body: jsonEncode({
+          await AlwaysOnApiClient.instance.postFireAndForget(
+            path: '/api/paystack',
+            fallbackFunctionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
+            body: {
               'action': 'verify_transaction',
               // Paystack verifies by ITS reference, not our local donation id.
               'reference': paymentResult.reference ?? donationId,
-            }),
-            xasync: true,
-            method: appwrite_enums.ExecutionMethod.pOST,
+            },
           );
         } catch (e) {
           _logger.warning('Functions SDK verification note: $e. Using direct HTTP fallback...');

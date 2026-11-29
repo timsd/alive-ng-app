@@ -1,0 +1,296 @@
+/**
+ * ALIVE Nigeria Always-On Unified Backend Server
+ * (Payments + Webhooks + ALIVE Meet + Google Auth + Push + Email + Account Deletion)
+ *
+ * Runs EVERY interactive HTTP backend action inside ONE standard, always-on
+ * Node.js container (e.g. Coolify on OCI) rather than scale-to-zero serverless
+ * functions. Cold starts are eliminated completely, TLS keep-alive pools stay
+ * open, and every user action (Payments, ALIVE Meet, Google Login, Push,
+ * Transactional Email, Account Closure) responds in milliseconds.
+ *
+ * Endpoints:
+ *   GET  /health                   -> instant liveness & readiness probe (< 5 ms)
+ *   POST /                         -> Paystack payments (initialize, verify, subscriptions, FX rate)
+ *   POST /api/paystack             -> alias of POST /
+ *   POST /webhooks/paystack        -> Paystack webhook receiver (HMAC-SHA512 verified)
+ *   POST /api/livekit/token        -> ALIVE Meet token minting, listRooms, endRoom
+ *   POST /api/livekit/broadcast    -> ALIVE Meet YouTube/Facebook RTMP egress control
+ *   POST /api/auth/google          -> Native Google Sign-In ID token verification & session mint
+ *   POST /api/auth/delete-account  -> Authenticated self-service account deletion + PII cleanup
+ *   POST /api/push                 -> Push notifications (broadcasts, prayer support, admin alerts, guest registration)
+ *   POST /api/email                -> Transactional email dispatch via Resend
+ */
+import http from 'node:http';
+import { URL } from 'node:url';
+
+// Normalize Appwrite env vars before loading handlers so every handler sees
+// both APPWRITE_* and APPWRITE_FUNCTION_* regardless of which name is configured.
+if (process.env.APPWRITE_ENDPOINT && !process.env.APPWRITE_FUNCTION_API_ENDPOINT) {
+  process.env.APPWRITE_FUNCTION_API_ENDPOINT = process.env.APPWRITE_ENDPOINT;
+}
+if (process.env.APPWRITE_PROJECT_ID && !process.env.APPWRITE_FUNCTION_PROJECT_ID) {
+  process.env.APPWRITE_FUNCTION_PROJECT_ID = process.env.APPWRITE_PROJECT_ID;
+}
+if (process.env.APPWRITE_API_KEY && !process.env.APPWRITE_FUNCTION_API_KEY) {
+  process.env.APPWRITE_FUNCTION_API_KEY = process.env.APPWRITE_API_KEY;
+}
+if (process.env.APPWRITE_FUNCTION_API_ENDPOINT && !process.env.APPWRITE_ENDPOINT) {
+  process.env.APPWRITE_ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
+}
+if (process.env.APPWRITE_FUNCTION_PROJECT_ID && !process.env.APPWRITE_PROJECT_ID) {
+  process.env.APPWRITE_PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID;
+}
+if (process.env.APPWRITE_FUNCTION_API_KEY && !process.env.APPWRITE_API_KEY) {
+  process.env.APPWRITE_API_KEY = process.env.APPWRITE_FUNCTION_API_KEY;
+}
+
+import paystackPaymentsHandler from '../../appwrite_functions/paystackPayments/src/main.js';
+import paystackWebhookHandler from '../../appwrite_functions/paystackWebhook/src/main.js';
+import createLiveKitTokenHandler from '../../appwrite_functions/createLiveKitToken/src/main.js';
+import startLiveKitBroadcastHandler from '../../appwrite_functions/startLiveKitBroadcast/src/main.js';
+import googleNativeAuthHandler from '../../appwrite_functions/googleNativeAuth/src/main.js';
+import deleteAccountHandler from '../../appwrite_functions/deleteAccount/src/main.js';
+import sendPushHandler from '../../appwrite_functions/sendPush/src/main.js';
+import sendEmailHandler from '../../appwrite_functions/sendEmail/src/main.js';
+
+const PORT = Number(process.env.PORT || 4040);
+const APPWRITE_ENDPOINT = (
+  process.env.APPWRITE_ENDPOINT ||
+  process.env.APPWRITE_FUNCTION_API_ENDPOINT ||
+  'https://api.alivenigeria.org/v1'
+).replace(/\/+$/, '');
+const APPWRITE_PROJECT_ID =
+  process.env.APPWRITE_PROJECT_ID ||
+  process.env.APPWRITE_FUNCTION_PROJECT_ID ||
+  '6a3bef53002f5090dedf';
+
+const ALLOWED_ORIGINS = new Set([
+  'https://app.alivenigeria.org',
+  'https://alivenigeria.org',
+  'https://www.alivenigeria.org',
+]);
+
+function corsHeaders(origin) {
+  const allow =
+    origin && (ALLOWED_ORIGINS.has(origin) || origin.startsWith('http://localhost:'))
+      ? origin
+      : '*';
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, X-Appwrite-JWT, X-Appwrite-Project, X-Paystack-Signature',
+    'Access-Control-Max-Age': '86400',
+  };
+}
+
+function readBody(req, maxBytes = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('Request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+// Short-lived in-memory JWT -> userId cache (60s TTL) so bursts of back-to-back
+// authenticated calls (e.g. join meeting + push + email) don't re-verify the
+// same JWT on every single request.
+const _jwtCache = new Map();
+const JWT_CACHE_TTL_MS = 60_000;
+
+async function resolveUserIdFromJwt(jwt) {
+  if (!jwt || typeof jwt !== 'string' || !jwt.trim()) return '';
+  const token = jwt.trim();
+  const cached = _jwtCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.uid;
+  }
+  try {
+    const res = await fetch(`${APPWRITE_ENDPOINT}/account`, {
+      headers: {
+        'X-Appwrite-Project': APPWRITE_PROJECT_ID,
+        'X-Appwrite-JWT': token,
+      },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return '';
+    const data = await res.json();
+    const uid = typeof data?.$id === 'string' ? data.$id : '';
+    if (uid) {
+      if (_jwtCache.size > 500) _jwtCache.clear();
+      _jwtCache.set(token, { uid, expiresAt: Date.now() + JWT_CACHE_TTL_MS });
+    }
+    return uid;
+  } catch (_) {
+    return '';
+  }
+}
+
+function makeResponseAdapter(nodeRes, extraHeaders) {
+  let sent = false;
+  const finish = (status, body, contentType) => {
+    if (sent || nodeRes.writableEnded) return;
+    sent = true;
+    nodeRes.writeHead(status, {
+      'Content-Type': contentType,
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    });
+    nodeRes.end(body);
+  };
+  return {
+    json(data, status = 200) {
+      finish(status, JSON.stringify(data), 'application/json; charset=utf-8');
+    },
+    text(str, status = 200) {
+      finish(status, String(str ?? ''), 'text/plain; charset=utf-8');
+    },
+    empty() {
+      finish(204, '', 'text/plain; charset=utf-8');
+    },
+    get sent() {
+      return sent;
+    },
+  };
+}
+
+const ROUTES = [
+  '/api/paystack',
+  '/webhooks/paystack',
+  '/api/livekit/token',
+  '/api/livekit/broadcast',
+  '/api/auth/google',
+  '/api/auth/delete-account',
+  '/api/push',
+  '/api/email',
+];
+
+const server = http.createServer(async (nodeReq, nodeRes) => {
+  const origin = nodeReq.headers.origin || '';
+  const headers = corsHeaders(origin);
+
+  if (nodeReq.method === 'OPTIONS') {
+    nodeRes.writeHead(204, headers);
+    nodeRes.end();
+    return;
+  }
+
+  const parsedUrl = new URL(nodeReq.url || '/', `http://localhost:${PORT}`);
+  const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
+
+  if (nodeReq.method === 'GET' && (pathname === '/health' || pathname === '/')) {
+    nodeRes.writeHead(200, { 'Content-Type': 'application/json', ...headers });
+    nodeRes.end(
+      JSON.stringify({
+        ok: true,
+        service: 'alive-always-on-api',
+        routes: ROUTES,
+        uptimeSec: Math.round(process.uptime()),
+        ts: Date.now(),
+      }),
+    );
+    return;
+  }
+
+  const resAdapter = makeResponseAdapter(nodeRes, headers);
+  const log = (msg) => console.log(`[alive-api] ${msg}`);
+  const error = (msg) => console.error(`[alive-api] ERROR: ${msg}`);
+
+  try {
+    const rawBody = await readBody(nodeReq);
+    const reqHeaders = { ...nodeReq.headers };
+
+    // Verify caller JWT (never trust client-supplied x-appwrite-user-id or x-appwrite-trigger headers)
+    delete reqHeaders['x-appwrite-user-id'];
+    delete reqHeaders['x-appwrite-trigger'];
+    delete reqHeaders['x-appwrite-event'];
+    delete reqHeaders['x-appwrite-events'];
+    delete reqHeaders['x-appwrite-key'];
+
+    const jwt = reqHeaders['x-appwrite-jwt'];
+    if (jwt) {
+      const verifiedUid = await resolveUserIdFromJwt(jwt);
+      if (verifiedUid) reqHeaders['x-appwrite-user-id'] = verifiedUid;
+    }
+
+    const reqAdapter = {
+      method: nodeReq.method,
+      path: pathname,
+      headers: reqHeaders,
+      body: rawBody,
+      bodyRaw: rawBody,
+      bodyText: rawBody,
+    };
+
+    switch (pathname) {
+      case '/webhooks/paystack':
+        await paystackWebhookHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/livekit/token':
+        await createLiveKitTokenHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/livekit/broadcast':
+        await startLiveKitBroadcastHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/auth/google':
+        await googleNativeAuthHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/auth/delete-account':
+        await deleteAccountHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/push':
+        await sendPushHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/email':
+        await sendEmailHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/':
+      case '/api/paystack':
+      case '/paystack':
+        await paystackPaymentsHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      default:
+        resAdapter.json({ error: 'Not found' }, 404);
+    }
+
+    if (!resAdapter.sent) {
+      resAdapter.json({ ok: true }, 200);
+    }
+  } catch (err) {
+    error(err?.stack || err?.message || String(err));
+    if (!resAdapter.sent) {
+      resAdapter.json({ error: 'Internal server error' }, 500);
+    }
+  }
+});
+
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[alive-api] Always-on Unified API listening on :${PORT} (${ROUTES.length} routes)`);
+  // Pre-warm Paystack config & FX cache immediately on boot
+  paystackPaymentsHandler({
+    req: { method: 'POST', headers: {}, body: JSON.stringify({ action: 'warmup' }) },
+    res: { json() {}, text() {} },
+    log: (m) => console.log(`[warmup] ${m}`),
+    error: (m) => console.error(`[warmup] ${m}`),
+  }).catch(() => {});
+});
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    console.log(`[alive-api] Received ${sig}, shutting down cleanly...`);
+    server.close(() => process.exit(0));
+  });
+}

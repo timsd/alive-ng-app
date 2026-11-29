@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
+import '../utils/display_name_utils.dart';
 import 'appwrite_client.dart';
 import 'auth_service.dart';
 import '../utils/logger.dart';
@@ -21,11 +22,16 @@ class MonthlyReminderOptOut {
     this.email,
   });
 
-  /// Best available label: the name, else the address, else a short id.
+  /// Best available label: the name, else the address, else a friendly label
+  /// (never exposing raw backend user IDs in the UI).
   String get label {
-    if (name != null && name!.trim().isNotEmpty) return name!.trim();
+    if (name != null &&
+        name!.trim().isNotEmpty &&
+        !looksLikeRawUserId(name)) {
+      return name!.trim();
+    }
     if (email != null && email!.trim().isNotEmpty) return email!.trim();
-    return '${userId.substring(0, userId.length < 8 ? userId.length : 8)}...';
+    return 'ALIVE Member';
   }
 }
 
@@ -346,8 +352,11 @@ class MonthlyReminderSettingService {
         final profile = profilesById[rowId];
         final email =
             (row.data['email'] as String?) ?? (profile?['email'] as String?);
-        final name = (row.data['full_name'] as String?) ??
-            (profile?['full_name'] as String?);
+        final name = extractProfileDisplayName(row.data).isNotEmpty
+            ? extractProfileDisplayName(row.data)
+            : (profile != null
+                ? extractProfileDisplayName(profile)
+                : null);
         withEmail.add(MonthlyReminderOptOut(
           userId: rowId,
           name: name,

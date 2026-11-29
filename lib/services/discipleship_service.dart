@@ -8,6 +8,7 @@ import '../config/appwrite_backend_config.dart';
 import 'appwrite_client.dart';
 import '../models/discipleship_models.dart';
 import '../utils/app_exception.dart';
+import '../utils/display_name_utils.dart';
 import '../utils/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'prayer_requests_service.dart';
@@ -732,8 +733,29 @@ class DiscipleshipService {
     }
   }
 
+  Future<String?> _resolveDiscipleMakerName(
+    String discipleMakerId,
+    String? providedName,
+  ) async {
+    final cleaned = providedName?.trim() ?? '';
+    if (cleaned.isNotEmpty && !looksLikeRawUserId(cleaned)) {
+      return cleaned;
+    }
+    try {
+      final row = await _tables.getRow(
+        databaseId: AppwriteBackendConfig.databaseId,
+        tableId: AppwriteBackendConfig.usersCollectionId,
+        rowId: discipleMakerId,
+      );
+      final resolved = extractProfileDisplayName(row.data);
+      if (resolved.isNotEmpty) return resolved;
+    } catch (_) {}
+    return null;
+  }
+
   Future<DiscipleshipReport> generateReport({
     required String discipleMakerId,
+    String? discipleMakerName,
     String? supervisorId,
     required DateTime startDate,
     required DateTime endDate,
@@ -744,6 +766,8 @@ class DiscipleshipService {
     String? goals,
   }) async {
     try {
+      final snapshottedName =
+          await _resolveDiscipleMakerName(discipleMakerId, discipleMakerName);
       final contacts = await getContacts(discipleMakerId: discipleMakerId);
       final interactions = await getInteractions(
         discipleMakerId: discipleMakerId,
@@ -760,6 +784,7 @@ class DiscipleshipService {
       final report = DiscipleshipReport(
         id: AppwriteIdUtils.uniqueId(),
         discipleMakerId: discipleMakerId,
+        discipleMakerName: snapshottedName,
         supervisorId: supervisorId,
         reportPeriodStart: startDate,
         reportPeriodEnd: endDate,
@@ -816,6 +841,7 @@ class DiscipleshipService {
 
   Future<DiscipleshipReport> generateAndSubmitReport({
     required String discipleMakerId,
+    String? discipleMakerName,
     String? supervisorId,
     String? routedOfficerId,
     String? routedOfficeTitle,
@@ -850,6 +876,8 @@ class DiscipleshipService {
         return recentDuplicate;
       }
 
+      final snapshottedName =
+          await _resolveDiscipleMakerName(discipleMakerId, discipleMakerName);
       final contacts = await getContacts(discipleMakerId: discipleMakerId);
       final interactions = await getInteractions(
         discipleMakerId: discipleMakerId,
@@ -867,6 +895,7 @@ class DiscipleshipService {
       final report = DiscipleshipReport(
         id: AppwriteIdUtils.uniqueId(),
         discipleMakerId: discipleMakerId,
+        discipleMakerName: snapshottedName,
         supervisorId: supervisorId,
         routedOfficerId: routedOfficerId,
         routedOfficeTitle: routedOfficeTitle,
@@ -1590,6 +1619,7 @@ class DiscipleshipService {
   Map<String, dynamic> _reportData(DiscipleshipReport report) {
     return _stripNulls({
       'disciple_maker_id': report.discipleMakerId,
+      'disciple_maker_name': report.discipleMakerName,
       'supervisor_id': report.supervisorId,
       'routed_officer_id': report.routedOfficerId,
       'routed_office_title': report.routedOfficeTitle,

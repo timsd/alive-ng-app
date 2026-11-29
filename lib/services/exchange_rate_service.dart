@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
+import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
 import '../utils/logger.dart';
 
@@ -126,23 +127,19 @@ class ExchangeRateService {
     return null;
   }
 
-  /// Calls the deployed `paystack_payments` function action
-  /// `get_exchange_rate`. Works for guests (function execute: any).
+  /// Calls the always-on `/api/paystack` `get_exchange_rate` action (with
+  /// automatic fallback to the `paystack_payments` Appwrite function).
   Future<(double, String)?> _fetchServerRate() async {
     try {
-      final functions = Functions(appwriteClient);
-      final execution = await functions
-          .createExecution(
-            functionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
-            body: jsonEncode({'action': 'get_exchange_rate'}),
-            xasync: false,
-          )
-          .timeout(const Duration(seconds: 10));
-      final bodyStr = execution.responseBody.trim();
-      if (bodyStr.isEmpty) return null;
-      final decoded = jsonDecode(bodyStr);
-      if (decoded is! Map<String, dynamic>) return null;
-      if (decoded['error'] != null) return null;
+      final resp = await AlwaysOnApiClient.instance.post(
+        path: '/api/paystack',
+        fallbackFunctionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
+        body: const {'action': 'get_exchange_rate'},
+        includeAuth: false,
+        timeout: const Duration(seconds: 10),
+      );
+      if (!resp.isOk) return null;
+      final decoded = resp.data;
       final raw = decoded['rate'];
       final parsed =
           raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');

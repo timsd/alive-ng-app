@@ -445,85 +445,112 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Share File'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final cs = Theme.of(ctx).colorScheme;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+            title: Row(
               children: [
-                // File Selection
-                ListTile(
-                  title: const Text('Select File'),
-                  subtitle: Text(
-                    selectedFileName ?? 'Tap to choose file',
-                    style: TextStyle(
-                      color:
-                          selectedFileName != null ? Colors.green : Colors.grey,
-                    ),
-                  ),
-                  leading: const Icon(Icons.attach_file),
-                  onTap: () async {
-                    try {
-                      FilePickerResult? result =
-                          await FilePicker.platform.pickFiles(
-                        allowMultiple: false,
-                        withData: true,
-                      );
-
-                      if (result != null && result.files.isNotEmpty) {
-                        final file = result.files.single;
-                        setDialogState(() {
-                          selectedFileName = file.name;
-                          selectedBytes = file.bytes;
-                        });
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        ToastUtils.showError('Error selecting file: $e');
-                      }
-                    }
-                  },
-                ),
-                SizedBox(
-                    height: ResponsiveUtils.getResponsiveSpacing(context, 16)),
-                TextField(
-                  controller: descriptionController,
-                  decoration: const InputDecoration(
-                    labelText: 'Description (optional)',
-                    border: OutlineInputBorder(),
-                    hintText: 'Brief description of the file...',
-                  ),
-                  maxLines: 2,
+                const Expanded(child: Text('Share File')),
+                IconButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Close',
                 ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: selectedBytes != null && selectedFileName != null
-                  ? () async {
-                      Navigator.pop(context);
-                      await _uploadFileBytes(
-                        selectedBytes!,
-                        selectedFileName!,
-                        descriptionController.text,
-                      );
-                    }
-                  : null,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-              child: Text(
-                'Share',
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // File Selection
+                  ListTile(
+                    title: const Text('Select File'),
+                    subtitle: Text(
+                      selectedFileName ?? 'Tap to choose file',
+                      style: TextStyle(
+                        color: selectedFileName != null
+                            ? Colors.green
+                            : Colors.grey,
+                      ),
+                    ),
+                    leading: const Icon(Icons.attach_file),
+                    onTap: () async {
+                      try {
+                        FilePickerResult? result =
+                            await FilePicker.platform.pickFiles(
+                          allowMultiple: false,
+                          withData: true,
+                        );
+
+                        if (result != null && result.files.isNotEmpty) {
+                          final file = result.files.single;
+                          setDialogState(() {
+                            selectedFileName = file.name;
+                            selectedBytes = file.bytes;
+                          });
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ToastUtils.showError('Error selecting file: $e');
+                        }
+                      }
+                    },
+                  ),
+                  SizedBox(
+                      height: ResponsiveUtils.getResponsiveSpacing(context, 16)),
+                  TextField(
+                    controller: descriptionController,
+                    decoration: const InputDecoration(
+                      labelText: 'Description (optional)',
+                      border: OutlineInputBorder(),
+                      hintText: 'Brief description of the file...',
+                    ),
+                    maxLines: 2,
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            actions: [
+              SizedBox(
+                width: double.maxFinite,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.onSurface,
+                          side: BorderSide(color: cs.outlineVariant),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed:
+                            selectedBytes != null && selectedFileName != null
+                                ? () async {
+                                    Navigator.pop(ctx);
+                                    await _uploadFileBytes(
+                                      selectedBytes!,
+                                      selectedFileName!,
+                                      descriptionController.text,
+                                    );
+                                  }
+                                : null,
+                        child: const Text('Share'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -568,7 +595,49 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
     }
   }
 
+  bool _isOpeningFile = false;
+
   Future<void> _downloadFile(MeetingFile file) async {
+    if (_isOpeningFile) return;
+    _isOpeningFile = true;
+
+    // Show a clean in-app progress dialog instead of a premature green toast
+    // or launching Chrome before verifying the file exists.
+    if (mounted) {
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  'Opening ${file.fileName}...',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    void closeProgressDialog() {
+      if (mounted && Navigator.of(context, rootNavigator: false).canPop()) {
+        Navigator.of(context, rootNavigator: false).pop();
+      }
+    }
+
     try {
       final storage = appwrite.Storage(appwriteClient);
       String bucketId = AppwriteBackendConfig.meetingFilesBucketId;
@@ -576,7 +645,9 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
 
       // Extract bucketId & fileId from fileUrl if present
       final uri = Uri.tryParse(file.fileUrl.isNotEmpty ? file.fileUrl : fileId);
-      if (uri != null && uri.pathSegments.contains('buckets')) {
+      final isAppwriteStorageUrl =
+          uri != null && uri.pathSegments.contains('buckets');
+      if (isAppwriteStorageUrl) {
         final segs = uri.pathSegments;
         final bIdx = segs.indexOf('buckets');
         final fIdx = segs.indexOf('files');
@@ -585,24 +656,30 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
       }
 
       Uint8List? bytes;
+      int? lastErrorCode;
+      String? lastErrorType;
+
       if (fileId.isNotEmpty && !fileId.startsWith('http')) {
-        try {
-          bytes = await storage.getFileDownload(
-            bucketId: bucketId,
-            fileId: fileId,
-          );
-        } catch (_) {
-          // Fallback to content_media if file was stored there
-          if (bucketId != AppwriteBackendConfig.contentMediaBucketId) {
-            try {
-              bytes = await storage.getFileDownload(
-                bucketId: AppwriteBackendConfig.contentMediaBucketId,
-                fileId: fileId,
-              );
-            } catch (_) {}
-          }
+        final candidateBuckets = <String>[
+          bucketId,
+          if (bucketId != AppwriteBackendConfig.contentMediaBucketId)
+            AppwriteBackendConfig.contentMediaBucketId,
+        ];
+        for (final candidateBucket in candidateBuckets) {
+          try {
+            bytes = await storage.getFileDownload(
+              bucketId: candidateBucket,
+              fileId: fileId,
+            );
+            if (bytes.isNotEmpty) break;
+          } on appwrite.AppwriteException catch (e) {
+            lastErrorCode = e.code;
+            lastErrorType = e.type;
+          } catch (_) {}
         }
       }
+
+      closeProgressDialog();
 
       if (bytes != null && bytes.isNotEmpty) {
         final lowerName = file.fileName.toLowerCase();
@@ -615,6 +692,15 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
               ),
             ),
           );
+          return;
+        }
+        if ((lowerName.endsWith('.png') ||
+                lowerName.endsWith('.jpg') ||
+                lowerName.endsWith('.jpeg') ||
+                lowerName.endsWith('.webp') ||
+                lowerName.endsWith('.gif')) &&
+            mounted) {
+          await _showImagePreviewDialog(file, bytes);
           return;
         }
         await SharePlus.instance.share(
@@ -633,26 +719,177 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
         return;
       }
 
-      // Final fallback to direct URL (only if authenticated SDK fetch wasn't possible)
-      final downloadUrl = _meetingFileService.getMeetingFileDownloadUrl(
-        file.fileUrl.isNotEmpty ? file.fileUrl : file.filePath,
-        fileName: file.fileName,
-        bucketId: bucketId,
-      );
-      if (await canLaunchUrl(Uri.parse(downloadUrl))) {
-        await launchUrl(Uri.parse(downloadUrl),
-            mode: LaunchMode.externalApplication);
+      // If this is an Appwrite storage file and the server returned 404 /
+      // storage_file_not_found, NEVER open Chrome to a raw JSON 404 page or
+      // display a misleading green "Downloading" toast.
+      final isMissingFile = lastErrorCode == 404 ||
+          lastErrorType == 'storage_file_not_found' ||
+          isAppwriteStorageUrl ||
+          (fileId.isNotEmpty && !fileId.startsWith('http'));
+
+      if (isMissingFile) {
         if (mounted) {
-          ToastUtils.showSuccess('Downloading ${file.fileName}...');
+          await _showMissingFileDialog(file);
         }
-      } else {
-        throw 'Could not launch download URL';
+        return;
+      }
+
+      // External non-Appwrite link fallback
+      final externalUri = Uri.tryParse(file.fileUrl.trim());
+      if (externalUri != null && await canLaunchUrl(externalUri)) {
+        await launchUrl(externalUri, mode: LaunchMode.externalApplication);
+      } else if (mounted) {
+        ToastUtils.showError('Could not open "${file.fileName}".');
       }
     } catch (e) {
+      closeProgressDialog();
       if (mounted) {
-        ToastUtils.showError('Error downloading file: $e');
+        ToastUtils.showError('Unable to open "${file.fileName}". Please try again.');
       }
+    } finally {
+      _isOpeningFile = false;
     }
+  }
+
+  Future<void> _showImagePreviewDialog(MeetingFile file, Uint8List bytes) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(18, 12, 8, 8),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  file.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          content: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, fit: BoxFit.contain),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onSurface,
+                        side: BorderSide(color: cs.outlineVariant),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await SharePlus.instance.share(
+                          ShareParams(
+                            files: [
+                              XFile.fromData(
+                                bytes,
+                                name: file.fileName,
+                                mimeType: _mimeTypeForFileName(file.fileName),
+                              ),
+                            ],
+                            fileNameOverrides: [file.fileName],
+                            subject: file.fileName,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.share_rounded, size: 17),
+                      label: const Text('Save / Share'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showMissingFileDialog(MeetingFile file) async {
+    final canDelete = _canDeleteFile(file);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+          title: Row(
+            children: [
+              Icon(Icons.file_present_rounded, color: cs.error),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'File Unavailable',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          content: Text(
+            '"${file.fileName}" is no longer available in cloud storage (it may have been removed or predated the server storage migration).',
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: canDelete
+              ? [
+                  SizedBox(
+                    width: double.maxFinite,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: cs.error,
+                              side: BorderSide(color: cs.error.withValues(alpha: 0.6)),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () async {
+                              Navigator.of(ctx).pop();
+                              await _deleteFile(file);
+                            },
+                            icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                            label: const Text('Remove Broken Entry'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ]
+              : const [],
+        );
+      },
+    );
   }
 
   String _mimeTypeForFileName(String name) {
@@ -678,27 +915,53 @@ class _MeetingFileSharingScreenState extends State<MeetingFileSharingScreen> {
   void _confirmDeleteFile(MeetingFile file) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete File'),
-        content: Text('Are you sure you want to delete "${file.fileName}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await _deleteFile(file);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: Text(
-              'Delete',
-              style: TextStyle(color: Theme.of(context).colorScheme.onPrimary),
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Delete File')),
+              IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          content: Text('Are you sure you want to delete "${file.fileName}"?'),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.error,
+                        side: BorderSide(color: cs.error.withValues(alpha: 0.6)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _deleteFile(file);
+                      },
+                      child: const Text('Delete'),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 

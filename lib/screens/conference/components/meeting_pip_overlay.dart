@@ -6,6 +6,7 @@ import '../../../providers/meeting_provider.dart';
 import '../../../services/meeting_pip_service.dart';
 import '../../../services/ports/meeting_gateway.dart';
 import '../../../utils/navigation_keys.dart';
+import '../../../widgets/user_avatar.dart';
 import '../livekit_meeting_screen.dart';
 import 'meeting_stage_view.dart';
 
@@ -297,7 +298,6 @@ class _AudioOnlyPipStage extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSpeaking = featured?.isSpeaking ?? false;
     final avatarUrl = featured?.avatarUrl;
-    final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
 
     return Container(
       decoration: const BoxDecoration(
@@ -324,23 +324,12 @@ class _AudioOnlyPipStage extends StatelessWidget {
                     width: isSpeaking ? 2.5 : 1.5,
                   ),
                 ),
-                child: CircleAvatar(
+                child: UserAvatar(
+                  imageUrl: avatarUrl,
+                  displayName: featuredName.isNotEmpty ? featuredName : 'A',
                   radius: 22,
                   backgroundColor: const Color(0xFF1E3A8A),
-                  backgroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
-                  onBackgroundImageError: hasAvatar ? (_, __) {} : null,
-                  child: hasAvatar
-                      ? null
-                      : Text(
-                          featuredName.isNotEmpty
-                              ? featuredName[0].toUpperCase()
-                              : 'A',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  fontSize: 18,
                 ),
               ),
               const SizedBox(height: 6),

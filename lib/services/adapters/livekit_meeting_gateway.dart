@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../config/appwrite_backend_config.dart';
+import '../../utils/display_name_utils.dart';
 import '../appwrite_client.dart';
 import '../../models/meeting_models.dart';
 import '../meeting_pip_service.dart';
@@ -50,6 +51,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
   bool _isAudioMuted = true; // "Mute on Entry by Default"
   bool _isVideoMuted = true; // "Video off on Entry by Default"
   bool _isScreenShareEnabled = false;
+  bool _isTogglingAudio = false;
+  bool _isTogglingVideo = false;
+  bool _isTogglingScreenShare = false;
+  bool _isLeaving = false;
+  DateTime? _lastWarmupAt;
   bool _isScreenSharePermitted = false;
   final Set<String> _screenSharePermittedIdentities = {};
   String? _hostIdentity;
@@ -101,6 +107,7 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
   LiveKitMeetingGateway() {
     _emitSession();
+    warmUpMeetBackend();
   }
 
   // ──────────────────────────────────────────────────────────
@@ -290,7 +297,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
     return ParticipantInfo(
       identity: identity,
-      name: participant.name.isNotEmpty ? participant.name : participant.identity,
+      name: sanitizeDisplayName(
+        participant.name,
+        identity: identity,
+        fallback: 'ALIVE Member',
+      ),
       isSpeaking: participant.isSpeaking,
       isAudioEnabled: isAudioEnabled,
       isVideoEnabled: isVideoEnabled,
@@ -380,7 +391,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       String? activeScreenShareName;
       for (final p in participants) {
         if (p.isScreenShareEnabled) {
-          activeScreenShareName = p.name;
+          activeScreenShareName = sanitizeDisplayName(
+            p.name,
+            identity: p.identity,
+            fallback: 'Presenter',
+          );
           break;
         }
       }
@@ -765,7 +780,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
     } else if (action == 'knock') {
       if (_isHostOrModerator) {
         final uId = msg['userId']?.toString() ?? sender ?? '';
-        final uName = msg['userName']?.toString() ?? uId;
+        final uName = sanitizeDisplayName(
+          msg['userName']?.toString(),
+          identity: uId,
+          fallback: 'ALIVE Member',
+        );
         if (uId.isNotEmpty) {
           _waitingKnocks.removeWhere((k) => k['id'] == uId);
           _waitingKnocks.add({'id': uId, 'name': uName});
@@ -808,7 +827,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         // If waiting room is active and querying attendee is not admitted yet, register in knocks
         if (_isWaitingRoomEnabled) {
           final uId = msg['userId']?.toString() ?? sender ?? '';
-          final uName = msg['userName']?.toString() ?? uId;
+          final uName = sanitizeDisplayName(
+            msg['userName']?.toString(),
+            identity: uId,
+            fallback: 'ALIVE Member',
+          );
           if (uId.isNotEmpty) {
             _waitingKnocks.removeWhere((k) => k['id'] == uId);
             _waitingKnocks.add({'id': uId, 'name': uName});
@@ -943,26 +966,113 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
   //  MeetingGateway Actions
   // ──────────────────────────────────────────────────────────
 
-  /// Safely executes an Appwrite function with automatic fallback to direct HTTP.
-  /// This prevents crashes when Appwrite Dart SDK's Execution.fromMap fails with
-  /// "Bad state: No element" due to enum variations on self-hosted Appwrite instances.
+  /// Debounced fire-and-forget warmup ping (at most once every 2 minutes) so
+  /// the token backend is hot before the member taps Join Meeting.
+  void warmUpMeetBackend() {
+    final now = DateTime.now();
+    if (_lastWarmupAt != null &&
+        now.difference(_lastWarmupAt!) < const Duration(minutes: 2)) {
+      return;
+    }
+    _lastWarmupAt = now;
+
+    final alwaysOn = AppwriteBackendConfig.alwaysOnApiUrl.trim();
+    if (alwaysOn.isNotEmpty) {
+      final base = alwaysOn.replaceFirst(RegExp(r'/+$'), '');
+      unawaited(
+        http
+            .get(Uri.parse('$base/health'))
+            .timeout(const Duration(seconds: 4))
+            .then<void>((_) {}, onError: (_) {}),
+      );
+      return;
+    }
+
+    try {
+      final functions = Functions(appwriteClient);
+      unawaited(
+        functions
+            .createExecution(
+              functionId: AppwriteBackendConfig.createLiveKitTokenFunctionId,
+              body: jsonEncode({'action': 'warmup'}),
+              xasync: true,
+              method: appwrite_enums.ExecutionMethod.pOST,
+            )
+            .timeout(const Duration(seconds: 6))
+            .then<void>((_) {}, onError: (_) {}),
+      );
+    } catch (_) {}
+  }
+
+  /// Safely executes a meeting backend action.
+  ///
+  /// 1. When `ALIVE_API_URL` / `PAYMENT_API_URL` (always-on Coolify Node server)
+  ///    is configured, hits it FIRST for 0ms cold-start response.
+  /// 2. Falls back to Appwrite Functions SDK (with crisp 14s timeout) and direct
+  ///    HTTP fallback (12s timeout) so no button or join can ever hang 30-90s.
   Future<Map<String, dynamic>> _executeFunctionSafely({
     required String functionId,
     required Map<String, dynamic> body,
+    Duration timeout = const Duration(seconds: 14),
   }) async {
     final bodyJson = jsonEncode(body);
 
-    // 1. Attempt standard SDK execution first (with one automatic retry on
-    // cold-start 408 timeout once the Appwrite runtime container warms up).
+    // 0. Always-on Coolify API primary path (zero sleep, zero cold start)
+    final alwaysOn = AppwriteBackendConfig.alwaysOnApiUrl.trim();
+    if (alwaysOn.isNotEmpty) {
+      final route = functionId == AppwriteBackendConfig.createLiveKitTokenFunctionId
+          ? '/api/livekit/token'
+          : (functionId == _broadcastFunctionId ? '/api/livekit/broadcast' : null);
+      if (route != null) {
+        try {
+          final base = alwaysOn.replaceFirst(RegExp(r'/+$'), '');
+          final reqHeaders = <String, String>{
+            'content-type': 'application/json',
+          };
+          try {
+            final jwt = await Account(appwriteClient)
+                .createJWT()
+                .timeout(const Duration(seconds: 3));
+            reqHeaders['X-Appwrite-JWT'] = jwt.jwt;
+          } catch (_) {}
+
+          final res = await http
+              .post(Uri.parse('$base$route'), headers: reqHeaders, body: bodyJson)
+              .timeout(timeout);
+          if (res.body.trim().isNotEmpty) {
+            final decoded = jsonDecode(res.body);
+            if (decoded is Map<String, dynamic>) {
+              if (res.statusCode >= 200 && res.statusCode < 300) {
+                return decoded;
+              }
+              if (decoded['error'] != null &&
+                  res.statusCode >= 400 &&
+                  res.statusCode < 500) {
+                return decoded;
+              }
+            }
+          }
+        } catch (alwaysOnErr) {
+          debugPrint(
+            '[LiveKitMeetingGateway] Always-on API note ($alwaysOnErr); falling back to Appwrite...',
+          );
+        }
+      }
+    }
+
+    // 1. Attempt standard SDK execution with crisp timeout (plus 1 fast retry on
+    // cold-start 408 timeout).
     for (int attempt = 0; attempt < 2; attempt++) {
       try {
         final functions = Functions(appwriteClient);
-        final execution = await functions.createExecution(
-          functionId: functionId,
-          body: bodyJson,
-          xasync: false,
-          method: appwrite_enums.ExecutionMethod.pOST,
-        );
+        final execution = await functions
+            .createExecution(
+              functionId: functionId,
+              body: bodyJson,
+              xasync: false,
+              method: appwrite_enums.ExecutionMethod.pOST,
+            )
+            .timeout(timeout);
 
         final rawBody = execution.responseBody;
         if (rawBody.isNotEmpty) {
@@ -972,12 +1082,14 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         break;
       } catch (sdkErr) {
         final errStr = sdkErr.toString().toLowerCase();
-        final isTimeout = errStr.contains('timed out') || errStr.contains('408');
+        final isTimeout = errStr.contains('timed out') ||
+            errStr.contains('408') ||
+            errStr.contains('timeoutexception');
         if (attempt == 0 && isTimeout) {
           debugPrint(
             '[LiveKitMeetingGateway] Cold-start timeout on $functionId; retrying once after warmup...',
           );
-          await Future.delayed(const Duration(milliseconds: 1200));
+          await Future.delayed(const Duration(milliseconds: 600));
           continue;
         }
         debugPrint(
@@ -988,7 +1100,7 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       }
     }
 
-    // 2. Direct HTTP execution fallback
+    // 2. Direct HTTP execution fallback (with strict timeout so it never hangs)
     try {
       final uri = Uri.parse(
         '${appwriteClient.endPoint}/functions/$functionId/executions',
@@ -998,21 +1110,25 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         'content-type': 'application/json',
       };
       try {
-        final jwt = await Account(appwriteClient).createJWT();
+        final jwt = await Account(appwriteClient)
+            .createJWT()
+            .timeout(const Duration(seconds: 4));
         reqHeaders['X-Appwrite-JWT'] = jwt.jwt;
       } catch (_) {}
 
       final client = http.Client();
       try {
-        final response = await client.post(
-          uri,
-          headers: reqHeaders,
-          body: jsonEncode({
-            'body': bodyJson,
-            'async': false,
-            'method': 'POST',
-          }),
-        );
+        final response = await client
+            .post(
+              uri,
+              headers: reqHeaders,
+              body: jsonEncode({
+                'body': bodyJson,
+                'async': false,
+                'method': 'POST',
+              }),
+            )
+            .timeout(timeout);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           final execMap = jsonDecode(response.body);
@@ -1242,42 +1358,10 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       );
 
       _room = room;
-
-      // Prime audio playback & speaker routing immediately on connection
-      try {
-        await room.startAudio();
-        await lk.AudioManager.instance.setSpeakerOutputPreferred(true);
-      } catch (audioInitErr) {
-        debugPrint('[LiveKitMeetingGateway] Audio prime note: $audioInitErr');
-      }
-
-      // ── MUTE ON ENTRY BY DEFAULT (Approach A from Video Architecture) ──
-      // Hardware access is primed in the browser/OS, but the audio track is initialized
-      // in disabled mode (audioTrack.enabled = false) to ensure a quiet, professional entry.
-      try {
-        await _room!.localParticipant?.setMicrophoneEnabled(
-          false,
-          audioCaptureOptions: const lk.AudioCaptureOptions(
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            highPassFilter: true,
-          ),
-        );
-        _isAudioMuted = true;
-      } catch (audioErr) {
-        debugPrint('Microphone unavailable or permission denied: $audioErr');
-        _isAudioMuted = true;
-      }
-
-      // ── VIDEO OFF ON ENTRY BY DEFAULT ──
-      // Camera is initialized in disabled mode (cameraTrack.enabled = false)
-      // to ensure a private entry until user explicitly activates it.
-      try {
-        await _room!.localParticipant?.setCameraEnabled(false);
-      } catch (videoErr) {
-        debugPrint('[LiveKitMeetingGateway] Camera prime note: $videoErr');
-      }
+      // Start muted & video-off on entry by default (tracks are NOT published on
+      // connect, so no slow hardware open/close cycle is needed before showing
+      // the live room!).
+      _isAudioMuted = true;
       _isVideoMuted = true;
 
       final finalRoomName = (room.name != null && room.name!.isNotEmpty)
@@ -1319,6 +1403,9 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         }
       }
 
+      // Emit connected state IMMEDIATELY so the user enters the meeting right
+      // away (Google Meet pattern), then prime speaker audio & room sync
+      // concurrently in the background without blocking UI entry.
       _currentSession = MeetingSession(
         roomName: finalRoomName,
         status: RoomStatus.connected,
@@ -1339,38 +1426,63 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       );
       _emitSession();
 
-      // If host has waiting room enabled, announce to the room immediately
-      if (_isHostOrModerator && _isWaitingRoomEnabled) {
+      // Prime audio playback & speaker routing concurrently in background
+      unawaited(() async {
         try {
-          final payload = utf8.encode(jsonEncode({
-            'action': 'toggle_waiting_room',
-            'enabled': true,
-          }));
-          await _room?.localParticipant?.publishData(payload, reliable: true);
-          debugPrint('[LiveKitMeetingGateway] Host joined with Waiting Room active: broadcasted to room');
-        } catch (_) {}
-      } else if (!_isHostOrModerator) {
-        // Query room state from host to sync waiting room & room audio lock
-        try {
-          final queryPayload = utf8.encode(jsonEncode({
-            'action': 'query_room_state',
-            'userId': _lastUserId.isNotEmpty ? _lastUserId : (_room?.localParticipant?.identity ?? ''),
-            'userName': _lastUserName.isNotEmpty ? _lastUserName : (_room?.localParticipant?.name ?? ''),
-          }));
-          await _room?.localParticipant?.publishData(queryPayload, reliable: true);
-        } catch (_) {}
-        // If unadmitted, send initial knock
-        if (!_isAdmitted) {
-          try {
-            final knockPayload = utf8.encode(jsonEncode({
-              'action': 'knock',
-              'userId': _lastUserId.isNotEmpty ? _lastUserId : (_room?.localParticipant?.identity ?? ''),
-              'userName': _lastUserName.isNotEmpty ? _lastUserName : (_room?.localParticipant?.name ?? ''),
-            }));
-            await _room?.localParticipant?.publishData(knockPayload, reliable: true);
-          } catch (_) {}
+          await room.startAudio().timeout(const Duration(seconds: 3));
+          await lk.AudioManager.instance
+              .setSpeakerOutputPreferred(true)
+              .timeout(const Duration(seconds: 3));
+        } catch (audioInitErr) {
+          debugPrint('[LiveKitMeetingGateway] Audio prime note: $audioInitErr');
         }
-      }
+      }());
+
+      // Sync waiting-room / room-state data packets in background
+      unawaited(() async {
+        if (_isHostOrModerator && _isWaitingRoomEnabled) {
+          try {
+            final payload = utf8.encode(jsonEncode({
+              'action': 'toggle_waiting_room',
+              'enabled': true,
+            }));
+            await _room?.localParticipant
+                ?.publishData(payload, reliable: true)
+                .timeout(const Duration(seconds: 3));
+          } catch (_) {}
+        } else if (!_isHostOrModerator) {
+          try {
+            final queryPayload = utf8.encode(jsonEncode({
+              'action': 'query_room_state',
+              'userId': _lastUserId.isNotEmpty
+                  ? _lastUserId
+                  : (_room?.localParticipant?.identity ?? ''),
+              'userName': _lastUserName.isNotEmpty
+                  ? _lastUserName
+                  : (_room?.localParticipant?.name ?? ''),
+            }));
+            await _room?.localParticipant
+                ?.publishData(queryPayload, reliable: true)
+                .timeout(const Duration(seconds: 3));
+          } catch (_) {}
+          if (!_isAdmitted) {
+            try {
+              final knockPayload = utf8.encode(jsonEncode({
+                'action': 'knock',
+                'userId': _lastUserId.isNotEmpty
+                    ? _lastUserId
+                    : (_room?.localParticipant?.identity ?? ''),
+                'userName': _lastUserName.isNotEmpty
+                    ? _lastUserName
+                    : (_room?.localParticipant?.name ?? ''),
+              }));
+              await _room?.localParticipant
+                  ?.publishData(knockPayload, reliable: true)
+                  .timeout(const Duration(seconds: 3));
+            } catch (_) {}
+          }
+        }
+      }());
 
       debugPrint('Successfully connected to LiveKit room: $finalRoomName');
     } catch (e) {
@@ -1421,6 +1533,7 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
   @override
   Future<void> toggleAudio() async {
+    if (_isTogglingAudio) return;
     final participant = _room?.localParticipant;
     if (participant == null) return;
 
@@ -1431,32 +1544,45 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       throw Exception('Microphones are locked by the host. Raise your hand to speak.');
     }
 
-    // Fix inverted boolean logic:
-    // If currently muted (_isAudioMuted == true), enable microphone (true).
-    // If currently unmuted (_isAudioMuted == false), disable microphone (false).
+    _isTogglingAudio = true;
     final shouldEnableMicrophone = _isAudioMuted;
-    try {
-      // Ensure audio playback context is running without overriding Bluetooth/earpiece selection
-      try {
-        await _room?.startAudio();
-      } catch (_) {}
+    // Optimistically update UI state so the mic icon responds instantaneously
+    _isAudioMuted = !shouldEnableMicrophone;
+    _currentSession = _currentSession.copyWith(
+      isAudioMuted: _isAudioMuted,
+      participants: _collectParticipants(),
+    );
+    _emitSession();
 
-      await participant.setMicrophoneEnabled(
-        shouldEnableMicrophone,
-        audioCaptureOptions: const lk.AudioCaptureOptions(
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          highPassFilter: true,
-        ),
-      );
-      _isAudioMuted = !shouldEnableMicrophone;
+    try {
+      // Ensure audio playback context is running without blocking mic toggle
+      unawaited(_room?.startAudio().catchError((_) {}) ?? Future.value());
+
+      await participant
+          .setMicrophoneEnabled(
+            shouldEnableMicrophone,
+            audioCaptureOptions: const lk.AudioCaptureOptions(
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              highPassFilter: true,
+            ),
+          )
+          .timeout(const Duration(seconds: 6));
     } catch (e) {
       debugPrint('[LiveKitMeetingGateway] toggleAudio note: $e');
+      // Revert optimistic toggle if enabling failed
       if (shouldEnableMicrophone) {
         _isAudioMuted = true;
+        _currentSession = _currentSession.copyWith(
+          isAudioMuted: _isAudioMuted,
+          participants: _collectParticipants(),
+        );
+        _emitSession();
       }
       rethrow;
+    } finally {
+      _isTogglingAudio = false;
     }
     _currentSession = _currentSession.copyWith(
       isAudioMuted: _isAudioMuted,
@@ -1467,22 +1593,37 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
   @override
   Future<void> toggleVideo() async {
+    if (_isTogglingVideo) return;
     final participant = _room?.localParticipant;
     if (participant == null) return;
 
-    // Fix inverted boolean logic:
-    // If currently muted (_isVideoMuted == true), enable camera (true).
-    // If currently unmuted (_isVideoMuted == false), disable camera (false).
+    _isTogglingVideo = true;
     final shouldEnableCamera = _isVideoMuted;
+    // Optimistically update UI state for instant button feedback
+    _isVideoMuted = !shouldEnableCamera;
+    _currentSession = _currentSession.copyWith(
+      isVideoMuted: _isVideoMuted,
+      participants: _collectParticipants(),
+    );
+    _emitSession();
+
     try {
-      await participant.setCameraEnabled(shouldEnableCamera);
-      _isVideoMuted = !shouldEnableCamera;
+      await participant
+          .setCameraEnabled(shouldEnableCamera)
+          .timeout(const Duration(seconds: 6));
     } catch (e) {
       debugPrint('[LiveKitMeetingGateway] toggleVideo note: $e');
       if (shouldEnableCamera) {
         _isVideoMuted = true;
+        _currentSession = _currentSession.copyWith(
+          isVideoMuted: _isVideoMuted,
+          participants: _collectParticipants(),
+        );
+        _emitSession();
       }
       rethrow;
+    } finally {
+      _isTogglingVideo = false;
     }
     _currentSession = _currentSession.copyWith(
       isVideoMuted: _isVideoMuted,
@@ -1493,59 +1634,68 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
   @override
   Future<void> toggleScreenShare() async {
+    if (_isTogglingScreenShare) return;
     final participant = _room?.localParticipant;
     if (participant == null) return;
-
-    final shouldEnable = !_isScreenShareEnabled;
-    if (shouldEnable) {
-      await MeetingPipService.instance.startScreenShareService();
-    } else {
-      // Clear flag before stopping so mediaTrack.onEnded cannot re-enter stop.
-      _isScreenShareEnabled = false;
-    }
+    _isTogglingScreenShare = true;
     try {
-      // Standard conferencing: stream screen video AND computer/tab audio together
-      await participant.setScreenShareEnabled(
-        shouldEnable,
-        captureScreenAudio: true,
-        screenShareCaptureOptions: const lk.ScreenShareCaptureOptions(
-          captureScreenAudio: true,
-        ),
-      );
-      _isScreenShareEnabled = shouldEnable;
+      final shouldEnable = !_isScreenShareEnabled;
       if (shouldEnable) {
-        await MeetingPipService.instance.setRequestingScreenShare(false);
-        _attachLocalScreenShareEndedGuard(participant);
+        await MeetingPipService.instance.startScreenShareService();
       } else {
-        await MeetingPipService.instance.stopScreenShareService();
+        // Clear flag before stopping so mediaTrack.onEnded cannot re-enter stop.
+        _isScreenShareEnabled = false;
       }
-    } catch (e) {
-      debugPrint('[LiveKitMeetingGateway] toggleScreenShare with audio note: $e');
-      if (shouldEnable) {
-        // Fallback: If browser/platform denies screen audio capture, continue with video share
-        try {
-          await participant.setScreenShareEnabled(shouldEnable);
-          _isScreenShareEnabled = true;
+      try {
+        // Standard conferencing: stream screen video AND computer/tab audio together
+        await participant
+            .setScreenShareEnabled(
+              shouldEnable,
+              captureScreenAudio: true,
+              screenShareCaptureOptions: const lk.ScreenShareCaptureOptions(
+                captureScreenAudio: true,
+              ),
+            )
+            .timeout(const Duration(seconds: 12));
+        _isScreenShareEnabled = shouldEnable;
+        if (shouldEnable) {
           await MeetingPipService.instance.setRequestingScreenShare(false);
           _attachLocalScreenShareEndedGuard(participant);
-        } catch (innerErr) {
+        } else {
+          await MeetingPipService.instance.stopScreenShareService();
+        }
+      } catch (e) {
+        debugPrint('[LiveKitMeetingGateway] toggleScreenShare with audio note: $e');
+        if (shouldEnable) {
+          // Fallback: If browser/platform denies screen audio capture, continue with video share
+          try {
+            await participant
+                .setScreenShareEnabled(shouldEnable)
+                .timeout(const Duration(seconds: 12));
+            _isScreenShareEnabled = true;
+            await MeetingPipService.instance.setRequestingScreenShare(false);
+            _attachLocalScreenShareEndedGuard(participant);
+          } catch (innerErr) {
+            _isScreenShareEnabled = false;
+            await MeetingPipService.instance.stopScreenShareService();
+            final errStr = innerErr.toString();
+            if (errStr.contains('Screen sharing is not supported') ||
+                errStr.contains('not supported on mobile devices')) {
+              throw Exception(
+                'Screen sharing on mobile web browsers is restricted by iOS Safari and Android Chrome. To share your screen, please use the installed ALIVE mobile app or join from a desktop browser.',
+              );
+            }
+            rethrow;
+          }
+        } else {
           _isScreenShareEnabled = false;
           await MeetingPipService.instance.stopScreenShareService();
-          final errStr = innerErr.toString();
-          if (errStr.contains('Screen sharing is not supported') ||
-              errStr.contains('not supported on mobile devices')) {
-            throw Exception(
-              'Screen sharing on mobile web browsers is restricted by iOS Safari and Android Chrome. To share your screen, please use the installed ALIVE mobile app or join from a desktop browser.',
-            );
-          }
-          rethrow;
         }
-      } else {
-        _isScreenShareEnabled = false;
-        await MeetingPipService.instance.stopScreenShareService();
       }
+      _syncStateFromRoom();
+    } finally {
+      _isTogglingScreenShare = false;
     }
-    _syncStateFromRoom();
   }
 
   /// Watches the underlying WebRTC screen-share track so stopping capture from
@@ -1609,18 +1759,21 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
     if (identity.isNotEmpty) {
       _handsRaised[identity] = raised;
     }
+    // Optimistically update UI immediately on tap (0ms response)
+    _syncStateFromRoom();
     try {
       final payload = utf8.encode(jsonEncode({
         'action': 'raise_hand',
         'participant_id': identity,
         'raised': raised,
       }));
-      await _room?.localParticipant?.publishData(payload, reliable: true);
+      await _room?.localParticipant
+          ?.publishData(payload, reliable: true)
+          .timeout(const Duration(seconds: 3));
       debugPrint('[LiveKitMeetingGateway] Hand raise status: $raised for $identity');
     } catch (e) {
       debugPrint('[LiveKitMeetingGateway] raiseHand error: $e');
     }
-    _syncStateFromRoom();
   }
 
   @override
@@ -1784,61 +1937,68 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
   @override
   Future<void> endMeetingForAll() async {
+    if (_isLeaving) return;
     final targetRoom = (_mainRoomName != null && _mainRoomName!.isNotEmpty)
         ? _mainRoomName!
         : _currentSession.roomName;
     final myIdentity =
         _room?.localParticipant?.identity ?? _lastUserId;
+    final activeEgress = _activeEgressId;
+    final subRoomIds = (_isBreakoutActive && _breakoutRooms.isNotEmpty)
+        ? _breakoutRooms.map((r) => r.id).toList()
+        : const <String>[];
 
-    // 1. If broadcast / egress is active, automatically stop it
-    if (_activeEgressId != null && _activeEgressId!.isNotEmpty) {
-      try {
-        await stopBroadcast(egressId: _activeEgressId!);
-        debugPrint('[LiveKitMeetingGateway] Auto-stopped active broadcast on endMeetingForAll');
-      } catch (e) {
-        debugPrint('[LiveKitMeetingGateway] Auto-stop broadcast note: $e');
-      }
+    // 1. Send instant DataChannel disconnect signal (capped at 250ms so the
+    //    host's UI NEVER freezes waiting on network roundtrips).
+    try {
+      final payload = utf8.encode(jsonEncode({
+        'action': 'end_meeting_for_all',
+      }));
+      await _room?.localParticipant
+          ?.publishData(payload, reliable: true)
+          .timeout(const Duration(milliseconds: 250));
+    } catch (e) {
+      debugPrint('[LiveKitMeetingGateway] endMeetingForAll broadcast note: $e');
     }
 
-    // 2. If breakout rooms are active, relay end_meeting_for_all to all breakout sub-rooms too
-    if (_isBreakoutActive && _breakoutRooms.isNotEmpty) {
-      final subRoomIds = _breakoutRooms.map((r) => r.id).toList();
+    // 2. Exit the meeting IMMEDIATELY on this device (< 50ms Google Meet feel)
+    await leaveMeeting();
+
+    // 3. Fire server-side room close, egress stop, and breakout sub-room close
+    //    asynchronously in the background so slow serverless calls never trap
+    //    the host on the Leave/End button.
+    if (activeEgress != null && activeEgress.isNotEmpty) {
+      unawaited(
+        stopBroadcast(egressId: activeEgress).catchError((e) {
+          debugPrint('[LiveKitMeetingGateway] Auto-stop broadcast note: $e');
+        }),
+      );
+    }
+
+    if (subRoomIds.isNotEmpty) {
       unawaited(_relayControlMessageToRooms(
         {'action': 'end_meeting_for_all'},
         subRoomIds,
       ));
     }
 
-    // 3. Broadcast DataChannel disconnect signal and allow a brief flush window
-    try {
-      final payload = utf8.encode(jsonEncode({
-        'action': 'end_meeting_for_all',
-      }));
-      await _room?.localParticipant?.publishData(payload, reliable: true);
-      debugPrint('[LiveKitMeetingGateway] End meeting for all broadcast sent');
-      await Future.delayed(const Duration(milliseconds: 250));
-    } catch (e) {
-      debugPrint('[LiveKitMeetingGateway] endMeetingForAll error: $e');
-    }
-
-    // 4. Forcibly delete/close the room on LiveKit server so no participant remains
     if (targetRoom.isNotEmpty && myIdentity.isNotEmpty) {
-      try {
-        await _executeFunctionSafely(
+      unawaited(
+        _executeFunctionSafely(
           functionId: AppwriteBackendConfig.createLiveKitTokenFunctionId,
           body: {
             'action': 'endRoom',
             'roomName': targetRoom,
             'identity': myIdentity,
           },
-        );
-        debugPrint('[LiveKitMeetingGateway] LiveKit room $targetRoom closed via server');
-      } catch (e) {
-        debugPrint('[LiveKitMeetingGateway] Server endRoom note: $e');
-      }
+          timeout: const Duration(seconds: 8),
+        ).then((_) {
+          debugPrint('[LiveKitMeetingGateway] LiveKit room $targetRoom closed via server');
+        }).catchError((e) {
+          debugPrint('[LiveKitMeetingGateway] Server endRoom note: $e');
+        }),
+      );
     }
-
-    await leaveMeeting();
   }
 
   @override
@@ -2054,9 +2214,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
     final userId = _lastUserId.isNotEmpty
         ? _lastUserId
         : (_room?.localParticipant?.identity ?? 'member');
-    final userName = _lastUserName.isNotEmpty
-        ? _lastUserName
-        : (_room?.localParticipant?.name ?? userId);
+    final userName = sanitizeDisplayName(
+      _lastUserName.isNotEmpty ? _lastUserName : _room?.localParticipant?.name,
+      identity: userId,
+      fallback: 'ALIVE Member',
+    );
 
     _isSwitchingBreakoutRoom = true;
     _activeBreakoutRoomId = room.id;
@@ -2090,9 +2252,11 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
     final userId = _lastUserId.isNotEmpty
         ? _lastUserId
         : (_room?.localParticipant?.identity ?? 'member');
-    final userName = _lastUserName.isNotEmpty
-        ? _lastUserName
-        : (_room?.localParticipant?.name ?? userId);
+    final userName = sanitizeDisplayName(
+      _lastUserName.isNotEmpty ? _lastUserName : _room?.localParticipant?.name,
+      identity: userId,
+      fallback: 'ALIVE Member',
+    );
 
     _isSwitchingBreakoutRoom = true;
     _activeBreakoutRoomId = null;
@@ -2198,40 +2362,23 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
 
   @override
   Future<void> leaveMeeting() async {
-    final room = _room;
-    _breakoutTimer?.cancel();
-    _breakoutTimer = null;
-
-    if (room == null) {
-      _isBreakoutActive = false;
-      _breakoutRooms = [];
-      _mainRoomName = null;
-      _activeBreakoutRoomId = null;
-      _activeBreakoutRoomName = null;
-      _breakoutEndsAt = null;
-      _breakoutBroadcastMessage = null;
-      _currentSession = MeetingSession.initial();
-      _emitSession();
-      return;
-    }
-
+    if (_isLeaving) return;
+    _isLeaving = true;
     try {
-      _isScreenShareEnabled = false;
-      _roomListener?.dispose();
-      _roomListener = null;
-      await room.disconnect();
-      await room.dispose();
-      debugPrint('Disconnected from LiveKit meeting room safely.');
-    } catch (e) {
-      debugPrint('Error leaving meeting: $e');
-    } finally {
+      final room = _room;
+      final listener = _roomListener;
+      _breakoutTimer?.cancel();
+      _breakoutTimer = null;
+
+      // Immediately detach and emit disconnected state (< 10ms) so the Leave
+      // button responds instantaneously instead of freezing on WebRTC teardown.
       _room = null;
+      _roomListener = null;
       _isAudioMuted = true;
       _isVideoMuted = true;
       _isScreenShareEnabled = false;
       _isScreenSharePermitted = false;
       _screenSharePermittedIdentities.clear();
-      MeetingPipService.instance.stopScreenShareService();
       _hostIdentity = null;
       _coHostIdentities.clear();
       _isRoomAudioLocked = false;
@@ -2249,6 +2396,30 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       _breakoutBroadcastMessage = null;
       _currentSession = MeetingSession.initial();
       _emitSession();
+
+      unawaited(
+        MeetingPipService.instance
+            .stopScreenShareService()
+            .catchError((_) {}),
+      );
+
+      if (room != null) {
+        unawaited(() async {
+          try {
+            listener?.dispose();
+            await room.disconnect().timeout(const Duration(seconds: 2));
+          } catch (e) {
+            debugPrint('Error leaving meeting: $e');
+          } finally {
+            try {
+              await room.dispose().timeout(const Duration(seconds: 2));
+            } catch (_) {}
+          }
+          debugPrint('Disconnected from LiveKit meeting room safely.');
+        }());
+      }
+    } finally {
+      _isLeaving = false;
     }
   }
 

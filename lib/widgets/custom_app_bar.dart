@@ -8,6 +8,7 @@ import '../providers/language_provider.dart';
 import '../l10n/supported_language.dart';
 import 'donation_button.dart';
 import 'custom_image.dart';
+import 'user_avatar.dart';
 import '../constants/app_constants.dart';
 import '../utils/responsive_utils.dart';
 
@@ -813,17 +814,13 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
     final theme = Theme.of(context);
 
     Widget avatarWidget = avatar ??
-        CircleAvatar(
+        UserAvatar(
+          imageUrl: avatarUrl,
+          displayName: title,
           radius: 20,
-          backgroundImage:
-              avatarUrl != null ? CustomImage.provider(avatarUrl!) : null,
-          onBackgroundImageError: avatarUrl != null ? (_, __) {} : null,
-          child: avatarUrl == null
-              ? LayoutFixUtils.responsiveIcon(
-                  Icons.person,
-                  context: context,
-                )
-              : null,
+          backgroundColor: theme.colorScheme.primary,
+          foregroundColor: theme.colorScheme.onPrimary,
+          fallbackIcon: Icons.person,
         );
 
     if (onAvatarTap != null) {

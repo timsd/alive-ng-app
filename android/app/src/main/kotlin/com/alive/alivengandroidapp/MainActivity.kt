@@ -6,7 +6,9 @@ import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -24,6 +26,7 @@ import androidx.core.content.ContextCompat
 class MainActivity: AudioServiceFragmentActivity() {
     private val CHANNEL = "com.alive.alivengandroidapp/native"
     private val PIP_CHANNEL = "com.alive.alivengandroidapp/pip"
+    private val WIDGET_CHANNEL = "com.alive.alivengandroidapp/daily_verse_widget"
     private val ACTION_PIP_TOGGLE_MIC = "com.alive.alivengandroidapp.PIP_TOGGLE_MIC"
     private val ACTION_PIP_LEAVE_MEETING = "com.alive.alivengandroidapp.PIP_LEAVE_MEETING"
 
@@ -40,6 +43,74 @@ class MainActivity: AudioServiceFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         registerPipActionReceiver()
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isPinSupported" -> {
+                    val supported = try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = AppWidgetManager.getInstance(this@MainActivity)
+                            manager?.isRequestPinAppWidgetSupported == true
+                        } else {
+                            false
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "Widget pin capability check failed", e)
+                        false
+                    }
+                    result.success(supported)
+                }
+                "updateWidgetData" -> {
+                    try {
+                        val verse = call.argument<String>("verse") ?: ""
+                        val reference = call.argument<String>("reference") ?: ""
+                        val translation = call.argument<String>("translation") ?: "KJV"
+                        val streak = call.argument<Int>("streak") ?: 0
+                        val points = call.argument<Int>("points") ?: 0
+                        val dateKey = call.argument<String>("dateKey") ?: ""
+                        if (verse.isNotBlank() && reference.isNotBlank()) {
+                            DailyVerseWidgetProvider.saveWidgetData(
+                                this@MainActivity,
+                                verse,
+                                reference,
+                                translation,
+                                streak,
+                                points,
+                                dateKey
+                            )
+                            DailyVerseWidgetProvider.refreshAllWidgets(this@MainActivity)
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "Failed to update Daily Verse widget data", e)
+                        result.success(false)
+                    }
+                }
+                "requestPinWidget" -> {
+                    val launched = try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = AppWidgetManager.getInstance(this@MainActivity)
+                            if (manager != null && manager.isRequestPinAppWidgetSupported) {
+                                val provider = ComponentName(
+                                    this@MainActivity,
+                                    DailyVerseWidgetProvider::class.java
+                                )
+                                manager.requestPinAppWidget(provider, null, null)
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "requestPinAppWidget failed gracefully", e)
+                        false
+                    }
+                    result.success(launched)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         pipChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PIP_CHANNEL).apply {
             setMethodCallHandler { call, result ->

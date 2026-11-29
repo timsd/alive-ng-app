@@ -543,6 +543,7 @@ class ProgressMilestone {
 class DiscipleshipReport {
   final String id;
   final String discipleMakerId;
+  final String? discipleMakerName;
   final String? supervisorId;
   final String? routedOfficerId;
   final String? routedOfficeTitle;
@@ -570,6 +571,7 @@ class DiscipleshipReport {
   const DiscipleshipReport({
     required this.id,
     required this.discipleMakerId,
+    this.discipleMakerName,
     this.supervisorId,
     this.routedOfficerId,
     this.routedOfficeTitle,
@@ -598,6 +600,7 @@ class DiscipleshipReport {
   DiscipleshipReport copyWith({
     String? id,
     String? discipleMakerId,
+    String? discipleMakerName,
     String? supervisorId,
     String? routedOfficerId,
     String? routedOfficeTitle,
@@ -625,6 +628,7 @@ class DiscipleshipReport {
     return DiscipleshipReport(
       id: id ?? this.id,
       discipleMakerId: discipleMakerId ?? this.discipleMakerId,
+      discipleMakerName: discipleMakerName ?? this.discipleMakerName,
       supervisorId: supervisorId ?? this.supervisorId,
       routedOfficerId: routedOfficerId ?? this.routedOfficerId,
       routedOfficeTitle: routedOfficeTitle ?? this.routedOfficeTitle,
@@ -655,6 +659,7 @@ class DiscipleshipReport {
     return DiscipleshipReport(
       id: json['id'] as String,
       discipleMakerId: json['disciple_maker_id'] as String,
+      discipleMakerName: json['disciple_maker_name'] as String?,
       supervisorId: json['supervisor_id'] as String?,
       routedOfficerId: json['routed_officer_id'] as String?,
       routedOfficeTitle: json['routed_office_title'] as String?,
@@ -692,6 +697,7 @@ class DiscipleshipReport {
     return {
       'id': id,
       'disciple_maker_id': discipleMakerId,
+      'disciple_maker_name': discipleMakerName,
       'supervisor_id': supervisorId,
       'routed_officer_id': routedOfficerId,
       'routed_office_title': routedOfficeTitle,

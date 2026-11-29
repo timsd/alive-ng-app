@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/donation_models.dart';
 import '../../services/donation_service.dart';
+import '../../services/payment_service.dart';
 import '../../utils/error_handler.dart';
 import '../../utils/responsive_utils.dart';
 import '../../widgets/custom_image.dart';
@@ -37,6 +38,8 @@ class _DonationDialogState extends State<DonationDialog> {
     // Default to NGN with minimum donation
     _donationAmount = _minimumForCurrentCurrency;
     _amountController.text = _donationAmount.toStringAsFixed(2);
+    // Pre-warm payment backend while donor chooses amount
+    PaymentService().initialize().catchError((_) {});
   }
 
   @override

@@ -242,7 +242,33 @@ class AppwriteMeetingFileService {
             errStr.contains('typeerror')) {
           _logger.info('File uploaded with ID $fileId (handled SDK deserialization quirk)');
           storageSucceeded = true;
-        } else if (const {'pdf', 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'mp4'}.contains(fileType)) {
+        } else {
+          // Retry once without per-file permissions (required when bucket has fileSecurity: false)
+          try {
+            await _storage.createFile(
+              bucketId: uploadedBucketId,
+              fileId: fileId,
+              file: InputFile.fromBytes(
+                bytes: data,
+                filename: '${timestamp}_$fileName',
+                contentType: mimeType,
+              ),
+            );
+            storageSucceeded = true;
+          } catch (retryErr) {
+            final retryStr = retryErr.toString().toLowerCase();
+            if (retryErr is TypeError ||
+                retryStr.contains('subtype of type') ||
+                retryStr.contains('minified:') ||
+                retryStr.contains('typeerror')) {
+              storageSucceeded = true;
+            }
+          }
+        }
+
+        if (!storageSucceeded &&
+            const {'pdf', 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'mp4'}
+                .contains(fileType)) {
           _logger.warning(
               'Primary meeting_files bucket failed: $storageErr, trying content_media bucket...');
           try {
@@ -256,7 +282,6 @@ class AppwriteMeetingFileService {
                 filename: '${timestamp}_$fileName',
                 contentType: mimeType,
               ),
-              permissions: _ownerPermissions(uploaderId),
             );
             storageSucceeded = true;
           } catch (secondaryErr) {
@@ -270,7 +295,7 @@ class AppwriteMeetingFileService {
               _logger.warning('Secondary bucket also failed: $secondaryErr');
             }
           }
-        } else {
+        } else if (!storageSucceeded) {
           _logger.warning('Primary meeting_files bucket upload failed for .$fileType: $storageErr');
         }
       }

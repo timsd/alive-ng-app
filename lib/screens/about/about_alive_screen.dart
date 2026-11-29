@@ -47,7 +47,8 @@ class AboutAliveScreen extends ConsumerWidget {
             child: FutureBuilder<List<dynamic>>(
               future: Future.wait<dynamic>([
                 ContentPagesService.instance.listPages(),
-                OrgStructureService.instance.getLeadershipPeople(),
+                OrgStructureService.instance
+                    .getLeadershipPeople(forceRefresh: true),
               ]),
               builder: (context, snapshot) {
                 final results = snapshot.data;
@@ -294,18 +295,32 @@ class AboutAliveScreen extends ConsumerWidget {
                         ...liveLeadership
                             .where((p) => p.isBodMember)
                             .map(
-                          (person) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _LeaderTile(
-                              name: person.name,
-                              role: person.offices.any((o) => o.id == 'executive_president')
-                                  ? 'Board Member (Affairs Liaison) • President'
-                                  : person.offices.any((o) => o.id == 'treasurer')
-                                      ? 'Board Member (Finance Liaison) • Treasurer'
-                                      : 'Director (Board Member)',
-                              icon: _officeIcon('business_center'),
-                            ),
-                          ),
+                          (person) {
+                            final bodTitles = person.offices
+                                .where((o) =>
+                                    o.id == 'bod' ||
+                                    o.id == 'board_of_directors')
+                                .map((o) => o.title)
+                                .where((t) => t.trim().isNotEmpty)
+                                .toList();
+                            final roleLabel = person.offices
+                                    .any((o) => o.id == 'executive_president')
+                                ? 'Board Member (Affairs Liaison) • President'
+                                : person.offices
+                                        .any((o) => o.id == 'treasurer')
+                                    ? 'Board Member (Finance Liaison) • Treasurer'
+                                    : (bodTitles.isNotEmpty
+                                        ? bodTitles.join(' • ')
+                                        : 'Board of Directors');
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _LeaderTile(
+                                name: person.name,
+                                role: roleLabel,
+                                icon: _officeIcon('business_center'),
+                              ),
+                            );
+                          },
                         )
                       else
                         Padding(
@@ -340,21 +355,29 @@ class AboutAliveScreen extends ConsumerWidget {
                         ...liveLeadership
                             .where((p) => p.isTrustee)
                             .map(
-                          (person) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _LeaderTile(
-                              name: person.name,
-                              role: person.offices
-                                  .where((o) => o.id == 'trustee' || o.id == 'board_of_trustees')
-                                  .map((o) => o.title)
-                                  .join(' • '),
-                              icon: _officeIcon(
-                                person.isBoardChair
-                                    ? 'shield'
-                                    : 'verified_user',
+                          (person) {
+                            final trusteeTitles = person.offices
+                                .where((o) =>
+                                    o.id == 'trustee' ||
+                                    o.id == 'board_of_trustees')
+                                .map((o) => o.title)
+                                .where((t) => t.trim().isNotEmpty)
+                                .toList();
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _LeaderTile(
+                                name: person.name,
+                                role: trusteeTitles.isNotEmpty
+                                    ? trusteeTitles.join(' • ')
+                                    : 'Trustee',
+                                icon: _officeIcon(
+                                  person.isBoardChair
+                                      ? 'shield'
+                                      : 'verified_user',
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         )
                       else
                         Padding(

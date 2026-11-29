@@ -13,7 +13,12 @@ import '../../widgets/custom_card.dart';
 import '../../widgets/custom_app_bar.dart';
 
 class HelpSupportScreen extends ConsumerStatefulWidget {
-  const HelpSupportScreen({super.key});
+  final bool loadRemoteConfig;
+
+  const HelpSupportScreen({
+    super.key,
+    this.loadRemoteConfig = true,
+  });
 
   @override
   ConsumerState<HelpSupportScreen> createState() => _HelpSupportScreenState();
@@ -52,7 +57,9 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
         _searchQuery = _searchController.text.toLowerCase();
       });
     });
-    _loadRemoteSupportConfig();
+    if (widget.loadRemoteConfig) {
+      _loadRemoteSupportConfig();
+    }
   }
 
   Future<void> _loadRemoteSupportConfig() async {
@@ -214,7 +221,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
       FAQItem(
         question: 'Does ALIVE Nigeria work offline without internet?',
         answer:
-            'Yes! The Bible reader, downloaded gospel tracts, cached audio podcasts, study guides, and saved Health+ recipes work seamlessly offline. When an internet connection is re-established, your study achievements, quiz scores, and prayer logs synchronize automatically with the cloud.',
+            'Yes! The Bible reader, Instant Word Memory Game (including My Verse Pack and Curated Bundles), downloaded gospel tracts, cached audio podcasts, study guides, and saved Health+ recipes work seamlessly offline. When an internet connection is re-established, your Bible Game progress, custom packs, study achievements, and prayer logs synchronize automatically in the background with your account.',
         category: 'General',
       ),
       FAQItem(
@@ -306,8 +313,32 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
       FAQItem(
         question: 'How do I play the Instant Word Memory Game?',
         answer:
-            'Select either Fill-in-the-Gaps (typing missing scripture words) or Voice Recitation (reciting the verse aloud from memory using speech recognition). You earn points, daily streaks, and achievement badges as you master verses.',
+            'Choose from three modes at the top of the Bible Game: Voice (recite the verse aloud word-for-word matching your selected Bible version such as KJV, NKJV, or NIV), Fill Gaps (type missing words with live green/red word lock so correct words stay locked while you retry only red blanks on Attempts 2 and 3), and Ref (Reference Challenge, where you read a verse and either Arrange Reference using Book & Number tiles or Read & Type Reference). After 3 failed attempts, you can unlock a -2 pts reveal/hint with Word-by-Word Verse Analysis (green = accurate, amber = missed, red = extra). Master verses to earn flying-star score bursts and unlock 7 Game Badges — tap the top score bar anytime to view your Badges.',
         category: 'Study',
+      ),
+      FAQItem(
+        question: 'Can I customize Fill Gaps difficulty or meditate on a verse before testing?',
+        answer:
+            'Yes! Tap the Bible Game Hub (Settings icon) to adjust both: (1) Turn on Meditation Preview (10s, 15s, 20s, or 30s countdown) to read and listen via Text-to-Speech before Voice or Fill Gaps starts, with Pause, +10s, and Skip controls. (2) Adjust Fill Gaps Difficulty with the slider from 15% up to 100% words hidden, or tap a quick preset (15% Easy, 30% Standard, 60% Hard, or 100% Master).',
+        category: 'Study',
+      ),
+      FAQItem(
+        question: 'How do My Verse Pack and Curated Verse Bundles work?',
+        answer:
+            'Open the Bible Game Hub to access "My Pack" and "Bundles". In My Pack, use the offline From/To Book, Chapter, and Verse range picker to add your own single verses or multi-verse passages (e.g., Proverbs 3:5-6). In Bundles, explore 16 Curated Topical Bundles (160 Scriptures including God\'s Leading & The Good Shepherd, Biblical Manhood, Godly Womanhood, Biblical Parenting & Legacy, Godly Character & Integrity, Faith, Prayer, and more), add extra passages to any bundle, or create your own Custom Bundles. Switch your Active Verse Source between ALIVE Default Pool, My Verse Pack, My Verse Bundles, or Combined — everything works 100% offline and syncs automatically to the cloud in the background when online.',
+        category: 'Study',
+      ),
+      FAQItem(
+        question: 'How do I add, resize, or remove the Daily Verse Home Screen Widget?',
+        answer:
+            'Right after the onboarding App Tour (or anytime from the Daily Verse card on Home, or Profile > Notification Settings > Daily Verse Home Screen Widget), tap "Add to Home" to pin ALIVE Daily Verse directly if your phone launcher supports one-tap pinning. You can also add it manually: touch and hold an empty space on your Home Screen, tap Widgets, locate ALIVE Nigeria, and drag ALIVE Daily Verse onto your screen. Drag its edges to resize it and display more of longer verses. Lock Screen widget support depends on your phone brand and OS version. To remove it anytime, touch and hold the widget and tap Remove (or drag it to Remove) — this never deletes your app or progress.',
+        category: 'Study',
+      ),
+      FAQItem(
+        question: 'How do I get daily reminders to keep my Bible Game streak alive?',
+        answer:
+            'Go to Profile > Notification Settings > Daily Reminders and make sure "Bible Game Streak Reminder" is turned on. You will receive a gentle daily evening nudge at your chosen Evening Reminder Time so you never lose your Scripture memorization momentum.',
+        category: 'Settings',
       ),
       FAQItem(
         question: 'Can I download gospel tracts and share them?',
@@ -480,28 +511,31 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
     return CustomCard(
       margin: EdgeInsets.only(
           bottom: ResponsiveUtils.getResponsiveSpacing(context, 12)),
-      child: ExpansionTile(
-        title: Text(
-          faq.question,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-        subtitle: Text(
-          faq.category,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-        ),
-        children: [
-          Padding(
-            padding: ResponsiveUtils.getResponsivePadding(context),
-            child: Text(
-              faq.answer,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          title: Text(
+            faq.question,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
           ),
-        ],
+          subtitle: Text(
+            faq.category,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+          ),
+          children: [
+            Padding(
+              padding: ResponsiveUtils.getResponsivePadding(context),
+              child: Text(
+                faq.answer,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -598,17 +632,21 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
         ],
       ),
       GuideItem(
-        title: 'Instant Word Memory Game: Voice & Gaps',
+        title: 'Instant Word Memory Game: Voice, Gaps & Reference',
         description:
-            'Memorize scripture through interactive voice recitation and fill-in-the-gaps challenges.',
+            'Memorize Scripture with Voice Recitation, customizable Fill-in-the-Gaps, Reference Challenges, Meditation Preview, My Verse Pack, and 16 Curated Topical Bundles.',
         icon: Icons.sports_esports_rounded,
         color: const Color(0xFFD97706),
         steps: [
-          'Access the Bible Game under Study Guides or the Home quick action.',
-          'Choose between Fill-in-the-Gaps or Voice Recitation mode.',
-          'In Fill Gaps mode, type the missing scripture words into the blanks and tap Submit (up to 3 retries).',
-          'In Voice mode, recite the verse aloud from memory using your device microphone; speech recognition validates your accuracy.',
-          'Earn points, build daily streaks, and unlock achievement badges as you master scriptures.',
+          'Open the Bible Game from the Study tab or Home quick actions, and choose your preferred Bible version (KJV, NKJV, NIV, ASV, etc.) — validation strictly matches the wording of the translation you pick.',
+          'Select one of 3 Game Modes at the top: Voice (recite from memory), Fill Gaps (type missing words), or Ref (identify the Scripture reference).',
+          'Voice Recitation: Tap the microphone and recite the passage aloud word-for-word. After 3 failed attempts, tap the card to unlock the 3D Correction Flip (-2 pts) with Word-by-Word Verse Analysis (green = accurate, amber = missed, red = extra).',
+          'Fill Gaps: Type the missing words and submit. Correct words immediately turn green and lock, while wrong words turn red and lock for the current pass so you complete the verse before retrying only the red blanks on Attempts 2 and 3. Customize how many words are hidden (15% Easy, 30% Standard, 60% Hard, up to 100% Master) in Bible Game Hub -> Settings.',
+          'Reference Challenge (Ref): Read or listen to the displayed Scripture and choose between "Arrange Reference" (tap Book and Number tiles to build the reference) or "Read & Type Reference" (type the exact reference). After 3 failed attempts, unlock Reveal Reference & Analysis (-2 pts).',
+          'Meditation Preview (Optional): In Bible Game Hub -> Settings, enable Meditation Preview (10s, 15s, 20s, or 30s) to view and listen (TTS) to each passage with Pause, +10s, and Skip controls before Voice or Fill Gaps starts.',
+          'My Verse Pack & 16 Curated Bundles: Open the Bible Game Hub -> "My Pack" to add custom single verses or multi-verse ranges offline, or open "Bundles" to activate any of the 16 curated topical bundles (160 Scriptures), add extra passages under any bundle, or create your own Custom Bundles. Switch your Active Verse Source between ALIVE Default Pool, My Verse Pack, My Verse Bundles, or Combined.',
+          'Offline-First Sync & 7 Game Badges: Earn flying-star score bursts as you master passages and tap the top score bar (or Hub -> Badges) to track all 7 Game Badges (Quiz Rookie, Perfect Score, Bible Trivia Master, Mindful Meditator, Verse Pack Builder, Bundle Explorer, and Bible Game Champion). All data works 100% offline and syncs automatically to your account in the background when online.',
+          'Stay Consistent with Streak Reminders & Daily Verse Widget: Enable "Bible Game Streak Reminder" under Notification Settings for a daily evening nudge, and add the resizable ALIVE Daily Verse Widget to your phone\'s Home Screen (touch & hold empty Home Screen space -> Widgets -> ALIVE Nigeria -> drag & resize; touch & hold -> Remove to remove anytime).',
         ],
       ),
       GuideItem(
@@ -700,32 +738,35 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
     return CustomCard(
       margin: EdgeInsets.only(
           bottom: ResponsiveUtils.getResponsiveSpacing(context, 12)),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: guide.color.withValues(alpha: 0.12),
-          child: Icon(
-            guide.icon,
-            color: guide.color,
-            size: ResponsiveUtils.getResponsiveIconSize(context, 24),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: guide.color.withValues(alpha: 0.12),
+            child: Icon(
+              guide.icon,
+              color: guide.color,
+              size: ResponsiveUtils.getResponsiveIconSize(context, 24),
+            ),
           ),
+          title: Text(
+            guide.title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          subtitle: Text(
+            guide.description,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          trailing: Icon(
+            Icons.arrow_forward_ios,
+            size: ResponsiveUtils.getResponsiveIconSize(context, 16),
+          ),
+          onTap: () {
+            _openGuideViewer(context, guide);
+          },
         ),
-        title: Text(
-          guide.title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-        subtitle: Text(
-          guide.description,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        trailing: Icon(
-          Icons.arrow_forward_ios,
-          size: ResponsiveUtils.getResponsiveIconSize(context, 16),
-        ),
-        onTap: () {
-          _openGuideViewer(context, guide);
-        },
       ),
     );
   }

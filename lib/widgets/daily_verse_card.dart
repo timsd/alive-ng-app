@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../utils/error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,9 +8,12 @@ import 'package:intl/intl.dart';
 
 import '../providers/language_provider.dart';
 import '../models/app_models.dart';
+import '../services/bible_game_preferences_service.dart';
+import '../services/daily_verse_widget_service.dart';
 import '../services/tts_service.dart';
 import '../utils/text_formatter.dart';
 import 'bible_reference_widget.dart';
+import 'daily_verse_widget_sheet.dart';
 import 'shimmer_loading.dart';
 
 /// Agency-grade Daily Verse Card ($50K+ Design)
@@ -31,12 +36,43 @@ class DailyVerseCard extends ConsumerStatefulWidget {
 class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
   final TTSService _tts = TTSService();
   bool _isSpeaking = false;
+  String? _lastSyncedRef;
 
   @override
   void initState() {
     super.initState();
     _tts.initialize();
     _tts.addCompletionListener(_onTtsComplete);
+    _syncWidgetIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant DailyVerseCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.verse?.reference != widget.verse?.reference ||
+        oldWidget.verse?.verse != widget.verse?.verse) {
+      _syncWidgetIfNeeded();
+    }
+  }
+
+  void _syncWidgetIfNeeded() {
+    final v = widget.verse;
+    if (v == null || v.verse.trim().isEmpty || v.reference.trim().isEmpty) {
+      return;
+    }
+    final key = '${v.reference}|${v.verse}';
+    if (_lastSyncedRef == key) return;
+    _lastSyncedRef = key;
+    final stats = BibleGamePreferencesService.instance.localStats;
+    unawaited(
+      DailyVerseWidgetService.instance.syncDailyVerse(
+        verse: v.verse,
+        reference: v.reference,
+        translation: v.translation ?? 'KJV',
+        streak: stats.versesCompleted,
+        points: stats.highestScore,
+      ),
+    );
   }
 
   @override
@@ -292,6 +328,38 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                                 ),
                               ),
                             ),
+                            if (!kIsWeb) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: 'Add Daily Verse Home Widget',
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: () => DailyVerseWidgetSheet.show(
+                                      context,
+                                      verse: widget.verse!.verse,
+                                      reference: widget.verse!.reference,
+                                      translation:
+                                          widget.verse!.translation ?? 'KJV',
+                                    ),
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.primary
+                                            .withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Icon(
+                                        Icons.widgets_outlined,
+                                        size: 16,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ],

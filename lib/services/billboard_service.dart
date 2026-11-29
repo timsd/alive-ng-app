@@ -375,7 +375,6 @@ class BillboardService {
       'Full Name',
       'Email',
       'Phone',
-      'User ID',
       ...extraCols,
     ];
 
@@ -391,7 +390,6 @@ class BillboardService {
         s.fullName,
         s.email,
         s.phone,
-        s.userId,
         ...extraCols.map((k) => s.answers[k] ?? ''),
       ];
       buf.writeln(row.map(_csvCell).join(','));

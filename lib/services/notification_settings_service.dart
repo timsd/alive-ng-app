@@ -1,6 +1,7 @@
 import 'package:appwrite/appwrite.dart' hide Permission;
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
 import 'appwrite_client.dart';
@@ -18,11 +19,29 @@ class NotificationSettingsService {
   static const String _databaseId = AppwriteBackendConfig.databaseId;
   static const String _collectionId =
       AppwriteBackendConfig.notificationSettingsCollectionId;
+  static const String _gameStreakPrefKey = 'bible_game_streak_reminder_enabled';
+
+  static Future<bool> _getLocalGameStreakPref() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_gameStreakPrefKey) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> _setLocalGameStreakPref(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_gameStreakPrefKey, enabled);
+    } catch (_) {}
+  }
 
   static Future<NotificationSettings?> fetchSettings() async {
     try {
       final user = AuthService.instance.currentUser;
       if (user == null) return null;
+      final localGameStreak = await _getLocalGameStreakPref();
 
       try {
         final row = await _tables.getRow(
@@ -30,8 +49,12 @@ class NotificationSettingsService {
           tableId: _collectionId,
           rowId: user.uid,
         );
-        final settings = NotificationSettings.fromJson(row.data);
-        await StorageHelper.setNotificationSettings(settings.toJson());
+        final settings = NotificationSettings.fromJson({
+          ...row.data,
+          if (!row.data.containsKey('bible_game_streak_reminder'))
+            'bible_game_streak_reminder': localGameStreak,
+        });
+        await StorageHelper.setNotificationSettings(settings.toLocalJson());
         return settings;
       } on AppwriteException catch (e) {
         if (e.code != 404) rethrow;
@@ -43,6 +66,7 @@ class NotificationSettingsService {
           healthTrackingReminder: true,
           studyReminder: true,
           missionReminder: true,
+          bibleGameStreakReminder: localGameStreak,
           reminderTime: '07:00, 20:00',
           pushNotificationsEnabled: true,
         );
@@ -57,7 +81,9 @@ class NotificationSettingsService {
             'updated_at': DateTime.now().toIso8601String(),
           },
         );
-        await StorageHelper.setNotificationSettings(defaultSettings.toJson());
+        await StorageHelper.setNotificationSettings(
+          defaultSettings.toLocalJson(),
+        );
 
         return defaultSettings;
       }
@@ -101,7 +127,8 @@ class NotificationSettingsService {
         );
       }
 
-      await StorageHelper.setNotificationSettings(settings.toJson());
+      await _setLocalGameStreakPref(settings.bibleGameStreakReminder);
+      await StorageHelper.setNotificationSettings(settings.toLocalJson());
       if (!kIsWeb) {
         if (settings.pushNotificationsEnabled) {
           await NotificationService.instance.ensurePushRegistered(force: true);
@@ -236,6 +263,10 @@ class NotificationSettingsService {
           break;
         case 'mission':
           updatedSettings = currentSettings.copyWith(missionReminder: enabled);
+          break;
+        case 'bible_game_streak':
+          updatedSettings =
+              currentSettings.copyWith(bibleGameStreakReminder: enabled);
           break;
         default:
           return false;

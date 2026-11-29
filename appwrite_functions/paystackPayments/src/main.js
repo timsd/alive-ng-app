@@ -77,6 +77,30 @@ function isValidRate(value, referenceRate = FALLBACK_USD_TO_NGN) {
   return n >= min && n <= max;
 }
 
+async function withTimeout(promise, ms, fallbackValue = null) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallbackValue), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function paystackFetch(url, options = {}, timeoutMs = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchJsonWithTimeout(url, { timeoutMs = 7000, headers } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -210,9 +234,16 @@ async function getPaystackConfigKeys(log, options = {}, req = null) {
         .setProject(projId)
         .setKey(apiKey);
       const databases = new Databases(client);
-      const res = await databases.listDocuments(databaseId, appSettingsCollectionId, [
-        Query.limit(200),
-      ]);
+      const res = await withTimeout(
+        databases.listDocuments(databaseId, appSettingsCollectionId, [
+          Query.limit(200),
+        ]),
+        3000,
+        null,
+      );
+      if (!res) {
+        if (log) log('Appwrite settings lookup timed out after 3s; using env keys');
+      }
       for (const doc of (res?.documents || [])) {
         const k = doc.key || doc.setting_key;
         const v = (doc.value ?? doc.setting_value ?? '').toString().trim();
@@ -283,7 +314,7 @@ async function getPaystackSecretKey(log, options = {}) {
 
 let _cachedPaystackConfig = null;
 let _cachedPaystackConfigAt = 0;
-const PAYSTACK_CONFIG_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const PAYSTACK_CONFIG_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 async function getCachedPaystackConfigKeys(log, req = null, { forceRefresh = false } = {}) {
   const now = Date.now();
@@ -306,10 +337,13 @@ async function getCachedPaystackConfigKeys(log, req = null, { forceRefresh = fal
 export default async ({ req, res, log, error }) => {
   const trigger = String(req.headers?.['x-appwrite-trigger'] || '').trim().toLowerCase();
   if (trigger === 'schedule') {
-    // Keep-warm cron trigger (*/10 * * * *): keeps the Node runtime hot 24/7
-    // and refreshes the in-memory Paystack config cache so donors never wait
-    // on a cold container start.
-    await getCachedPaystackConfigKeys(log, req, { forceRefresh: true }).catch(() => null);
+    // Keep-warm cron trigger (*/4 * * * *): keeps the Node runtime hot 24/7
+    // and refreshes the in-memory Paystack config cache (capped at 3s) so
+    // donors never wait on a cold container start.
+    await withTimeout(
+      getCachedPaystackConfigKeys(log, req, { forceRefresh: true }).catch(() => null),
+      3500,
+    );
     return res.json({ ok: true, warm: true, trigger: 'schedule', ts: Date.now() });
   }
 
@@ -919,7 +953,7 @@ export default async ({ req, res, log, error }) => {
       };
     }
 
-    let paystackResponse = await fetch('https://api.paystack.co/transaction/initialize', {
+    let paystackResponse = await paystackFetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${secret}`,
@@ -1110,13 +1144,18 @@ export default async ({ req, res, log, error }) => {
       json = await paystackResponse.json();
     }
 
-    await writePaymentLog({
-      event: action,
-      reference,
-      status: json?.status ? 'initialized' : 'failed',
-      payload: json,
-      log,
-    });
+    // Cap audit logging at 1.2s so checkout handoff to Paystack is never delayed
+    // by slow database writes.
+    await withTimeout(
+      writePaymentLog({
+        event: action,
+        reference,
+        status: json?.status ? 'initialized' : 'failed',
+        payload: json,
+        log,
+      }).catch(() => null),
+      1200,
+    );
 
     if (!json?.status) {
       return res.json({

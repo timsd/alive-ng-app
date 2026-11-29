@@ -138,10 +138,9 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
   }
 
   String? _resolveAvatar(String senderId, String? senderAvatar) {
-    if (senderAvatar != null && senderAvatar.trim().isNotEmpty) {
-      _userAvatarCache[senderId] = senderAvatar.trim();
-      return senderAvatar.trim();
-    }
+    // For the currently signed-in user, always prefer their live central avatar
+    // so uploading a new photo immediately updates past & new chat messages
+    // instead of getting stuck on an older/broken message snapshot URL.
     final currentUserId = AuthService.instance.currentUser?.uid;
     if (senderId == currentUserId) {
       final myAvatar = ref.watch(currentUserAvatarUrlProvider);
@@ -153,7 +152,12 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
     if (_userAvatarCache.containsKey(senderId)) {
       return _userAvatarCache[senderId];
     }
+    // Kick off a background lookup to get the user's latest durable avatar URL
+    // from the users table, while using message snapshot immediately if present.
     _lookupAvatar(senderId);
+    if (senderAvatar != null && senderAvatar.trim().isNotEmpty) {
+      return senderAvatar.trim();
+    }
     return null;
   }
 
@@ -190,7 +194,7 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
             painter: _DiscordReplySpinePainter(color: spineColor),
           ),
           const SizedBox(width: 4),
-          // Mini circular avatar
+          // Mini circular avatar (falls back cleanly to initials on 404/error)
           ClipOval(
             child: SizedBox(
               width: 16,
@@ -202,6 +206,38 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
                       width: 16,
                       height: 16,
                       fit: BoxFit.cover,
+                      placeholder: Container(
+                        color: isDark
+                            ? const Color(0xFF5865F2)
+                            : const Color(0xFF4752C4),
+                        alignment: Alignment.center,
+                        child: Text(
+                          repliedSender.isNotEmpty
+                              ? repliedSender[0].toUpperCase()
+                              : '?',
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      errorWidget: Container(
+                        color: isDark
+                            ? const Color(0xFF5865F2)
+                            : const Color(0xFF4752C4),
+                        alignment: Alignment.center,
+                        child: Text(
+                          repliedSender.isNotEmpty
+                              ? repliedSender[0].toUpperCase()
+                              : '?',
+                          style: const TextStyle(
+                            fontSize: 9,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     )
                   : Container(
                       color: isDark ? const Color(0xFF5865F2) : const Color(0xFF4752C4),
@@ -758,7 +794,7 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
                   ),
                 ),
 
-                // Avatar
+                // Avatar (never renders blank or broken icon on 404)
                 CircleAvatar(
                   radius: 36,
                   backgroundColor: const Color(0xFF5865F2),
@@ -769,6 +805,31 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
                             width: 72,
                             height: 72,
                             fit: BoxFit.cover,
+                            backgroundColor: const Color(0xFF5865F2),
+                            placeholder: Center(
+                              child: Text(
+                                userName.isNotEmpty
+                                    ? userName[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            errorWidget: Center(
+                              child: Text(
+                                userName.isNotEmpty
+                                    ? userName[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
                         )
                       : Text(

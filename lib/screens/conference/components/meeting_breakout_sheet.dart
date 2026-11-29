@@ -3,6 +3,7 @@ import '../../../widgets/modern_dropdown.dart';
 
 import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
+import '../../../utils/display_name_utils.dart';
 
 /// Bottom sheet widget for viewing, managing, creating, and joining Breakout Rooms.
 class MeetingBreakoutSheet extends StatefulWidget {
@@ -426,9 +427,14 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                 const SizedBox(height: 8),
                 ...remoteMembers.map((member) {
                   final assignedIdx = _manualAssignments[member.identity] ?? 0;
+                  final cleanName = sanitizeDisplayName(
+                    member.name,
+                    identity: member.identity,
+                    fallback: 'ALIVE Member',
+                  );
                   return Row(
                     children: [
-                      Expanded(child: Text(member.name)),
+                      Expanded(child: Text(cleanName)),
                       ModernDropdownButton<int>(
                         value: assignedIdx < _roomCount ? assignedIdx : 0,
                         items: List.generate(
@@ -460,7 +466,12 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                       for (int j = 0; j < remoteMembers.length; j++) {
                         if (j % _roomCount == i) {
                           assignedIds.add(remoteMembers[j].identity);
-                          assignedNames[remoteMembers[j].identity] = remoteMembers[j].name;
+                          assignedNames[remoteMembers[j].identity] =
+                              sanitizeDisplayName(
+                            remoteMembers[j].name,
+                            identity: remoteMembers[j].identity,
+                            fallback: 'ALIVE Member',
+                          );
                         }
                       }
                     } else {
@@ -468,7 +479,11 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                         if (roomIdx == i) {
                           final mem = remoteMembers.firstWhere((p) => p.identity == id);
                           assignedIds.add(id);
-                          assignedNames[id] = mem.name;
+                          assignedNames[id] = sanitizeDisplayName(
+                            mem.name,
+                            identity: mem.identity,
+                            fallback: 'ALIVE Member',
+                          );
                         }
                       });
                     }

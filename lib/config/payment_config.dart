@@ -148,6 +148,15 @@ class PaymentConfig {
   // Paystack Secret Keys - NEVER expose in client code
   // These are used server-side only in Appwrite Cloud Functions.
 
+  // Dedicated always-on Unified API endpoint (Coolify Node server at
+  // https://pay.alivenigeria.org). Checkout calls this zero-sleep endpoint
+  // first and falls back automatically to the Appwrite `paystack_payments`
+  // function if unreachable.
+  static const String alwaysOnPaymentApiUrl = String.fromEnvironment(
+    'PAYMENT_API_URL',
+    defaultValue: AppwriteBackendConfig.alwaysOnApiUrl,
+  );
+
   // Paystack Callback URLs
   static const String paystackCallbackUrl = String.fromEnvironment(
     'PAYSTACK_CALLBACK_URL',
@@ -157,7 +166,7 @@ class PaymentConfig {
   // Webhook URLs - For server-side processing
   static const String paystackWebhookUrl = String.fromEnvironment(
     'PAYSTACK_WEBHOOK_URL',
-    defaultValue: 'https://app.alivenigeria.org/webhooks/paystack',
+    defaultValue: 'https://pay.alivenigeria.org/webhooks/paystack',
   );
 
   // Payment channels to enable.

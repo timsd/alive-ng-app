@@ -287,5 +287,18 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- Resizable Daily Verse Home Screen Widget -->
+        <receiver
+            android:name=".DailyVerseWidgetProvider"
+            android:exported="false"
+            android:label="ALIVE Daily Verse">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/daily_verse_widget_info" />
+        </receiver>
     </application>
 </manifest>

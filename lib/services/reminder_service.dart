@@ -15,7 +15,8 @@ enum ReminderType {
   prayer('prayer'),
   healthTracking('health_tracking'),
   study('study'),
-  mission('mission');
+  mission('mission'),
+  bibleGameStreak('bible_game_streak');
 
   const ReminderType(this.value);
   final String value;
@@ -363,6 +364,8 @@ class ReminderService {
         return '/study';
       case ReminderType.mission:
         return '/missions';
+      case ReminderType.bibleGameStreak:
+        return '/bible-game';
     }
   }
 
@@ -416,6 +419,14 @@ class ReminderService {
         title: 'Mission Reminder',
         body: '🌟 Share God\'s love today. Check your mission activities.',
         time: TimeOfDay(hour: 12, minute: 0),
+        enabled: true,
+      ),
+      const ReminderConfig(
+        type: ReminderType.bibleGameStreak,
+        title: 'Keep Your Bible Game Streak Alive!',
+        body:
+            '🔥 Practice a memory verse today to keep your Bible Game momentum going!',
+        time: TimeOfDay(hour: 20, minute: 0),
         enabled: true,
       ),
     ];

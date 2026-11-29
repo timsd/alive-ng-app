@@ -1,0 +1,35 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install lightweight dependencies for all always-on interactive backend routes
+COPY appwrite_functions/paystackPayments/package.json ./appwrite_functions/paystackPayments/
+COPY appwrite_functions/createLiveKitToken/package.json ./appwrite_functions/createLiveKitToken/
+COPY appwrite_functions/startLiveKitBroadcast/package.json ./appwrite_functions/startLiveKitBroadcast/
+COPY appwrite_functions/googleNativeAuth/package.json ./appwrite_functions/googleNativeAuth/
+COPY appwrite_functions/sendPush/package.json ./appwrite_functions/sendPush/
+RUN cd /app/appwrite_functions/paystackPayments && npm install --omit=dev \
+ && cd /app/appwrite_functions/createLiveKitToken && npm install --omit=dev \
+ && cd /app/appwrite_functions/startLiveKitBroadcast && npm install --omit=dev \
+ && cd /app/appwrite_functions/googleNativeAuth && npm install --omit=dev \
+ && cd /app/appwrite_functions/sendPush && npm install --omit=dev
+
+COPY appwrite_functions/paystackPayments/src ./appwrite_functions/paystackPayments/src
+COPY appwrite_functions/paystackWebhook/src ./appwrite_functions/paystackWebhook/src
+COPY appwrite_functions/createLiveKitToken/src ./appwrite_functions/createLiveKitToken/src
+COPY appwrite_functions/startLiveKitBroadcast/src ./appwrite_functions/startLiveKitBroadcast/src
+COPY appwrite_functions/googleNativeAuth/src ./appwrite_functions/googleNativeAuth/src
+COPY appwrite_functions/deleteAccount/src ./appwrite_functions/deleteAccount/src
+COPY appwrite_functions/sendPush/src ./appwrite_functions/sendPush/src
+COPY appwrite_functions/sendEmail/src ./appwrite_functions/sendEmail/src
+COPY server/payment_api/server.mjs ./server/payment_api/server.mjs
+
+ENV NODE_ENV=production
+ENV PORT=4040
+
+EXPOSE 4040
+
+HEALTHCHECK --interval=20s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:4040/health || exit 1
+
+CMD ["node", "server/payment_api/server.mjs"]

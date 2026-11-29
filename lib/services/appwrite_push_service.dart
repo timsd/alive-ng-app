@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/appwrite_backend_config.dart';
+import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
 import '../utils/logger.dart';
 import 'auth_service.dart';
@@ -316,25 +317,23 @@ class AppwritePushService {
     if (trimmedToken.isEmpty || kIsWeb) return null;
 
     try {
-      final execution = await _functions.createExecution(
-        functionId: AppwriteBackendConfig.sendPushFunctionId,
-        body: jsonEncode({
+      final resp = await AlwaysOnApiClient.instance.post(
+        path: '/api/push',
+        fallbackFunctionId: AppwriteBackendConfig.sendPushFunctionId,
+        body: {
           'action': 'register_guest_device',
           'token': trimmedToken,
           'platform': defaultTargetPlatform.name,
-        }),
-        xasync: false,
+        },
+        includeAuth: false,
       );
 
-      final raw = execution.responseBody.trim();
-      final decoded = raw.isNotEmpty
-          ? Map<String, dynamic>.from(jsonDecode(raw) as Map)
-          : <String, dynamic>{};
+      final decoded = resp.data;
 
-      if (execution.responseStatusCode >= 400 || decoded['error'] != null) {
+      if (!resp.isOk) {
         _logger.warning(
-          'Guest push device registration failed (${execution.responseStatusCode}): '
-          '${decoded['error'] ?? raw}',
+          'Guest push device registration failed (${resp.statusCode}): '
+          '${resp.errorMessage ?? resp.rawBody}',
         );
         return null;
       }
@@ -368,15 +367,16 @@ class AppwritePushService {
         return;
       }
 
-      await _functions.createExecution(
-        functionId: AppwriteBackendConfig.sendPushFunctionId,
-        body: jsonEncode({
+      await AlwaysOnApiClient.instance.post(
+        path: '/api/push',
+        fallbackFunctionId: AppwriteBackendConfig.sendPushFunctionId,
+        body: {
           'action': 'unregister_guest_device',
           if (guestTargetId != null && guestTargetId.isNotEmpty)
             'targetId': guestTargetId,
           if (trimmedToken.isNotEmpty) 'token': trimmedToken,
-        }),
-        xasync: false,
+        },
+        includeAuth: false,
       );
       await StorageService.instance.remove(StorageKeys.guestPushTargetId);
     } catch (e) {
@@ -492,7 +492,8 @@ class AppwritePushService {
     await StorageService.instance.remove(StorageKeys.appwritePushTargetId);
   }
 
-  /// Dispatches an admin push broadcast via the `send_push` Appwrite function.
+  /// Dispatches an admin push broadcast via the always-on `/api/push` route
+  /// (with automatic fallback to the `send_push` Appwrite function).
   Future<Map<String, dynamic>> sendPushBroadcast({
     required String title,
     required String body,
@@ -501,31 +502,26 @@ class AppwritePushService {
     String type = 'announcement',
     String priority = 'high',
   }) async {
-    final execution = await _functions.createExecution(
-      functionId: AppwriteBackendConfig.sendPushFunctionId,
-      body: jsonEncode({
+    final resp = await AlwaysOnApiClient.instance.post(
+      path: '/api/push',
+      fallbackFunctionId: AppwriteBackendConfig.sendPushFunctionId,
+      body: {
         'title': title,
         'body': body,
         'topics': topics,
         if (route != null && route.trim().isNotEmpty) 'route': route.trim(),
         'type': type,
         'priority': priority,
-      }),
-      xasync: false,
+      },
     );
 
-    final raw = execution.responseBody.trim();
-    final decoded = raw.isNotEmpty
-        ? Map<String, dynamic>.from(jsonDecode(raw) as Map)
-        : <String, dynamic>{};
-
-    if (execution.responseStatusCode >= 400 || decoded['error'] != null) {
+    if (!resp.isOk) {
       throw Exception(
-        decoded['error']?.toString() ??
-            'Push broadcast failed (status ${execution.responseStatusCode})',
+        resp.errorMessage ??
+            'Push broadcast failed (status ${resp.statusCode})',
       );
     }
-    return decoded;
+    return resp.data;
   }
 
   /// Sends a targeted push notification to the author of a prayer request when
@@ -554,9 +550,10 @@ class AppwritePushService {
         : '$actor just prayed for your request: "$safeTitle".';
 
     try {
-      await _functions.createExecution(
-        functionId: AppwriteBackendConfig.sendPushFunctionId,
-        body: jsonEncode({
+      await AlwaysOnApiClient.instance.postFireAndForget(
+        path: '/api/push',
+        fallbackFunctionId: AppwriteBackendConfig.sendPushFunctionId,
+        body: {
           'action': 'notify_prayer_support',
           'requestId': trimmedReqId,
           'intercessorName': actor,
@@ -573,8 +570,7 @@ class AppwritePushService {
             'route': route,
           },
           'priority': 'high',
-        }),
-        xasync: true,
+        },
       );
       _logger.info(
         'Dispatched prayer support push notification for request $trimmedReqId to owner $trimmedOwner',

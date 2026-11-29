@@ -7,6 +7,7 @@ import '../../services/appwrite_client.dart';
 import '../../services/appwrite_profile_service.dart';
 import '../../services/channel_membership_sync_service.dart';
 import '../../services/office_access_service.dart';
+import '../../services/org_structure_service.dart';
 import '../../models/app_models.dart';
 import '../../utils/error_handler.dart';
 import '../../models/leadership_models.dart';
@@ -1383,6 +1384,7 @@ class _LeadershipArchiveScreenState extends State<LeadershipArchiveScreen>
       }
 
       OfficeAccessService.instance.invalidate();
+      OrgStructureService.instance.invalidate();
 
       if (userId.trim().isNotEmpty) {
         final targetRole = isCurrent
@@ -1481,6 +1483,7 @@ class _LeadershipArchiveScreenState extends State<LeadershipArchiveScreen>
         }
 
         OfficeAccessService.instance.invalidate();
+      OrgStructureService.instance.invalidate();
 
         // Demote role to regular member so they lose elevated permissions when tenure ends,
         // without downgrading platform admin / super_admin accounts.
@@ -1561,6 +1564,7 @@ class _LeadershipArchiveScreenState extends State<LeadershipArchiveScreen>
             rowId: docId,
           );
           OfficeAccessService.instance.invalidate();
+      OrgStructureService.instance.invalidate();
         }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

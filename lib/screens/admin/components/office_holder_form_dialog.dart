@@ -286,7 +286,7 @@ class _OfficeHolderFormDialogState extends State<OfficeHolderFormDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Linked Account ID: $_selectedUserId\nRole will be updated to ${_isTrustee ? 'trustee' : (_isBod ? 'bod' : 'director')} & enrolled in leadership channels.',
+                        'Linked Account: ${_nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : (_emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : 'Registered Member')}\nRole will be updated to ${_isTrustee ? 'trustee' : (_isBod ? 'bod' : 'director')} & enrolled in leadership channels.',
                         style: const TextStyle(fontSize: 11, color: Colors.green),
                       ),
                     ),

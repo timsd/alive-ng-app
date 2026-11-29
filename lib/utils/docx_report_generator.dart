@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../models/board_models.dart';
 import '../models/discipleship_models.dart';
 import '../screens/discipleship/components/discipleship_officer_inbox.dart';
+import 'display_name_utils.dart';
 
 /// Structured row for the 4-column Attendance table in Official Minutes.
 class MinutesAttendee {
@@ -262,9 +263,35 @@ class DocxReportGenerator {
       final periodEnd = DateFormat.yMMMd().format(r.reportPeriodEnd);
       final statusLabel = r.status.toUpperCase();
       final sender = senderDetailsByUserId[r.discipleMakerId];
-      final senderName = (sender != null && sender.name.trim().isNotEmpty)
-          ? sender.name.trim()
-          : r.discipleMakerId;
+      final thread = parseDiscipleshipFeedbackThread(
+        r.feedback ?? '',
+        officerName,
+      );
+      final threadDiscipleMakerName = thread
+          .where((m) =>
+              !m.isOfficer &&
+              m.author.trim().isNotEmpty &&
+              m.author.trim().toLowerCase() != 'disciple maker' &&
+              !looksLikeRawUserId(m.author))
+          .map((m) => m.author.trim())
+          .firstOrNull;
+      final senderName = [
+        sender?.name,
+        r.discipleMakerName,
+        threadDiscipleMakerName,
+      ].firstWhere(
+        (candidate) =>
+            candidate != null &&
+            candidate.trim().isNotEmpty &&
+            !looksLikeRawUserId(candidate),
+        orElse: () => null,
+      )?.trim() ??
+          sanitizeDisplayName(
+            null,
+            email: sender?.email,
+            identity: r.discipleMakerId,
+            fallback: sender == null ? 'Former Member' : 'ALIVE Member',
+          );
       final submittedDate = DateFormat('MMM d, yyyy HH:mm')
           .format((r.submittedAt ?? r.createdAt).toLocal());
       final contactParts = [
@@ -331,10 +358,6 @@ class DocxReportGenerator {
         body.writeln(_bodyText(r.goals!.trim()));
       }
 
-      final thread = parseDiscipleshipFeedbackThread(
-        r.feedback ?? '',
-        officerName,
-      );
       if (thread.isNotEmpty) {
         body.writeln(_subHeading(
           'Officer Feedback & Discussion (${thread.length} ${thread.length == 1 ? 'entry' : 'entries'})',
@@ -439,11 +462,12 @@ class DocxReportGenerator {
           .toString()
           .toUpperCase();
       final sender = senderDetailsByUserId[r.authorId];
-      final authorName = r.authorName.trim().isNotEmpty
-          ? r.authorName.trim()
-          : ((sender != null && sender.name.trim().isNotEmpty)
-              ? sender.name.trim()
-              : 'Unknown');
+      final authorName = sanitizeDisplayName(
+        r.authorName.trim().isNotEmpty ? r.authorName : sender?.name,
+        email: sender?.email,
+        identity: r.authorId,
+        fallback: sender == null ? 'Former Member' : 'ALIVE Member',
+      );
       final chapter = [
         (meta['chapter'] ?? meta['chapter_name'] ?? '').toString().trim(),
         sender?.chapter.trim() ?? '',

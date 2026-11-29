@@ -5,12 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
+import '../../services/achievement_service.dart';
+import '../../services/bible_game_preferences_service.dart';
 import '../../services/user_statistics_service.dart';
 import '../../services/bible_source.dart';
 import '../../constants/bible_verses.dart';
+import '../../models/bible_game_models.dart';
+import '../../utils/verse_diff_analyzer.dart';
+import '../../widgets/flying_star_score_overlay.dart';
 import '../../widgets/star_animation_widget.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/voice_activity_bars.dart';
+import 'components/game_settings_sheet.dart';
+import 'components/meditation_preview_card.dart';
+import 'components/reference_game_stage.dart';
+import 'components/verse_analysis_card.dart';
 
 // Game State Provider
 final bibleGameProvider =
@@ -36,6 +45,12 @@ class BibleGameState {
   final bool showAnswer;
   final int attemptCount;
   final bool showHintButton;
+  final bool isMeditating;
+  final bool usedMeditationOnCurrentVerse;
+  final int lastPointsEarned;
+  final VerseAnalysisResult? lastAttemptAnalysis;
+  final List<String> newlyUnlockedAchievementIds;
+  final BibleGameSettings gameSettings;
 
   BibleGameState({
     this.currentVerse,
@@ -55,7 +70,13 @@ class BibleGameState {
     this.showAnswer = false,
     this.attemptCount = 0,
     this.showHintButton = false,
-  });
+    this.isMeditating = false,
+    this.usedMeditationOnCurrentVerse = false,
+    this.lastPointsEarned = 0,
+    this.lastAttemptAnalysis,
+    this.newlyUnlockedAchievementIds = const [],
+    BibleGameSettings? gameSettings,
+  }) : gameSettings = gameSettings ?? BibleGameSettings.defaults();
 
   BibleGameState copyWith({
     BibleVerse? currentVerse,
@@ -75,6 +96,13 @@ class BibleGameState {
     bool? showAnswer,
     int? attemptCount,
     bool? showHintButton,
+    bool? isMeditating,
+    bool? usedMeditationOnCurrentVerse,
+    int? lastPointsEarned,
+    VerseAnalysisResult? lastAttemptAnalysis,
+    bool clearLastAttemptAnalysis = false,
+    List<String>? newlyUnlockedAchievementIds,
+    BibleGameSettings? gameSettings,
     bool clearCurrentVerse = false,
     bool clearSelectedChoiceIndex = false,
   }) {
@@ -100,6 +128,16 @@ class BibleGameState {
       showAnswer: showAnswer ?? this.showAnswer,
       attemptCount: attemptCount ?? this.attemptCount,
       showHintButton: showHintButton ?? this.showHintButton,
+      isMeditating: isMeditating ?? this.isMeditating,
+      usedMeditationOnCurrentVerse:
+          usedMeditationOnCurrentVerse ?? this.usedMeditationOnCurrentVerse,
+      lastPointsEarned: lastPointsEarned ?? this.lastPointsEarned,
+      lastAttemptAnalysis: clearLastAttemptAnalysis
+          ? null
+          : (lastAttemptAnalysis ?? this.lastAttemptAnalysis),
+      newlyUnlockedAchievementIds:
+          newlyUnlockedAchievementIds ?? this.newlyUnlockedAchievementIds,
+      gameSettings: gameSettings ?? this.gameSettings,
     );
   }
 }
@@ -107,20 +145,99 @@ class BibleGameState {
 enum GameMode {
   fillInTheGap,
   voiceRecitation,
+  referenceChallenge,
   multipleChoice,
 }
 
 class BibleGameNotifier extends StateNotifier<BibleGameState> {
   BibleGameNotifier() : super(BibleGameState()) {
-    loadNewVerse();
+    _initializeAndLoad();
   }
 
   final Random _random = Random();
   List<String> _remainingVerseReferences = <String>[];
+  List<VersePackEntry> _remainingCustomEntries = <VersePackEntry>[];
 
   /// Incremented every time a new verse is loaded so pending delayed callbacks
   /// from a previous verse can detect that they are now stale and bail.
   int _verseGeneration = 0;
+
+  Future<void> _initializeAndLoad() async {
+    await BibleGamePreferencesService.instance.ensureLoaded();
+    if (!mounted) return;
+    state = state.copyWith(
+      gameSettings: BibleGamePreferencesService.instance.settings,
+    );
+    await loadNewVerse();
+  }
+
+  /// Called after any change in Game Settings (Meditation, Difficulty, Pack, Bundles).
+  Future<void> reloadFromSettings() async {
+    final latestSettings = BibleGamePreferencesService.instance.settings;
+    final prevSettings = state.gameSettings;
+    final sourceChanged =
+        prevSettings.activeSource != latestSettings.activeSource ||
+            prevSettings.selectedBundleId != latestSettings.selectedBundleId;
+    final meditationTurnedOn =
+        !prevSettings.meditationEnabled && latestSettings.meditationEnabled;
+    final difficultyChanged =
+        prevSettings.fillGapHiddenPercent != latestSettings.fillGapHiddenPercent;
+
+    _remainingCustomEntries = <VersePackEntry>[];
+    state = state.copyWith(
+      gameSettings: latestSettings,
+      isMeditating: latestSettings.meditationEnabled
+          ? (meditationTurnedOn ? true : state.isMeditating)
+          : false,
+    );
+
+    if (sourceChanged) {
+      await loadNewVerse();
+    } else if (difficultyChanged && state.currentVerse != null) {
+      final textForVersion = _verseText(state.currentVerse!);
+      state = state.copyWith(
+        blankedWords: _generateBlankedWords(textForVersion),
+        userInput: '',
+        showHint: false,
+        hasCheckedAnswer: false,
+        showAnswer: false,
+        attemptCount: 0,
+        showHintButton: false,
+        clearLastAttemptAnalysis: true,
+      );
+    }
+  }
+
+  /// Jump directly to practicing a specific passage from My Verse Pack.
+  Future<void> practiceSpecificPassage(VersePackEntry entry) async {
+    _verseGeneration++;
+    state = state.copyWith(
+      clearCurrentVerse: true,
+      clearSelectedChoiceIndex: true,
+      clearLastAttemptAnalysis: true,
+    );
+    final resolved = await BibleGamePreferencesService.instance
+        .resolveEntryToBibleVerse(entry, preferredVersion: state.selectedVersion);
+    if (!mounted) return;
+    if (resolved == null) {
+      await loadNewVerse();
+      return;
+    }
+    _applyLoadedVerse(resolved);
+  }
+
+  void completeMeditation() {
+    if (!state.isMeditating) return;
+    state = state.copyWith(
+      isMeditating: false,
+      usedMeditationOnCurrentVerse: true,
+    );
+  }
+
+  void clearNewlyUnlockedAchievements() {
+    if (state.newlyUnlockedAchievementIds.isEmpty) return;
+    state = state.copyWith(newlyUnlockedAchievementIds: const []);
+  }
 
   /// Returns the verse text for the currently selected version, falling back
   /// to the first available translation if the requested one is missing.
@@ -136,6 +253,41 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     _remainingVerseReferences = references;
   }
 
+  void _rebuildCustomPool({String? avoidReference}) {
+    final entries =
+        BibleGamePreferencesService.instance.getActiveCustomEntries();
+    final filtered = entries
+        .where((e) => e.reference != avoidReference)
+        .toList();
+    final pool = filtered.isNotEmpty ? filtered : List<VersePackEntry>.from(entries);
+    pool.shuffle(_random);
+    _remainingCustomEntries = pool;
+  }
+
+  void _applyLoadedVerse(BibleVerse verse) {
+    final textForVersion = _verseText(verse);
+    final blankedWords = _generateBlankedWords(textForVersion);
+    final multipleChoiceOptions =
+        _generateMultipleChoiceOptions(verse, state.selectedVersion);
+    final shouldMeditate = state.gameSettings.meditationEnabled;
+
+    state = state.copyWith(
+      currentVerse: verse,
+      blankedWords: blankedWords,
+      multipleChoiceOptions: multipleChoiceOptions,
+      userInput: '',
+      showHint: false,
+      hasCheckedAnswer: false,
+      clearSelectedChoiceIndex: true,
+      clearLastAttemptAnalysis: true,
+      showAnswer: false,
+      attemptCount: 0,
+      showHintButton: false,
+      isMeditating: shouldMeditate,
+      usedMeditationOnCurrentVerse: false,
+    );
+  }
+
   Future<void> loadNewVerse() async {
     // Invalidate any in-flight delayed callbacks tied to the previous verse.
     _verseGeneration++;
@@ -146,41 +298,46 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     state = state.copyWith(
       clearCurrentVerse: true,
       clearSelectedChoiceIndex: true,
+      clearLastAttemptAnalysis: true,
     );
 
-    if (_remainingVerseReferences.isEmpty) {
-      _rebuildVersePool(avoidReference: previousReference);
+    BibleVerse? verse;
+
+    // 1. Custom Verse Pack or Active Topical Bundles (100% offline SQLite)
+    if (state.gameSettings.activeSource != GameVerseSource.defaultPool) {
+      if (_remainingCustomEntries.isEmpty) {
+        _rebuildCustomPool(avoidReference: previousReference);
+      }
+      while (_remainingCustomEntries.isNotEmpty && verse == null) {
+        final nextEntry = _remainingCustomEntries.removeAt(0);
+        verse = await BibleGamePreferencesService.instance
+            .resolveEntryToBibleVerse(
+          nextEntry,
+          preferredVersion: state.selectedVersion,
+        );
+      }
+      if (!mounted) return;
     }
-    if (_remainingVerseReferences.isEmpty) {
-      _rebuildVersePool();
+
+    // 2. Default ALIVE Corpus (or resilient fallback if custom pool was empty)
+    if (verse == null) {
+      if (_remainingVerseReferences.isEmpty) {
+        _rebuildVersePool(avoidReference: previousReference);
+      }
+      if (_remainingVerseReferences.isEmpty) {
+        _rebuildVersePool();
+      }
+
+      final nextReference = _remainingVerseReferences.isNotEmpty
+          ? _remainingVerseReferences.removeAt(0)
+          : null;
+      verse = nextReference != null
+          ? BibleSource.instance.findByReference(nextReference)
+          : BibleSource.instance.randomVerse(excludeGenealogy: true);
     }
 
-    final nextReference = _remainingVerseReferences.isNotEmpty
-        ? _remainingVerseReferences.removeAt(0)
-        : null;
-    final verse = nextReference != null
-        ? BibleSource.instance.findByReference(nextReference)
-        : BibleSource.instance.randomVerse(excludeGenealogy: true);
-    if (verse == null) return;
-
-    // Pick the version based on current selection (or fallback to KJV if not found)
-    final textForVersion = _verseText(verse);
-    final blankedWords = _generateBlankedWords(textForVersion);
-    final multipleChoiceOptions =
-        _generateMultipleChoiceOptions(verse, state.selectedVersion);
-
-    state = state.copyWith(
-      currentVerse: verse,
-      blankedWords: blankedWords,
-      multipleChoiceOptions: multipleChoiceOptions,
-      userInput: '',
-      showHint: false,
-      hasCheckedAnswer: false,
-      clearSelectedChoiceIndex: true,
-      showAnswer: false,
-      attemptCount: 0,
-      showHintButton: false,
-    );
+    if (verse == null || !mounted) return;
+    _applyLoadedVerse(verse);
   }
 
   List<int> _generateBlankedWords(String text) {
@@ -188,24 +345,33 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
         text.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
     if (words.isEmpty) return const [];
 
-    final candidates = words
+    final hiddenPct = state.gameSettings.fillGapHiddenPercent.clamp(15, 100);
+    if (hiddenPct >= 100) {
+      return List<int>.generate(words.length, (i) => i);
+    }
+
+    final targetBlanks =
+        max(1, min((words.length * (hiddenPct / 100.0)).ceil(), words.length));
+
+    final primaryCandidates = words
         .asMap()
         .entries
-        .where((entry) {
-          final normalized = _normalizeText(entry.value);
-          return normalized.length > 2;
-        })
+        .where((entry) => _normalizeText(entry.value).length > 2)
         .map((entry) => entry.key)
         .toList()
       ..shuffle(_random);
 
-    if (candidates.isEmpty) return const [];
+    final shortCandidates = words
+        .asMap()
+        .entries
+        .where((entry) => _normalizeText(entry.value).length <= 2)
+        .map((entry) => entry.key)
+        .toList()
+      ..shuffle(_random);
 
-    final numBlanks =
-        max(1, min((words.length * 0.2).ceil(), candidates.length));
-    final blankedIndices = candidates.take(numBlanks).toList();
-
-    return blankedIndices..sort();
+    final orderedPool = [...primaryCandidates, ...shortCandidates];
+    final blankedIndices = orderedPool.take(targetBlanks).toList()..sort();
+    return blankedIndices;
   }
 
   List<String> _generateMultipleChoiceOptions(
@@ -259,6 +425,77 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     state = state.copyWith(hasCheckedAnswer: true, showAnswer: true);
   }
 
+  void revealReferenceWithDeduction() {
+    deductPoints(2);
+    state = state.copyWith(hasCheckedAnswer: true, showAnswer: true);
+  }
+
+  void submitReferenceResult({
+    required bool isCorrect,
+    required VerseAnalysisResult analysis,
+  }) {
+    if (state.currentVerse == null) return;
+    if (isCorrect) {
+      const pointsDelta = 10;
+      final newScore = state.score + pointsDelta;
+      final newCompleted = [
+        ...state.completedVerses,
+        state.currentVerse!.reference,
+      ];
+      final newLevel = 1 + (newCompleted.length ~/ 5);
+      final verseRef = state.currentVerse!.reference;
+      final usedMeditation = state.usedMeditationOnCurrentVerse;
+
+      unawaited(UserStatisticsService.instance.recordQuizCompleted(
+        'bible_game_${state.gameMode.name}_$verseRef',
+        newScore,
+        newCompleted.length,
+      ));
+
+      unawaited(
+        BibleGamePreferencesService.instance
+            .recordVerseCompletion(
+          reference: verseRef,
+          isVoiceMode: false,
+          usedMeditation: usedMeditation,
+          accuracyPercent: analysis.accuracyPercent,
+          currentScore: newScore,
+        )
+            .then((unlocked) {
+          if (unlocked.isNotEmpty && mounted) {
+            state = state.copyWith(newlyUnlockedAchievementIds: unlocked);
+          }
+        }),
+      );
+
+      state = state.copyWith(
+        score: newScore,
+        currentLevel: newLevel,
+        lastPointsEarned: pointsDelta,
+        lastAttemptAnalysis: analysis,
+        completedVerses: newCompleted,
+        showStarAnimation: true,
+        hasCheckedAnswer: true,
+        attemptCount: 0,
+        showHintButton: false,
+      );
+
+      final generation = _verseGeneration;
+      Future.delayed(const Duration(milliseconds: 1120), () {
+        if (generation != _verseGeneration || !mounted) return;
+        state = state.copyWith(showStarAnimation: false, userInput: '');
+        loadNewVerse();
+      });
+    } else {
+      final attempts = min(3, state.attemptCount + 1);
+      state = state.copyWith(
+        attemptCount: attempts,
+        lastAttemptAnalysis: analysis,
+        showHintButton: attempts >= 3,
+      );
+    }
+  }
+
   void flipCardBack() {
     state = state.copyWith(hasCheckedAnswer: false, showAnswer: false);
   }
@@ -268,6 +505,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
       selectedVersion: state.selectedVersion,
       gameMode: state.gameMode,
       score: 0,
+      gameSettings: state.gameSettings,
     );
     loadNewVerse();
   }
@@ -288,27 +526,57 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     if (state.currentVerse == null) return;
 
     final correctText = _verseText(state.currentVerse!);
+    final isVoice = state.gameMode == GameMode.voiceRecitation;
+    final analysis = VerseDiffAnalyzer.analyze(
+      userText: state.userInput,
+      targetText: correctText,
+      fuzzyVoice: isVoice,
+    );
     final isCorrect = state.gameMode == GameMode.fillInTheGap
         ? _areFillInGapWordsCorrect(state.userInput, correctText)
         : _isAnswerCorrect(state.userInput, correctText);
 
     if (isCorrect) {
-      final newScore = state.score + (state.showHint ? 5 : 10);
+      final pointsDelta = state.showHint ? 5 : 10;
+      final newScore = state.score + pointsDelta;
       final newCompleted = [
         ...state.completedVerses,
         state.currentVerse!.reference
       ];
+      final newLevel = 1 + (newCompleted.length ~/ 5);
+      final verseRef = state.currentVerse!.reference;
+      final usedMeditation = state.usedMeditationOnCurrentVerse;
 
       // Keep achievements and user statistics in sync with game progress
       unawaited(UserStatisticsService.instance.recordQuizCompleted(
-        'bible_game_${state.gameMode.name}_${state.currentVerse!.reference}',
+        'bible_game_${state.gameMode.name}_$verseRef',
         newScore,
         newCompleted.length,
       ));
 
-      // Show star animation for correct answer
+      // Offline-first mastery + achievement persistence & background cloud sync
+      unawaited(
+        BibleGamePreferencesService.instance
+            .recordVerseCompletion(
+          reference: verseRef,
+          isVoiceMode: isVoice,
+          usedMeditation: usedMeditation,
+          accuracyPercent: analysis.accuracyPercent,
+          currentScore: newScore,
+        )
+            .then((unlocked) {
+          if (unlocked.isNotEmpty && mounted) {
+            state = state.copyWith(newlyUnlockedAchievementIds: unlocked);
+          }
+        }),
+      );
+
+      // Show star animation & flying-star burst for correct answer
       state = state.copyWith(
         score: newScore,
+        currentLevel: newLevel,
+        lastPointsEarned: pointsDelta,
+        lastAttemptAnalysis: analysis,
         completedVerses: newCompleted,
         showStarAnimation: true,
         hasCheckedAnswer: true,
@@ -318,7 +586,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
 
       // Keep the celebration brief and snappy so feedback is instant
       final generation = _verseGeneration;
-      Future.delayed(const Duration(milliseconds: 1050), () {
+      Future.delayed(const Duration(milliseconds: 1120), () {
         // Skip if the verse changed or the notifier was disposed meanwhile.
         if (generation != _verseGeneration || !mounted) return;
         state = state.copyWith(
@@ -332,12 +600,12 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
       });
     } else {
       final attempts = min(3, state.attemptCount + 1);
-      final isVoice = state.gameMode == GameMode.voiceRecitation;
       final autoShowHint = attempts >= 3 && !isVoice;
 
       state = state.copyWith(
         showAnswer: autoShowHint,
         hasCheckedAnswer: autoShowHint,
+        lastAttemptAnalysis: analysis,
         // Offer the hint (so the Submit button surfaces the 2-pt deduction
         // popup on its next press) WITHOUT auto-revealing the blanks yet.
         // `showHint` only becomes true when the player confirms the popup,
@@ -578,7 +846,9 @@ int _levenshteinDistance(String a, String b) {
 }
 
 const Map<String, String> _biblicalWordEquivalences = {
-  // Digits <-> spoken numbers (STT often emits digits for verses)
+  // Digits <-> spoken numbers only (STT often emits digits for spoken numbers).
+  // Each Bible version (KJV, NKJV, NIV) is evaluated strictly against its own
+  // exact wording — no cross-version KJV-to-modern substitutions.
   '1': 'one',
   '2': 'two',
   '3': 'three',
@@ -605,37 +875,6 @@ const Map<String, String> _biblicalWordEquivalences = {
   '70': 'seventy',
   '100': 'hundred',
   '1000': 'thousand',
-  // Common KJV <-> modern speech equivalences
-  'believeth': 'believes',
-  'saith': 'says',
-  'hath': 'has',
-  'shalt': 'shall',
-  'doth': 'does',
-  'doeth': 'does',
-  'whosoever': 'whoever',
-  'strengtheneth': 'strengthens',
-  'loveth': 'loves',
-  'knoweth': 'knows',
-  'liveth': 'lives',
-  'cometh': 'comes',
-  'goeth': 'goes',
-  'giveth': 'gives',
-  'maketh': 'makes',
-  'speaketh': 'speaks',
-  'walketh': 'walks',
-  'heareth': 'hears',
-  'seeth': 'sees',
-  'unto': 'to',
-  'thou': 'you',
-  'thee': 'you',
-  'thy': 'your',
-  'thine': 'your',
-  'ye': 'you',
-  'art': 'are',
-  'wilt': 'will',
-  'hast': 'has',
-  'shouldest': 'should',
-  'wouldest': 'would',
 };
 
 /// Normalizes text for recitation comparison: joins apostrophes cleanly ("God's" -> "gods"),
@@ -741,6 +980,11 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
   late Animation<double> _flipAnimation;
   final TextEditingController _textController = TextEditingController();
   final Map<int, TextEditingController> _blankControllers = {};
+  final Map<int, FocusNode> _blankFocusNodes = {};
+  /// Per-blank locked evaluation during the current Fill-in-the-Gap attempt:
+  /// `true` = exact match (green & locked), `false` = wrong (red & locked
+  /// until the user finishes the current attempt and submits).
+  final Map<int, bool> _blankLockedResults = {};
   String _blankControllerKey = '';
   String _bufferedTranscript = '';
   bool _isProcessingVoiceFinal = false;
@@ -750,6 +994,8 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
   double _voiceLevel = 0.0;
   Timer? _hintAutoAdvanceTimer;
   bool _isGameOverShowing = false;
+  bool _isSettingsOpen = false;
+  final GlobalKey _scorePillKey = GlobalKey();
 
   /// The best available STT locale resolved at init (en-GB → en-US → en-NG).
   /// `en-GB` and `en-US` typically use Android's fast on-device neural packs,
@@ -821,39 +1067,140 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
-              SizedBox(width: 8),
-              Text('Game Over'),
-            ],
-          ),
-          content: const Text(
-            'Your score reached 0 points! Would you like to restart the challenge?',
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                _isGameOverShowing = false;
-                Navigator.of(ctx).pop();
-                ref.read(bibleGameProvider.notifier).restartGame();
-              },
-              child: const Text('Restart Game'),
+        builder: (ctx) {
+          final cs = Theme.of(ctx).colorScheme;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-          ],
-        ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+            title: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: Colors.orange, size: 26),
+                SizedBox(width: 8),
+                Expanded(child: Text('Game Over')),
+              ],
+            ),
+            content: const Text(
+              'Your score reached 0 points! Would you like to restart the challenge?',
+            ),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            actions: [
+              SizedBox(
+                width: double.maxFinite,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.onSurface,
+                          side: BorderSide(color: cs.outlineVariant),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          _isGameOverShowing = false;
+                          Navigator.of(ctx).pop();
+                          ref.read(bibleGameProvider.notifier).restartGame();
+                        },
+                        child: const Text('Restart Game'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ).then((_) => _isGameOverShowing = false);
     }
   }
 
+  Future<void> _confirmRevealReference(BuildContext context) async {
+    final currentScore = ref.read(bibleGameProvider).score;
+    if (currentScore < 2) {
+      if (currentScore <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No score yet — here’s a new verse to try!'),
+          ),
+        );
+        ref.read(bibleGameProvider.notifier).loadNewVerse();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You need at least 2 points to reveal this reference.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Reveal Reference?')),
+              IconButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          content: const Text(
+            'Revealing the reference & analysis will deduct 2 points from your score.',
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onSurface,
+                        side: BorderSide(color: cs.outlineVariant),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Reveal (-2 pts)'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      ref.read(bibleGameProvider.notifier).revealReferenceWithDeduction();
+      if (ref.read(bibleGameProvider).score <= 0) {
+        _checkGameOver();
+      }
+    }
+  }
+
   Future<void> _confirmFlipCard(BuildContext context) async {
-        final currentScore = ref.read(bibleGameProvider).score;
+    final currentScore = ref.read(bibleGameProvider).score;
     if (currentScore <= 0) {
       final gs = ref.read(bibleGameProvider);
-      // No score has been earned yet on this verse: rather than blocking the
-      // child or triggering game-over, treat it as "start over" and deal a
-      // fresh verse. Deductions are only valid against an existing score.
       if (gs.completedVerses.isEmpty && gs.attemptCount == 0) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -877,26 +1224,52 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
     }
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Flip Card?'),
-        content: const Text(
-          'Flipping this card to reveal the verse will deduct 2 points from your score.\n\nDo you want to continue?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade600,
-              foregroundColor: Colors.white,
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Flip Card?')),
+              IconButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          content: const Text(
+            'Flipping this card to reveal the verse & word analysis will deduct 2 points from your score.',
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onSurface,
+                        side: BorderSide(color: cs.outlineVariant),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Flip (-2 pts)'),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Flip (-2 pts)'),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true && mounted) {
@@ -919,22 +1292,52 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
       BuildContext context, BibleGameState gameState) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Use Hint?'),
-        content: const Text(
-          'Using a hint will deduct 2 points and auto-fill the missing words.\n\nDo you want to continue?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Auto-Fill (-2 pts)'),
+          titlePadding: const EdgeInsets.fromLTRB(20, 14, 10, 8),
+          title: Row(
+            children: [
+              const Expanded(child: Text('Use Hint?')),
+              IconButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Close',
+              ),
+            ],
           ),
-        ],
-      ),
+          content: const Text(
+            'Using a hint will deduct 2 points, auto-fill the missing words, and show your verse analysis.',
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onSurface,
+                        side: BorderSide(color: cs.outlineVariant),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Auto-Fill (-2 pts)'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true && mounted) {
@@ -950,18 +1353,31 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         for (final index in gameState.blankedWords) {
           if (_blankControllers.containsKey(index) && index < words.length) {
             _blankControllers[index]!.text = words[index];
+            _blankLockedResults[index] = true;
           }
         }
         _updateFillInTheGapInput(gameState, words);
       }
       _checkGameOver();
       _hintAutoAdvanceTimer?.cancel();
-      // Increased duration (8 seconds) giving users ample time to read and master the verse,
-      // while the dual-function Submit/Next button allows manual advance whenever ready.
       _hintAutoAdvanceTimer = Timer(const Duration(seconds: 8), () {
         if (mounted) {
           ref.read(bibleGameProvider.notifier).loadNewVerse();
         }
+      });
+    }
+  }
+
+  void _lockBlankIfTyped(int index, List<String> words) {
+    if (_blankLockedResults.containsKey(index)) return;
+    final ctrl = _blankControllers[index];
+    if (ctrl == null || index >= words.length) return;
+    final typed = ctrl.text.trim();
+    if (typed.isEmpty) return;
+    final isExact = _normalizeText(typed) == _normalizeText(words[index]);
+    if (mounted) {
+      setState(() {
+        _blankLockedResults[index] = isExact;
       });
     }
   }
@@ -972,19 +1388,44 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
       _confirmFillGapsHint(context, currentGs);
       return;
     }
+
+    final words = (currentGs.currentVerse?.text[currentGs.selectedVersion] ?? '')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    // Ensure every blank is evaluated (green or red) before checking
+    final evaluatedNow = <int, bool>{};
+    for (final index in currentGs.blankedWords) {
+      if (index < words.length && _blankControllers.containsKey(index)) {
+        final typed = _blankControllers[index]!.text.trim();
+        evaluatedNow[index] =
+            typed.isNotEmpty && _normalizeText(typed) == _normalizeText(words[index]);
+      }
+    }
+    setState(() {
+      _blankLockedResults.addAll(evaluatedNow);
+    });
+    _updateFillInTheGapInput(currentGs, words);
+
     _hintAutoAdvanceTimer?.cancel();
     _hintAutoAdvanceTimer = null;
     ref.read(bibleGameProvider.notifier).checkAnswer();
     final gs = ref.read(bibleGameProvider);
     if (!gs.showStarAnimation) {
-      // Clear inputs for retry
-      for (final controller in _blankControllers.values) {
-        controller.clear();
+      // On Attempts 1 & 2, unlock & clear ONLY the red/wrong blanks so the
+      // player finishes this pass first and then fixes wrong words on the next
+      // attempt while keeping green correct words locked in!
+      if (gs.attemptCount < 3) {
+        setState(() {
+          for (final index in gs.blankedWords) {
+            if (_blankLockedResults[index] != true) {
+              _blankLockedResults.remove(index);
+              _blankControllers[index]?.clear();
+            }
+          }
+        });
       }
-      final words = (gs.currentVerse?.text[gs.selectedVersion] ?? '')
-          .split(RegExp(r'\s+'))
-          .where((w) => w.isNotEmpty)
-          .toList();
       _updateFillInTheGapInput(gs, words);
 
       ScaffoldMessenger.of(context).clearSnackBars();
@@ -992,8 +1433,8 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         SnackBar(
           content: Text(
             gs.attemptCount < 3
-                ? 'Incorrect word(s). Try again! (Attempt ${gs.attemptCount} of 3)'
-                : '3 failed attempts. Tap below to use Hint (-2 pts).',
+                ? 'Incorrect word(s) cleared — green words stay locked! (Attempt ${gs.attemptCount} of 3)'
+                : '3 failed attempts. Tap below to use Hint & Analysis (-2 pts).',
           ),
           duration: const Duration(seconds: 3),
         ),
@@ -1317,7 +1758,38 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
     for (final controller in _blankControllers.values) {
       controller.dispose();
     }
+    for (final focusNode in _blankFocusNodes.values) {
+      focusNode.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _openGameSettings({int initialTabIndex = 0}) async {
+    if (_isSettingsOpen) return;
+    setState(() => _isSettingsOpen = true);
+    final selectedVersion = ref.read(bibleGameProvider).selectedVersion;
+    await GameSettingsSheet.show(
+      context,
+      initialTabIndex: initialTabIndex,
+      selectedVersion: selectedVersion,
+      onSettingsChanged: () {
+        if (!mounted) return;
+        if (_flipController.value > 0.0) {
+          _flipController.reset();
+        }
+        ref.read(bibleGameProvider.notifier).reloadFromSettings();
+      },
+      onPracticePassageNow: (entry) {
+        if (!mounted) return;
+        if (_flipController.value > 0.0) {
+          _flipController.reset();
+        }
+        ref.read(bibleGameProvider.notifier).practiceSpecificPassage(entry);
+      },
+    );
+    if (mounted) {
+      setState(() => _isSettingsOpen = false);
+    }
   }
 
   @override
@@ -1325,6 +1797,37 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
     ref.listen<BibleGameState>(bibleGameProvider, (previous, next) {
       if (next.showStarAnimation && !(previous?.showStarAnimation ?? false)) {
         _playSuccessSound();
+      }
+      if (next.newlyUnlockedAchievementIds.isNotEmpty &&
+          (previous?.newlyUnlockedAchievementIds.isEmpty ?? true)) {
+        final firstId = next.newlyUnlockedAchievementIds.first;
+        final badge = AchievementService.instance.getAchievementById(firstId);
+        if (badge != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 3),
+              content: Row(
+                children: [
+                  Icon(Icons.emoji_events_rounded,
+                      color: badge.tier.color, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Badge Unlocked: ${badge.title}!',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              action: SnackBarAction(
+                label: 'View',
+                onPressed: () => _openGameSettings(initialTabIndex: 3),
+              ),
+            ),
+          );
+        }
+        ref.read(bibleGameProvider.notifier).clearNewlyUnlockedAchievements();
       }
       if (next.hasCheckedAnswer && !(previous?.hasCheckedAnswer ?? false)) {
         if (!_flipController.isAnimating && _flipController.value < 0.5) {
@@ -1340,6 +1843,14 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
 
     final gameState = ref.watch(bibleGameProvider);
     final isVoice = gameState.gameMode == GameMode.voiceRecitation;
+    final isReference = gameState.gameMode == GameMode.referenceChallenge;
+    final currentVerseText = gameState.currentVerse == null
+        ? ''
+        : (gameState.currentVerse!.text[gameState.selectedVersion] ??
+            gameState.currentVerse!.text.values.first);
+    final nextModeLabel = isVoice
+        ? 'Voice Recitation'
+        : (isReference ? 'Reference Challenge' : 'Fill Gaps');
 
     return Stack(
       children: [
@@ -1348,6 +1859,11 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
             title: 'Bible Game',
             showBackButton: true,
             actions: [
+              IconButton(
+                onPressed: () => _openGameSettings(initialTabIndex: 0),
+                icon: const Icon(Icons.tune_rounded),
+                tooltip: 'Game Settings, Verse Pack & Bundles',
+              ),
               IconButton(
                 onPressed: () {
                   if (_flipController.value > 0.0) {
@@ -1372,29 +1888,113 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                       children: [
                         _buildCompactControlHeader(gameState),
                         const SizedBox(height: 10),
-                        if (isVoice) ...[
-                          _build3DFlipCard(
-                            gameState: gameState,
-                            front: _buildVoiceRecitationStage(gameState),
-                            back: _buildVerseBackCardReal(gameState),
-                          ),
-                        ] else ...[
-                          _buildVerseCard(gameState),
-                          const SizedBox(height: 10),
-                          _buildGameContent(gameState),
-                        ],
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 350),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          child: gameState.isMeditating
+                              ? MeditationPreviewCard(
+                                  key: ValueKey(
+                                    'meditate_${gameState.currentVerse!.reference}_${gameState.selectedVersion}',
+                                  ),
+                                  reference: gameState.currentVerse!.reference,
+                                  version: gameState.selectedVersion,
+                                  verseText: currentVerseText,
+                                  durationSeconds:
+                                      gameState.gameSettings.meditationSeconds,
+                                  nextModeLabel: nextModeLabel,
+                                  isPaused: _isSettingsOpen,
+                                  onSpeak: () => _speakVerse(currentVerseText),
+                                  onComplete: () => ref
+                                      .read(bibleGameProvider.notifier)
+                                      .completeMeditation(),
+                                )
+                              : Column(
+                                  key: ValueKey(
+                                    'active_${gameState.gameMode.name}_${gameState.currentVerse!.reference}',
+                                  ),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (isVoice) ...[
+                                      _build3DFlipCard(
+                                        gameState: gameState,
+                                        front:
+                                            _buildVoiceRecitationStage(gameState),
+                                        back:
+                                            _buildVerseBackCardReal(gameState),
+                                      ),
+                                    ] else if (isReference) ...[
+                                      ReferenceGameStage(
+                                        reference:
+                                            gameState.currentVerse!.reference,
+                                        version: gameState.selectedVersion,
+                                        verseText: currentVerseText,
+                                        attemptCount: gameState.attemptCount,
+                                        showRevealAnalysis:
+                                            gameState.showAnswer,
+                                        lastAnalysis:
+                                            gameState.lastAttemptAnalysis,
+                                        onSpeak: () =>
+                                            _speakVerse(currentVerseText),
+                                        onSubmit: (isCorrect, analysis) {
+                                          ref
+                                              .read(bibleGameProvider.notifier)
+                                              .submitReferenceResult(
+                                                isCorrect: isCorrect,
+                                                analysis: analysis,
+                                              );
+                                          if (!isCorrect && mounted) {
+                                            final updated =
+                                                ref.read(bibleGameProvider);
+                                            ScaffoldMessenger.of(context)
+                                                .clearSnackBars();
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  updated.attemptCount < 3
+                                                      ? 'Not quite! Try again (Attempt ${updated.attemptCount} of 3)'
+                                                      : '3 failed attempts. Tap below to reveal Reference & Analysis (-2 pts).',
+                                                ),
+                                                duration: const Duration(
+                                                    seconds: 2),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        onRequestReveal: () =>
+                                            _confirmRevealReference(context),
+                                        onNextVerse: () => ref
+                                            .read(bibleGameProvider.notifier)
+                                            .loadNewVerse(),
+                                      ),
+                                    ] else ...[
+                                      _buildVerseCard(gameState),
+                                      const SizedBox(height: 10),
+                                      _buildGameContent(gameState),
+                                    ],
+                                  ],
+                                ),
+                        ),
                       ],
                     ),
                   ),
                 ),
         ),
-        // Star animation overlay
+        // Celebration badge overlay
         CelebrationOverlay(
           show: gameState.showStarAnimation,
           message: 'Word Perfect!\nWell Done!',
           onComplete: () {
             ref.read(bibleGameProvider.notifier).hideStarAnimation();
           },
+        ),
+        // Flying golden stars burst into top score pill
+        FlyingStarScoreOverlay(
+          show: gameState.showStarAnimation,
+          pointsEarned: gameState.lastPointsEarned,
+          targetKey: _scorePillKey,
         ),
       ],
     );
@@ -1438,10 +2038,18 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                       ),
                       Expanded(
                         child: _buildCompactModePill(
-                          'Fill Gaps',
+                          'Gaps',
                           Icons.edit_note,
                           GameMode.fillInTheGap,
                           gameState.gameMode == GameMode.fillInTheGap,
+                        ),
+                      ),
+                      Expanded(
+                        child: _buildCompactModePill(
+                          'Ref',
+                          Icons.tag_rounded,
+                          GameMode.referenceChallenge,
+                          gameState.gameMode == GameMode.referenceChallenge,
                         ),
                       ),
                     ],
@@ -1496,37 +2104,121 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
             ],
           ),
           const SizedBox(height: 6),
-          // Compact stats row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildCompactStatItem(
-                Icons.star_rounded,
-                '${gameState.score} pts',
-                cs.secondary,
+          // Compact clickable stats row -> opens Game Achievements tab
+          InkWell(
+            onTap: () => _openGameSettings(initialTabIndex: 3),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Row(
+                    key: _scorePillKey,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.star_rounded, size: 15, color: cs.secondary),
+                      const SizedBox(width: 4),
+                      RollingScoreText(
+                        score: gameState.score,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    width: 1,
+                    height: 12,
+                    color: cs.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                  _buildCompactStatItem(
+                    Icons.check_circle_rounded,
+                    '${gameState.completedVerses.length} done',
+                    cs.tertiary,
+                  ),
+                  Container(
+                    width: 1,
+                    height: 12,
+                    color: cs.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildCompactStatItem(
+                        Icons.emoji_events_rounded,
+                        'Lvl ${gameState.currentLevel}',
+                        cs.primary,
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 14,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              Container(
-                width: 1,
-                height: 12,
-                color: cs.outlineVariant.withValues(alpha: 0.6),
-              ),
-              _buildCompactStatItem(
-                Icons.check_circle_rounded,
-                '${gameState.completedVerses.length} done',
-                cs.tertiary,
-              ),
-              Container(
-                width: 1,
-                height: 12,
-                color: cs.outlineVariant.withValues(alpha: 0.6),
-              ),
-              _buildCompactStatItem(
-                Icons.trending_up_rounded,
-                'Lvl ${gameState.currentLevel}',
-                cs.primary,
-              ),
-            ],
+            ),
           ),
+          if (gameState.gameSettings.meditationEnabled ||
+              gameState.gameSettings.activeSource !=
+                  GameVerseSource.defaultPool ||
+              (gameState.gameMode == GameMode.fillInTheGap &&
+                  gameState.gameSettings.fillGapHiddenPercent != 20)) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () => _openGameSettings(initialTabIndex: 0),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: cs.primary.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 13,
+                      color: cs.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        [
+                          if (gameState.gameSettings.activeSource !=
+                              GameVerseSource.defaultPool)
+                            gameState.gameSettings.activeSource.label,
+                          if (gameState.gameSettings.meditationEnabled)
+                            'Meditation ${gameState.gameSettings.meditationSeconds}s',
+                          if (gameState.gameMode == GameMode.fillInTheGap &&
+                              gameState.gameSettings.fillGapHiddenPercent != 20)
+                            'Gaps ${gameState.gameSettings.fillGapHiddenPercent}%',
+                        ].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -2348,23 +3040,30 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant),
+          const SizedBox(height: 14),
+          if (gameState.lastAttemptAnalysis != null)
+            VerseAnalysisCard(
+              analysis: gameState.lastAttemptAnalysis!,
+              reference: gameState.currentVerse!.reference,
+              compact: true,
+            )
+          else
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+              child: Text(
+                gameState.currentVerse!.text[gameState.selectedVersion] ?? '',
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      height: 1.6,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+              ),
             ),
-            child: Text(
-              gameState.currentVerse!.text[gameState.selectedVersion] ?? '',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    height: 1.6,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-            ),
-          ),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2424,12 +3123,29 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
       for (final controller in _blankControllers.values) {
         controller.dispose();
       }
+      for (final node in _blankFocusNodes.values) {
+        node.dispose();
+      }
       _blankControllers.clear();
+      _blankFocusNodes.clear();
+      _blankLockedResults.clear();
       for (final index in gameState.blankedWords) {
         _blankControllers[index] = TextEditingController();
+        final node = FocusNode();
+        node.addListener(() {
+          if (!node.hasFocus) {
+            _lockBlankIfTyped(index, words);
+          }
+        });
+        _blankFocusNodes[index] = node;
       }
       _blankControllerKey = controllerKey;
     }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final greenColor =
+        isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+    final redColor = Theme.of(context).colorScheme.error;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2441,16 +3157,31 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
             final isBlank = gameState.blankedWords.contains(index);
 
             if (isBlank) {
+              final lockResult = _blankLockedResults[index]; // null | true (green) | false (red)
+              final isLocked = lockResult != null || gameState.showHint;
+              final Color? statusColor = gameState.showHint
+                  ? greenColor
+                  : (lockResult == true
+                      ? greenColor
+                      : (lockResult == false ? redColor : null));
+
               return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                 child: IntrinsicWidth(
                   child: Container(
                     constraints: BoxConstraints(
-                      minWidth: min(word.length * 12.0 + 16, 200),
+                      minWidth: min(word.length * 12.0 + 18, 200),
                       maxWidth: 200,
                     ),
                     child: TextField(
                       controller: _blankControllers[index],
+                      focusNode: _blankFocusNodes[index],
+                      readOnly: isLocked,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) {
+                        _lockBlankIfTyped(index, words);
+                        FocusScope.of(context).nextFocus();
+                      },
                       decoration: InputDecoration(
                         hintText: gameState.showHint ? word : '_' * word.length,
                         hintStyle:
@@ -2463,35 +3194,47 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                                           .withValues(alpha: 0.5),
                                 ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                           borderSide: BorderSide(
-                              color: Theme.of(context).colorScheme.primary),
+                            color: statusColor ??
+                                Theme.of(context).colorScheme.primary,
+                            width: statusColor != null ? 1.8 : 1,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                           borderSide: BorderSide(
-                              color: Theme.of(context).colorScheme.outline),
+                            color: statusColor ??
+                                Theme.of(context).colorScheme.outline,
+                            width: statusColor != null ? 1.8 : 1,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                           borderSide: BorderSide(
-                              color: Theme.of(context).colorScheme.primary,
-                              width: 2),
+                            color: statusColor ??
+                                Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          ),
                         ),
                         filled: true,
-                        fillColor: Theme.of(context).colorScheme.surface,
+                        fillColor: statusColor != null
+                            ? statusColor.withValues(alpha: 0.14)
+                            : Theme.of(context).colorScheme.surface,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         isDense: true,
                       ),
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
+                            color: statusColor ??
+                                Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.bold,
                           ),
                       textAlign: TextAlign.center,
                       onChanged: (value) {
-                        // Update the user input with all filled blanks
-                        _updateFillInTheGapInput(gameState, words);
+                        if (!isLocked) {
+                          _updateFillInTheGapInput(gameState, words);
+                        }
                       },
                     ),
                   ),
@@ -2499,7 +3242,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
               );
             } else {
               return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                 child: Text(
                   '$word ',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -2669,34 +3412,79 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         return _buildFillInTheGapInput(gameState);
       case GameMode.voiceRecitation:
         return _buildVoiceRecitationInput(gameState);
+      case GameMode.referenceChallenge:
+        return const SizedBox.shrink();
       case GameMode.multipleChoice:
         return _buildMultipleChoiceInput(gameState);
     }
   }
 
   Widget _buildFillInTheGapInput(BibleGameState gameState) {
+    final cs = Theme.of(context).colorScheme;
+    final totalBlanks = gameState.blankedWords.length;
+    final filledBlanks = _blankLockedResults.length.clamp(0, totalBlanks);
+    final greenBlanks =
+        _blankLockedResults.values.where((ok) => ok).length;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Fill in the missing words:',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Fill in the missing words:',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: cs.onSurface,
+                      ),
+                ),
+                if (totalBlanks > 0)
+                  Text(
+                    '$greenBlanks / $totalBlanks right',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: greenBlanks == totalBlanks
+                          ? cs.tertiary
+                          : cs.primary,
+                    ),
                   ),
+              ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              '3 wrong attempts unlocks hint (-2 pts)',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontStyle: FontStyle.italic,
+            if (totalBlanks > 0) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: filledBlanks / totalBlanks,
+                  minHeight: 5,
+                  backgroundColor: cs.outlineVariant.withValues(alpha: 0.35),
+                  valueColor: AlwaysStoppedAnimation(cs.primary),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
+            ],
+            const SizedBox(height: 12),
+            if (gameState.showHint && gameState.lastAttemptAnalysis != null) ...[
+              VerseAnalysisCard(
+                analysis: gameState.lastAttemptAnalysis!,
+                reference: gameState.currentVerse?.reference ?? '',
+                compact: true,
+              ),
+              const SizedBox(height: 12),
+            ] else ...[
+              const Text(
+                '3 wrong attempts unlocks hint & analysis (-2 pts)',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             Row(
               children: [
                 Expanded(

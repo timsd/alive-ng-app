@@ -11,6 +11,7 @@ import '../../../services/appwrite_storage_compat_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/discipleship_service.dart';
 import '../../../services/role_access_service.dart';
+import '../../../utils/display_name_utils.dart';
 import '../../../utils/docx_report_generator.dart';
 import '../../../utils/error_handler.dart';
 
@@ -745,6 +746,7 @@ class DiscipleshipOfficerInboxView extends StatefulWidget {
 class _DiscipleshipOfficerInboxViewState
     extends State<DiscipleshipOfficerInboxView> {
   String? _expandedReportId;
+  Map<String, DocxSenderDetails> _senderDetailsByUserId = const {};
 
   List<OfficerOfficeAssignment> get officerAssignments =>
       widget.officerAssignments;
@@ -753,6 +755,57 @@ class _DiscipleshipOfficerInboxViewState
   ValueChanged<OfficerOfficeAssignment?> get onOfficeChanged =>
       widget.onOfficeChanged;
   Future<void> Function() get onRefresh => widget.onRefresh;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSenderDetails();
+  }
+
+  @override
+  void didUpdateWidget(covariant DiscipleshipOfficerInboxView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIds = oldWidget.reports.map((r) => r.discipleMakerId).toSet();
+    final newIds = widget.reports.map((r) => r.discipleMakerId).toSet();
+    if (oldIds.length != newIds.length || !oldIds.containsAll(newIds)) {
+      _loadSenderDetails();
+    }
+  }
+
+  Future<void> _loadSenderDetails() async {
+    final ids = widget.reports
+        .map((r) => r.discipleMakerId.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    if (ids.isEmpty) return;
+    try {
+      final fetched =
+          await AppwriteBoardService.instance.fetchDocxSenderDetails(ids);
+      if (mounted) {
+        setState(() => _senderDetailsByUserId = fetched);
+      }
+    } catch (_) {}
+  }
+
+  String _resolveSubmitterName(DiscipleshipReport report) {
+    final sender = _senderDetailsByUserId[report.discipleMakerId];
+    if (sender != null &&
+        sender.name.trim().isNotEmpty &&
+        !looksLikeRawUserId(sender.name)) {
+      return sender.name.trim();
+    }
+    if (report.discipleMakerName != null &&
+        report.discipleMakerName!.trim().isNotEmpty &&
+        !looksLikeRawUserId(report.discipleMakerName)) {
+      return report.discipleMakerName!.trim();
+    }
+    return sanitizeDisplayName(
+      null,
+      email: sender?.email,
+      identity: report.discipleMakerId,
+      fallback: sender == null ? 'Former Member' : 'ALIVE Member',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1172,12 +1225,27 @@ class _DiscipleshipOfficerInboxViewState
                       color: theme.colorScheme.onSurfaceVariant),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      '${DateFormat.yMMMd().format(report.reportPeriodStart)} – ${DateFormat.yMMMd().format(report.reportPeriodEnd)}',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _resolveSubmitterName(report),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${DateFormat.yMMMd().format(report.reportPeriodStart)} – ${DateFormat.yMMMd().format(report.reportPeriodEnd)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Container(

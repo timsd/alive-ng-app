@@ -10,6 +10,7 @@ import '../../services/appwrite_profile_service.dart';
 import '../../services/chapter_service.dart';
 import '../../services/auth_service.dart';
 import '../../utils/appwrite_id_utils.dart';
+import '../../utils/display_name_utils.dart';
 import '../../services/appwrite_client.dart';
 import '../../config/appwrite_backend_config.dart';
 import '../../widgets/custom_app_bar.dart';
@@ -854,11 +855,17 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
                 orElse: () => null,
               );
 
+          final fallbackChapterName =
+              _currentUserProfile?.localChapter?.trim() ?? '';
           final chapterDisplayName = chapter != null
               ? (chapter.name.toLowerCase().contains('chapter')
                   ? chapter.name
                   : '${chapter.name} Chapter')
-              : 'Chapter (${membership.chapterId.length > 8 ? membership.chapterId.substring(0, 8) : membership.chapterId}...)';
+              : (fallbackChapterName.isNotEmpty
+                  ? (fallbackChapterName.toLowerCase().contains('chapter')
+                      ? fallbackChapterName
+                      : '$fallbackChapterName Chapter')
+                  : 'My Chapter');
 
           return Card(
             elevation: 2,
@@ -1360,13 +1367,23 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
                       border: OutlineInputBorder(),
                     ),
                     items: [
-                      ...members.map((m) => DropdownMenuItem(
-                            value: m.userId,
-                            child: Text(
-                              'Member (${m.role.name}) — ${m.userId.substring(0, m.userId.length > 8 ? 8 : m.userId.length)}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          )),
+                      ...members.map((m) {
+                        final cleanName = sanitizeDisplayName(
+                          m.displayName,
+                          identity: m.userId,
+                          fallback: 'Chapter Member',
+                        );
+                        final label = m.role == MemberRole.member
+                            ? cleanName
+                            : '$cleanName • ${_formatRole(m.role)}';
+                        return DropdownMenuItem(
+                          value: m.userId,
+                          child: Text(
+                            label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }),
                       if (members.isEmpty)
                         DropdownMenuItem(
                           value: _currentUserId ?? 'all',
@@ -1600,6 +1617,27 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
             : '${targetChapter.name} Chapter')
         : 'Chapter Details';
 
+    String coordinatorDisplay = 'Not assigned';
+    final rawCoordinatorId = targetChapter?.coordinatorId?.trim() ?? '';
+    if (rawCoordinatorId.isNotEmpty) {
+      if (!looksLikeRawUserId(rawCoordinatorId)) {
+        coordinatorDisplay = rawCoordinatorId;
+      } else {
+        try {
+          final profile = await _profileService.getUserProfileModel(rawCoordinatorId);
+          coordinatorDisplay = sanitizeDisplayName(
+            profile?.fullName,
+            email: profile?.email,
+            identity: rawCoordinatorId,
+            fallback: 'Assigned Coordinator',
+          );
+        } catch (_) {
+          coordinatorDisplay = 'Assigned Coordinator';
+        }
+      }
+    }
+    if (!mounted) return;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1616,12 +1654,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
                     _chapterService.getTypeDescription(targetChapter.type)),
                 _buildChapterDetailRow(
                     'Members', '${targetChapter.memberIds.length}'),
-                _buildChapterDetailRow(
-                    'Coordinator',
-                    (targetChapter.coordinatorId != null &&
-                            targetChapter.coordinatorId!.isNotEmpty)
-                        ? targetChapter.coordinatorId!
-                        : 'Not assigned'),
+                _buildChapterDetailRow('Coordinator', coordinatorDisplay),
                 _buildChapterDetailRow(
                     'Status', targetChapter.isActive ? 'Active' : 'Inactive'),
               ] else ...[

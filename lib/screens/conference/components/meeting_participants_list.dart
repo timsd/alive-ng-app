@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
+import '../../../widgets/user_avatar.dart';
 import '../../../widgets/voice_activity_bars.dart';
 
 /// Active participant list displaying names, roles (host/co-host), audio/video states,
@@ -74,23 +75,14 @@ class MeetingParticipantsList extends StatelessWidget {
               child: Row(
                 children: [
                   // Avatar
-                  CircleAvatar(
+                  UserAvatar(
+                    imageUrl: participant.avatarUrl,
+                    displayName: displayName,
                     radius: 18,
                     backgroundColor: participant.isLocal
                         ? const Color(0xFF2563EB)
                         : const Color(0xFF0D9488),
-                    backgroundImage: (participant.avatarUrl != null && participant.avatarUrl!.isNotEmpty)
-                        ? NetworkImage(participant.avatarUrl!)
-                        : null,
-                    onBackgroundImageError: (participant.avatarUrl != null && participant.avatarUrl!.isNotEmpty)
-                        ? (_, __) {}
-                        : null,
-                    child: (participant.avatarUrl != null && participant.avatarUrl!.isNotEmpty)
-                        ? null
-                        : Text(
-                            displayName.isNotEmpty ? displayName[0].toUpperCase() : 'M',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
+                    fontSize: 13,
                   ),
                   const SizedBox(width: 10),
                   // Name + role badge

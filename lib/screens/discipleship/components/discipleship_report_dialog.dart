@@ -431,6 +431,9 @@ void showGenerateReportDialog(
                         final submittedReport =
                             await DiscipleshipService().generateAndSubmitReport(
                           discipleMakerId: user.uid,
+                          discipleMakerName: (user.displayName?.trim().isNotEmpty == true)
+                              ? user.displayName!.trim()
+                              : user.name,
                           routedOfficerId: routedOfficer?.officerId,
                           routedOfficeTitle: routedOfficer?.officeTitle,
                           routedOfficerName: routedOfficer?.officerName,

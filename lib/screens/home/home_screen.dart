@@ -19,6 +19,8 @@ import '../../services/role_access_service.dart';
 import '../../config/appwrite_backend_config.dart';
 import '../../widgets/shimmer_loading.dart';
 import '../../widgets/app_tour/app_tour_service.dart';
+import '../../widgets/daily_verse_widget_sheet.dart';
+import '../../services/always_on_api_client.dart';
 import '../../constants/app_constants.dart';
 import '../../providers/news_feed_provider.dart';
 import '../../services/in_app_update_service.dart';
@@ -50,8 +52,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : 0;
     HomeScreen.scrollToQuickActionsTrigger
         .addListener(_onScrollToQuickActionsRequested);
-    // Warm up offline Bible database as soon as user lands in the app
+    // Warm up offline Bible database & always-on core API TLS connection
     unawaited(OfflineBibleService().prewarmBundle());
+    AlwaysOnApiClient.instance.warmUp();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (HomeScreen.scrollToQuickActionsTrigger.value >
           _lastHandledScrollTrigger) {
@@ -63,10 +66,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           InAppUpdateService.checkForUpdates(context);
         }
       });
-      // Allow the home feed widgets to render and settle before presenting tour
+      // Allow the home feed widgets to render and settle before presenting tour;
+      // once the onboarding App Tour completes, offer the Daily Verse Home Screen
+      // widget once per install on mobile devices.
       Future.delayed(const Duration(milliseconds: 800), () {
         if (mounted) {
-          AppTourService.maybeStartTour(context);
+          AppTourService.maybeStartTour(
+            context,
+            onComplete: () {
+              Future.delayed(const Duration(milliseconds: 450), () {
+                if (mounted) {
+                  DailyVerseWidgetSheet.maybeShowAfterTour(context);
+                }
+              });
+            },
+          );
         }
       });
     });

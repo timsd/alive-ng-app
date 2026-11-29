@@ -10,6 +10,7 @@ import '../../services/monthly_reminder_setting_service.dart';
 import '../../services/reminder_service.dart';
 import '../../services/role_access_service.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/daily_verse_widget_sheet.dart';
 import '../../widgets/loading_widget.dart';
 import '../../utils/responsive_utils.dart';
 
@@ -158,6 +159,15 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
         time: eveningTime,
         enabled:
             settings.pushNotificationsEnabled && settings.healthTrackingReminder,
+      ),
+      ReminderConfig(
+        type: ReminderType.bibleGameStreak,
+        title: 'Keep Your Bible Game Streak Alive!',
+        body:
+            'Practice a memory verse today to keep your daily Bible Game momentum going.',
+        time: eveningTime,
+        enabled: settings.pushNotificationsEnabled &&
+            settings.bibleGameStreakReminder,
       ),
     ];
 
@@ -377,7 +387,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                             leading: const Icon(Icons.nights_stay_outlined),
                             title: const Text('Evening Reminder Time'),
                             subtitle: Text(
-                              '${_settings.eveningReminderTime} (Prayer & Health Check-in)',
+                              '${_settings.eveningReminderTime} (Prayer, Health & Bible Game Streak)',
                               style: subtitleStyle,
                             ),
                             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -450,6 +460,22 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                             value: _settings.missionReminder,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(missionReminder: value));
+                            },
+                          ),
+
+                          // Bible Game Streak Reminder
+                          SwitchListTile(
+                            secondary: const Icon(Icons.local_fire_department_rounded),
+                            title: const Text('Bible Game Streak Reminder'),
+                            subtitle: Text(
+                              'Daily evening nudge to keep your Scripture memory streak alive',
+                              style: subtitleStyle,
+                            ),
+                            value: _settings.bibleGameStreakReminder,
+                            onChanged: _isSaving ? null : (value) async {
+                              await _updateSetting(
+                                _settings.copyWith(bibleGameStreakReminder: value),
+                              );
                             },
                           ),
 
@@ -586,6 +612,19 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                                   );
                                 },
                               ),
+                              if (!kIsWeb) ...[
+                                const Divider(),
+                                ListTile(
+                                  leading: const Icon(Icons.widgets_rounded),
+                                  title: const Text('Daily Verse Home Screen Widget'),
+                                  subtitle: Text(
+                                    'Add, resize, or see how to remove Today\'s Verse on your Home Screen',
+                                    style: subtitleStyle,
+                                  ),
+                                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                                  onTap: () => DailyVerseWidgetSheet.show(context),
+                                ),
+                              ],
                             ],
                           ),
                         ),

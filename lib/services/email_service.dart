@@ -1,27 +1,23 @@
 import 'dart:convert';
 
-import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/enums.dart' as appwrite_enums;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
-import 'appwrite_client.dart';
+import 'always_on_api_client.dart';
 import '../utils/app_exception.dart';
 import '../utils/logger.dart';
 import 'leadership_email_settings_service.dart';
 
-/// Unified email service using Resend via Appwrite Functions.
-///
-/// All emails are sent server-side through the `send_email` Appwrite Function
-/// which uses the Resend API, keeping the API key out of Flutter clients.
+/// Unified email service using Resend via ALIVE's always-on backend (with
+/// automatic Appwrite Function fallback).
 class EmailService {
   EmailService._();
   static final EmailService instance = EmailService._();
 
   static final Logger _logger = Logger('EmailService');
-  final Functions _functions = Functions(appwriteClient);
 
-  /// Send a custom email via the Appwrite Function.
+  /// Send a custom email via the always-on `/api/email` route (falls back to
+  /// Appwrite `send_email` function if unreachable).
   ///
   /// [replyTo] defaults to the monitored support mailbox so replies from
   /// recipients always land in a human inbox. Every mail is also CC'd to
@@ -35,22 +31,23 @@ class EmailService {
     String? cc,
   }) async {
     try {
-      final execution = await _functions.createExecution(
-        functionId: AppwriteBackendConfig.sendEmailFunctionId,
-        body: jsonEncode(<String, dynamic>{
+      final resp = await AlwaysOnApiClient.instance.post(
+        path: '/api/email',
+        fallbackFunctionId: AppwriteBackendConfig.sendEmailFunctionId,
+        body: <String, dynamic>{
           'to': toEmail,
           'subject': subject,
           'html': html,
           'reply_to': replyTo,
           'cc': cc ?? replyTo,
-        }),
-        xasync: false,
-        method: appwrite_enums.ExecutionMethod.pOST,
+        },
+        timeout: const Duration(seconds: 20),
       );
 
-      final data = jsonDecode(execution.responseBody) as Map<String, dynamic>;
-      if (data['error'] != null) {
-        throw NetworkException('${data['error']}');
+      if (!resp.isOk) {
+        throw NetworkException(
+          resp.errorMessage ?? 'Email send failed (status ${resp.statusCode})',
+        );
       }
     } catch (e) {
       _logger.error('Unexpected error sending email', e);

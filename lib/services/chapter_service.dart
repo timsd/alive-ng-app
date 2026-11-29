@@ -8,6 +8,7 @@ import 'appwrite_client.dart';
 import '../models/app_models.dart' show TaskAssignment;
 import '../models/chapter_models.dart';
 import '../utils/app_exception.dart';
+import '../utils/display_name_utils.dart';
 
 class ChapterService {
   static final ChapterService _instance = ChapterService._internal();
@@ -180,11 +181,76 @@ class ChapterService {
         tableId: _membersCollection,
         queries: queries,
       );
-      return response.rows.map(_memberFromDocument).toList();
+      final members = response.rows.map(_memberFromDocument).toList();
+      return _hydrateMemberNames(members);
     } catch (e) {
       throw DatabaseException('Failed to get chapter members',
           originalError: e);
     }
+  }
+
+  /// Hydrates each [ChapterMember]'s `metadata['display_name']` from the live
+  /// `users` table while preserving any previously snapshotted name if the
+  /// user later left the app.
+  Future<List<ChapterMember>> _hydrateMemberNames(
+      List<ChapterMember> members) async {
+    if (members.isEmpty) return members;
+    final userIds = members
+        .map((m) => m.userId.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (userIds.isEmpty) return members;
+
+    final resolvedNames = <String, String>{};
+    try {
+      for (var i = 0; i < userIds.length; i += 50) {
+        final chunk = userIds.sublist(
+          i,
+          i + 50 > userIds.length ? userIds.length : i + 50,
+        );
+        final res = await _tables.listRows(
+          databaseId: AppwriteBackendConfig.databaseId,
+          tableId: AppwriteBackendConfig.usersCollectionId,
+          queries: [
+            Query.equal('\$id', chunk),
+            Query.limit(chunk.length),
+          ],
+        );
+        for (final row in res.rows) {
+          final name = extractProfileDisplayName(row.data);
+          if (name.isNotEmpty) {
+            resolvedNames[row.$id] = name;
+          }
+        }
+      }
+    } catch (_) {
+      // Best-effort per-user fallback
+      for (final id in userIds) {
+        try {
+          final row = await _tables.getRow(
+            databaseId: AppwriteBackendConfig.databaseId,
+            tableId: AppwriteBackendConfig.usersCollectionId,
+            rowId: id,
+          );
+          final name = extractProfileDisplayName(row.data);
+          if (name.isNotEmpty) resolvedNames[id] = name;
+        } catch (_) {}
+      }
+    }
+
+    return members.map((m) {
+      final liveName = resolvedNames[m.userId];
+      if (liveName != null && liveName.isNotEmpty) {
+        return m.copyWith(
+          metadata: {
+            ...m.metadata,
+            'display_name': liveName,
+          },
+        );
+      }
+      return m;
+    }).toList();
   }
 
   Future<ChapterMember?> getChapterMember(
@@ -226,8 +292,25 @@ class ChapterService {
   }
 
   Future<ChapterMember> addMember(
-      String chapterId, String userId, MemberRole role, {bool isActive = true}) async {
+      String chapterId, String userId, MemberRole role,
+      {bool isActive = true, String? displayName}) async {
     final now = DateTime.now().toUtc();
+    String? resolvedName =
+        (displayName != null && !looksLikeRawUserId(displayName))
+            ? displayName.trim()
+            : null;
+    if (resolvedName == null || resolvedName.isEmpty) {
+      try {
+        final userRow = await _tables.getRow(
+          databaseId: AppwriteBackendConfig.databaseId,
+          tableId: AppwriteBackendConfig.usersCollectionId,
+          rowId: userId,
+        );
+        final fetched = extractProfileDisplayName(userRow.data);
+        if (fetched.isNotEmpty) resolvedName = fetched;
+      } catch (_) {}
+    }
+
     final member = ChapterMember(
       id: AppwriteIdUtils.uniqueId(),
       chapterId: chapterId,
@@ -236,7 +319,10 @@ class ChapterService {
       joinedAt: now,
       isActive: isActive,
       permissions: _rolePermissions(role),
-      metadata: {},
+      metadata: {
+        if (resolvedName != null && resolvedName.isNotEmpty)
+          'display_name': resolvedName,
+      },
     );
 
     try {

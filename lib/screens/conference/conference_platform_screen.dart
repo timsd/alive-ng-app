@@ -1,8 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/enums.dart' as appwrite_enums;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../config/appwrite_backend_config.dart';
 import '../../config/meeting_links_config.dart';
 import '../../constants/app_constants.dart';
-import '../../services/appwrite_client.dart';
+import '../../services/always_on_api_client.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/meeting_provider.dart';
 import '../../services/role_access_service.dart';
@@ -144,22 +141,19 @@ class _ConferencePlatformScreenState
       final user = ref.read(currentUserProvider);
       final userId = user?.uid ?? '';
       if (userId.isNotEmpty) {
-        final functions = Functions(appwriteClient);
-        final execution = await functions.createExecution(
-          functionId: AppwriteBackendConfig.createLiveKitTokenFunctionId,
-          body: jsonEncode({
+        final resp = await AlwaysOnApiClient.instance.post(
+          path: '/api/livekit/token',
+          fallbackFunctionId: AppwriteBackendConfig.createLiveKitTokenFunctionId,
+          body: {
             'action': 'listRooms',
             'identity': userId,
-          }),
-          xasync: false,
-          method: appwrite_enums.ExecutionMethod.pOST,
+          },
+          timeout: const Duration(seconds: 10),
         );
 
-        final raw = execution.responseBody;
-        if (raw.isNotEmpty) {
-          final decoded = jsonDecode(raw);
-          if (decoded is Map && decoded['rooms'] is List) {
-            for (final item in decoded['rooms'] as List) {
+        final decoded = resp.data;
+        if (decoded['rooms'] is List) {
+          for (final item in decoded['rooms'] as List) {
               if (item is Map) {
                 final rName = (item['roomName'] ?? '').toString().trim();
                 if (rName.isEmpty) continue;
@@ -182,7 +176,6 @@ class _ConferencePlatformScreenState
               }
             }
           }
-        }
       }
     } catch (_) {}
 

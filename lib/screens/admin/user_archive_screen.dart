@@ -427,7 +427,13 @@ class _UserArchiveScreenState extends State<UserArchiveScreen> {
               children: [
                 _buildDetailRow('Phone', user.phoneNumber ?? 'Not provided'),
                 _buildDetailRow('Address', user.address ?? 'Not provided'),
-                _buildDetailRow('Chapter', user.chapterId ?? 'Not assigned'),
+                _buildDetailRow(
+                  'Chapter',
+                  (user.localChapter != null &&
+                          user.localChapter!.trim().isNotEmpty)
+                      ? user.localChapter!.trim()
+                      : 'Not assigned',
+                ),
                 _buildDetailRow('Bio', user.bio ?? 'No bio available'),
                 _buildDetailRow(
                   'Archived Date',

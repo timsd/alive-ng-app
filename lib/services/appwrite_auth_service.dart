@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/appwrite_backend_config.dart';
+import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
 import '../utils/appwrite_upsert_helper.dart';
 import '../utils/web_launch_params.dart';
@@ -68,6 +69,7 @@ class AppwriteAuthService {
         await _clearStaleSessions();
         debugPrint('No active Appwrite session found: $e');
         _sharedCurrentUser = null;
+    AlwaysOnApiClient.instance.clearAuthCache();
         return null;
       }
       // Network/transient error (e.g. code == 0 offline): rethrow so
@@ -84,6 +86,7 @@ class AppwriteAuthService {
       }
       debugPrint('No active Appwrite session found: $e');
       _sharedCurrentUser = null;
+    AlwaysOnApiClient.instance.clearAuthCache();
       return null;
     }
   }
@@ -273,6 +276,7 @@ class AppwriteAuthService {
     }
 
     _sharedCurrentUser = null;
+    AlwaysOnApiClient.instance.clearAuthCache();
 
     if (kIsWeb) {
       clearAppwriteCookieFallback();
@@ -324,31 +328,24 @@ class AppwriteAuthService {
     final user = _sharedCurrentUser;
     if (user == null) return;
 
-    final functions = Functions(appwriteClient);
-    final execution = await functions.createExecution(
-      functionId: AppwriteBackendConfig.deleteAccountFunctionId,
-      body: jsonEncode({
+    final resp = await AlwaysOnApiClient.instance.post(
+      path: '/api/auth/delete-account',
+      fallbackFunctionId: AppwriteBackendConfig.deleteAccountFunctionId,
+      body: {
         'user_id': user.$id,
-        // Passed as a convenience only. The function looks the address up from
-        // Appwrite itself before deleting, because after the delete there is
-        // nothing left to query.
         'email': user.email,
-      }),
-      xasync: false,
-      method: appwrite_enums.ExecutionMethod.pOST,
+      },
+      timeout: const Duration(seconds: 20),
     );
 
-    final raw = execution.responseBody.trim();
-    if (raw.isNotEmpty) {
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      if (data['error'] != null) {
-        throw AppwriteException(
-          data['error'].toString(),
-          data['code'] ?? 500,
-          'delete_account_failed',
-        );
-      }
+    if (!resp.isOk && resp.errorMessage != null) {
+      throw AppwriteException(
+        resp.errorMessage!,
+        resp.statusCode >= 400 ? resp.statusCode : 500,
+        'delete_account_failed',
+      );
     }
+    AlwaysOnApiClient.instance.clearAuthCache();
   }
 
   Future<models.Token> sendPasswordRecovery(String email) {
@@ -373,27 +370,23 @@ class AppwriteAuthService {
   Future<Map<String, dynamic>> _exchangeGoogleIdToken(String idToken) async {
     final bodyJson = jsonEncode({'idToken': idToken});
 
-    // 1. Primary path: Appwrite Functions SDK
+    // 1. Primary path: Always-on zero-sleep API -> automatic Appwrite Function fallback
     try {
-      final functions = Functions(appwriteClient);
-      final execution = await functions.createExecution(
-        functionId: AppwriteBackendConfig.googleNativeAuthFunctionId,
-        body: bodyJson,
-        xasync: false,
-        method: appwrite_enums.ExecutionMethod.pOST,
+      final resp = await AlwaysOnApiClient.instance.post(
+        path: '/api/auth/google',
+        fallbackFunctionId: AppwriteBackendConfig.googleNativeAuthFunctionId,
+        body: {'idToken': idToken},
+        includeAuth: false,
+        timeout: const Duration(seconds: 15),
       );
-      final raw = execution.responseBody.trim();
-      if (raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic>) {
-          if (decoded['error'] != null) {
-            throw Exception(decoded['error'].toString());
-          }
-          return decoded;
+      if (resp.data.isNotEmpty) {
+        if (resp.errorMessage != null) {
+          throw Exception(resp.errorMessage);
         }
+        return resp.data;
       }
     } catch (sdkErr) {
-      debugPrint('google_native_auth SDK note: $sdkErr; trying direct HTTP...');
+      debugPrint('google_native_auth primary note: $sdkErr; trying direct HTTP...');
     }
 
     // 2. Fallback: direct HTTP execution (avoids self-hosted SDK enum quirks)

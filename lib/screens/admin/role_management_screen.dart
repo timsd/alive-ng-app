@@ -491,9 +491,10 @@ class _RoleManagementContentState extends State<_RoleManagementContent> {
                     ),
                   ),
                 if (user.isNewConvert) const SizedBox(width: 8),
-                if (user.chapterId != null)
+                if (user.localChapter != null &&
+                    user.localChapter!.trim().isNotEmpty)
                   Text(
-                    user.chapterId!,
+                    user.localChapter!.trim(),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),

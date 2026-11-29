@@ -137,65 +137,87 @@ class InAppUpdateService {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Icon(
-                Icons.system_update_rounded,
-                color: Theme.of(dialogCtx).colorScheme.primary,
-              ),
-              const SizedBox(width: 10),
-              const Expanded(child: Text('Update Available')),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'A newer version of ALIVE Nigeria is available on Google Play.',
-                style: Theme.of(dialogCtx).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Please update to the latest version to ensure continuous access to community, study, and meeting features.',
-                style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(dialogCtx)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.7),
+      builder: (dialogCtx) {
+        final cs = Theme.of(dialogCtx).colorScheme;
+        return PopScope(
+          canPop: false,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+            title: Row(
+              children: [
+                Icon(Icons.system_update_rounded, color: cs.primary),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Update Available',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    _updateDialogShown = false;
+                    Navigator.of(dialogCtx).pop();
+                  },
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text('Later'),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'A newer version of ALIVE Nigeria is available on Google Play.',
+                  style: Theme.of(dialogCtx).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Please update to the latest version to ensure continuous access to community, study, and meeting features.',
+                  style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface.withValues(alpha: 0.7),
+                      ),
+                ),
+              ],
+            ),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            actions: [
+              SizedBox(
+                width: double.maxFinite,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.shop_two_rounded, size: 17),
+                        onPressed: () async {
+                          _updateDialogShown = false;
+                          Navigator.of(dialogCtx).pop();
+                          await openPlayStore();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.onSurface,
+                          side: BorderSide(color: cs.outlineVariant),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        label: const Text('Google Play'),
+                      ),
                     ),
+                  ],
+                ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                _updateDialogShown = false;
-                Navigator.of(dialogCtx).pop();
-              },
-              child: const Text('Later'),
-            ),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.shop_two_rounded, size: 18),
-              onPressed: () async {
-                _updateDialogShown = false;
-                Navigator.of(dialogCtx).pop();
-                await openPlayStore();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(dialogCtx).colorScheme.primary,
-                foregroundColor: Theme.of(dialogCtx).colorScheme.onPrimary,
-              ),
-              label: const Text('Update on Google Play'),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -297,86 +319,141 @@ class InAppUpdateService {
     showDialog(
       context: context,
       barrierDismissible: !forceUpdate,
-      builder: (dialogCtx) => PopScope(
-        canPop: !forceUpdate,
-        child: AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Icon(
-                Icons.system_update_rounded,
-                color: Theme.of(dialogCtx).colorScheme.primary,
-              ),
-              const SizedBox(width: 10),
-              const Expanded(child: Text('Update Available')),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'A new version ($latestVersion) of ALIVE Nigeria is available on Google Play. '
-                'You are currently using version $currentVersion.',
-                style: Theme.of(dialogCtx).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                forceUpdate
-                    ? 'This update is required to continue using the application.'
-                    : 'We recommend updating now from Google Play Store to enjoy the latest features and fixes.',
-                style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(dialogCtx)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.7),
-                    ),
-              ),
-            ],
-          ),
-          actions: [
-            if (!forceUpdate)
-              TextButton(
-                onPressed: () {
-                  _updateDialogShown = false;
-                  Navigator.of(dialogCtx).pop();
-                },
-                child: const Text('Later'),
-              ),
-            if (const String.fromEnvironment('DISTRIBUTION_CHANNEL') == 'direct')
-              TextButton.icon(
-                icon: const Icon(Icons.download_rounded, size: 16),
-                label: const Text('Direct APK', style: TextStyle(fontSize: 12)),
-                onPressed: () async {
-                  if (!forceUpdate) {
-                    _updateDialogShown = false;
-                    Navigator.of(dialogCtx).pop();
-                  }
-                  final uri = Uri.parse(updateUrl);
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  }
-                },
-              ),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.shop_two_rounded, size: 18),
-              onPressed: () async {
-                if (!forceUpdate) {
-                  _updateDialogShown = false;
-                  Navigator.of(dialogCtx).pop();
-                }
-                await openPlayStore();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(dialogCtx).colorScheme.primary,
-                foregroundColor: Theme.of(dialogCtx).colorScheme.onPrimary,
-              ),
-              label: const Text('Update on Google Play'),
+      builder: (dialogCtx) {
+        final cs = Theme.of(dialogCtx).colorScheme;
+        final showDirectApk =
+            const String.fromEnvironment('DISTRIBUTION_CHANNEL') == 'direct';
+        return PopScope(
+          canPop: !forceUpdate,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-          ],
-        ),
-      ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+            title: Row(
+              children: [
+                Icon(Icons.system_update_rounded, color: cs.primary),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Update Available',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (!forceUpdate)
+                  TextButton(
+                    onPressed: () {
+                      _updateDialogShown = false;
+                      Navigator.of(dialogCtx).pop();
+                    },
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('Later'),
+                  ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'A new version ($latestVersion) of ALIVE Nigeria is available on Google Play. '
+                  'You are currently using version $currentVersion.',
+                  style: Theme.of(dialogCtx).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  forceUpdate
+                      ? 'This update is required to continue using the application.'
+                      : 'We recommend updating now to enjoy the latest features and fixes.',
+                  style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface.withValues(alpha: 0.7),
+                      ),
+                ),
+              ],
+            ),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            actions: [
+              SizedBox(
+                width: double.maxFinite,
+                child: Row(
+                  children: [
+                    if (showDirectApk) ...[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.download_rounded, size: 16),
+                          label: const Text(
+                            'Direct APK',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: cs.onSurface,
+                            side: BorderSide(color: cs.outlineVariant),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () async {
+                            if (!forceUpdate) {
+                              _updateDialogShown = false;
+                              Navigator.of(dialogCtx).pop();
+                            }
+                            final uri = Uri.parse(updateUrl);
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.shop_two_rounded, size: 16),
+                        label: const Text(
+                          'Google Play',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.onSurface,
+                          side: BorderSide(color: cs.outlineVariant),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () async {
+                          if (!forceUpdate) {
+                            _updateDialogShown = false;
+                            Navigator.of(dialogCtx).pop();
+                          }
+                          await openPlayStore();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

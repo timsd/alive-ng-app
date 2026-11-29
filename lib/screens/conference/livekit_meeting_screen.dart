@@ -25,6 +25,7 @@ import '../../services/platform/app_store_helper.dart';
 import '../../services/platform/media_permission_adapter.dart';
 import '../../services/ports/meeting_gateway.dart';
 import '../../services/role_access_service.dart';
+import '../../utils/display_name_utils.dart';
 import '../../utils/docx_report_generator.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../utils/error_handler.dart';
@@ -71,6 +72,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
   List<ChatChannel> _availableChannels = [];
   bool _isLoadingChannels = false;
   bool _isJoining = false;
+  bool _isLeaving = false;
   bool _isBroadcasting = false;
   String _streamingPlatforms = 'youtube';
   bool _notifyMembers = false;
@@ -735,19 +737,19 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     setState(() => _isJoining = true);
 
     try {
-      // Auto-prompt microphone & camera upfront so join completes on first click
-      try {
-        await MediaPermissionService.requestMediaPermissions()
-            .timeout(const Duration(seconds: 25));
-      } catch (_) {}
-
       final canNotifyMembers = RoleAccessService.instance.canStartConferencing() ||
           RoleAccessService.instance.canAccessAdmin() ||
           widget.isModerator;
       final roomSlug = _getRoomSlug();
       final roomTitle = widget.meetingType?.displayName ?? roomName;
-
       final currentAvatar = ref.read(currentUserAvatarUrlProvider);
+
+      // Run media permission check IN PARALLEL with token minting & LiveKit
+      // WebSocket connect (we join muted & camera-off by default, so there is
+      // zero reason to stall server connection while waiting on OS dialogs).
+      final permissionFuture = MediaPermissionService.requestMediaPermissions()
+          .timeout(const Duration(seconds: 6))
+          .catchError((_) {});
 
       await gateway.executionAndJoin(
         roomName: roomSlug,
@@ -762,10 +764,9 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
         avatarUrl: currentAvatar,
       );
 
-      // User gesture: Unlock audio playback & speaker routing immediately on entry
-      try {
-        await gateway.unlockAudio();
-      } catch (_) {}
+      unawaited(permissionFuture);
+      // User gesture: Unlock audio playback & speaker routing concurrently
+      unawaited(gateway.unlockAudio().catchError((_) {}));
     } catch (e) {
       final errStr = e.toString();
       debugPrint('[LiveKitMeetingScreen] Join error: $e');
@@ -908,6 +909,14 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     final now = DateTime.now();
     final messageId = 'msg_${now.millisecondsSinceEpoch}_${UniqueKey().toString()}';
 
+    final targetUserName = recipient != null
+        ? sanitizeDisplayName(
+            recipient.name,
+            identity: recipient.identity,
+            fallback: 'ALIVE Member',
+          )
+        : null;
+
     final packet = {
       'action': 'in_meeting_chat',
       'id': messageId,
@@ -917,7 +926,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
       'text': trimmed,
       'timestamp': now.toIso8601String(),
       'targetUserId': recipient?.identity,
-      'targetUserName': recipient?.name,
+      'targetUserName': targetUserName,
     };
 
     gateway.sendDataChannelMessage(packet);
@@ -932,7 +941,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
         timestamp: now,
         isLocal: true,
         targetUserId: recipient?.identity,
-        targetUserName: recipient?.name,
+        targetUserName: targetUserName,
       ));
     });
 
@@ -1888,7 +1897,9 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     MeetingGateway gateway,
     bool isLeader,
   ) async {
-    await _loadStreamingPlatformSetting();
+    // Refresh streaming setting in the background — NEVER block opening the
+    // More sheet on a network DB query!
+    unawaited(_loadStreamingPlatformSetting());
     if (!context.mounted) return;
     MeetingMoreActionsSheet.show(
       context: context,
@@ -1945,36 +1956,72 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.workspaces_rounded, color: Colors.teal.shade700),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('Breakout Room Assigned')),
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+          title: Row(
+            children: [
+              Icon(Icons.workspaces_rounded, color: Colors.teal.shade700),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Breakout Room Assigned',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Later'),
+              ),
+            ],
+          ),
+          content: Text(
+            'The host has assigned you to "$roomName". Would you like to join your breakout group now?',
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          actions: [
+            SizedBox(
+              width: double.maxFinite,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final room =
+                            gateway.currentSession.breakoutRooms.firstWhere(
+                          (r) => r.id == roomId,
+                          orElse: () =>
+                              BreakoutRoom(id: roomId, name: roomName),
+                        );
+                        await gateway.joinBreakoutRoom(room);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onSurface,
+                        side: BorderSide(color: cs.outlineVariant),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.login_rounded, size: 18),
+                      label: const Text('Join Room'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
-        ),
-        content: Text(
-          'The host has assigned you to "$roomName". Would you like to join your breakout group now?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Later'),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final room = gateway.currentSession.breakoutRooms.firstWhere(
-                (r) => r.id == roomId,
-                orElse: () => BreakoutRoom(id: roomId, name: roomName),
-              );
-              await gateway.joinBreakoutRoom(room);
-            },
-            icon: const Icon(Icons.login_rounded, size: 18),
-            label: const Text('Join Room'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -2135,6 +2182,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
 
 
   Future<bool> _handleHostExit(MeetingGateway gateway) async {
+    if (_isLeaving) return false;
     final session = ref.read(meetingSessionStreamProvider).value;
     final isConnected = session?.isConnected ?? false;
     final isLeader = RoleAccessService.instance.canStartConferencing() ||
@@ -2145,35 +2193,48 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     }
 
     if (!isLeader) {
-      // Only auto-save if this member is the last person leaving the room,
-      // preventing premature partial minutes from locking out the host's final minutes.
-      if ((session?.participants.length ?? 0) <= 1) {
-        await _autoSaveAndPromptMinutes();
+      _isLeaving = true;
+      try {
+        final shouldSaveMinutes = (session?.participants.length ?? 0) <= 1;
+        // Disconnect IMMEDIATELY (< 50ms) so the Leave button never hangs
+        await gateway.leaveMeeting();
+        if (shouldSaveMinutes) {
+          unawaited(_autoSaveAndPromptMinutes().whenComplete(_disposeRetainedScribe));
+        } else {
+          _disposeRetainedScribe();
+        }
+        return true;
+      } finally {
+        _isLeaving = false;
       }
-      await gateway.leaveMeeting();
-      _disposeRetainedScribe();
-      return true;
     }
 
-    // If host is the only person remaining in the room, leave cleanly and end the session
+    // If host is the only person remaining in the room, end & exit IMMEDIATELY
     if ((session?.participants.length ?? 0) <= 1) {
-      if (_isGalleryView) {
-        setState(() => _isGalleryView = false);
+      _isLeaving = true;
+      try {
+        if (_isGalleryView && mounted) {
+          setState(() => _isGalleryView = false);
+        }
+        await gateway.endMeetingForAll();
+        _showMessage('Meeting ended.');
+        unawaited(_autoSaveAndPromptMinutes().whenComplete(_disposeRetainedScribe));
+        return true;
+      } finally {
+        _isLeaving = false;
       }
-      await _autoSaveAndPromptMinutes();
-      await gateway.endMeetingForAll();
-      _disposeRetainedScribe();
-      _showMessage('Meeting ended.');
-      return true;
     }
 
-    // Host / Leader: Show Zoom standard choice dialog
+    // Host / Leader choice modal (top-right X, single horizontal row of
+    // equal-weight non-preselected OutlinedButtons)
     final action = await showDialog<String>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         final isDark = theme.brightness == Brightness.dark;
+        final borderColor =
+            isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
 
         return Dialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -2186,7 +2247,6 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Header with Icon, Title, and X close button where green dot is
                   Row(
                     children: [
                       Container(
@@ -2228,42 +2288,53 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  // Clean, modern, distinct actions without repetition
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(ctx).pop('end_all'),
-                    icon: const Icon(Icons.stop_circle_outlined, size: 19),
-                    label: const Text(
-                      'End Meeting for All',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.red.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(ctx).pop('leave'),
+                          icon: const Icon(Icons.logout_rounded, size: 18),
+                          label: const Text(
+                            'Leave Only',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            side: BorderSide(color: borderColor, width: 1.2),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
                       ),
-                      elevation: 0,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.of(ctx).pop('leave'),
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text(
-                      'Leave Meeting Only',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      side: BorderSide(
-                        color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
-                        width: 1.2,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(ctx).pop('end_all'),
+                          icon: const Icon(Icons.stop_circle_outlined,
+                              size: 18, color: Colors.red),
+                          label: const Text(
+                            'End for All',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: Colors.red,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            side: BorderSide(
+                              color: Colors.red.withValues(alpha: 0.55),
+                              width: 1.2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -2274,28 +2345,37 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     );
 
     if (action == 'end_all') {
-      if (_isGalleryView) {
-        setState(() => _isGalleryView = false);
+      _isLeaving = true;
+      try {
+        if (_isGalleryView && mounted) {
+          setState(() => _isGalleryView = false);
+        }
+        await gateway.endMeetingForAll();
+        _showMessage('Meeting ended for all participants.');
+        unawaited(_autoSaveAndPromptMinutes().whenComplete(_disposeRetainedScribe));
+        return true;
+      } finally {
+        _isLeaving = false;
       }
-      await _autoSaveAndPromptMinutes();
-      await gateway.endMeetingForAll();
-      _disposeRetainedScribe();
-      _showMessage('Meeting ended for all participants.');
-      return true;
     } else if (action == 'leave') {
-      if (_isGalleryView) {
-        setState(() => _isGalleryView = false);
+      _isLeaving = true;
+      try {
+        if (_isGalleryView && mounted) {
+          setState(() => _isGalleryView = false);
+        }
+        await gateway.leaveMeeting();
+        unawaited(_autoSaveAndPromptMinutes().whenComplete(_disposeRetainedScribe));
+        return true;
+      } finally {
+        _isLeaving = false;
       }
-      await _autoSaveAndPromptMinutes();
-      await gateway.leaveMeeting();
-      _disposeRetainedScribe();
-      return true;
     }
 
     return false; // User cancelled
   }
 
   void _confirmEndMeetingForAll(MeetingGateway gateway) {
+    if (_isLeaving) return;
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -2355,28 +2435,46 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  FilledButton.icon(
-                    onPressed: () async {
-                      Navigator.of(ctx).pop();
-                      await _autoSaveAndPromptMinutes();
-                      await gateway.endMeetingForAll();
-                      _disposeRetainedScribe();
-                      _showMessage('Meeting ended for all participants.');
-                    },
-                    icon: const Icon(Icons.stop_circle_outlined, size: 19),
-                    label: const Text(
-                      'End Meeting for All',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.red.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            Navigator.of(ctx).pop();
+                            if (_isLeaving) return;
+                            _isLeaving = true;
+                            try {
+                              await gateway.endMeetingForAll();
+                              _showMessage('Meeting ended for all participants.');
+                              unawaited(_autoSaveAndPromptMinutes()
+                                  .whenComplete(_disposeRetainedScribe));
+                            } finally {
+                              _isLeaving = false;
+                            }
+                          },
+                          icon: const Icon(Icons.stop_circle_outlined,
+                              size: 18, color: Colors.red),
+                          label: const Text(
+                            'End Meeting for All',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: Colors.red,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            side: BorderSide(
+                              color: Colors.red.withValues(alpha: 0.55),
+                              width: 1.2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
                       ),
-                      elevation: 0,
-                    ),
+                    ],
                   ),
                 ],
               ),

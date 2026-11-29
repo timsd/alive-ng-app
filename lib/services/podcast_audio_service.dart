@@ -174,6 +174,49 @@ class PodcastAudioService extends ChangeNotifier {
   Map<String, dynamic>? _currentEpisode;
   String? _currentPodcastTitle;
   String? _currentCoverImage;
+  int _loadGeneration = 0;
+
+  /// Verifies that an HTTP/HTTPS audio URL actually exists and returns audio
+  /// bytes before handing it to ExoPlayer / AVPlayer. Prevents the cryptic
+  /// `Connection aborted` error when Appwrite returns HTTP 404 JSON or drops
+  /// the loopback proxy stream.
+  Future<void> _verifyAudioReachable(Uri uri) async {
+    if (kIsWeb || (uri.scheme != 'http' && uri.scheme != 'https')) return;
+    final client = http.Client();
+    try {
+      final req = http.Request('GET', uri);
+      req.headers['Range'] = 'bytes=0-1';
+      req.headers['Accept-Encoding'] = 'identity';
+      final res = await client.send(req).timeout(const Duration(seconds: 12));
+      final status = res.statusCode;
+      final contentType = (res.headers['content-type'] ?? '').toLowerCase();
+      // Drain/close promptly without downloading the full file
+      client.close();
+
+      if (status == 404) {
+        throw Exception(
+          'This episode audio file is unavailable on the server. Please re-upload the audio or try another episode.',
+        );
+      }
+      if (status == 401 || status == 403) {
+        throw Exception(
+          'Audio access was denied ($status). Please sign in again and retry.',
+        );
+      }
+      if (status != 200 && status != 206) {
+        throw Exception('Audio server returned HTTP $status. Please try again later.');
+      }
+      if (contentType.contains('application/json') ||
+          contentType.contains('text/html')) {
+        throw Exception(
+          'This episode audio file is currently missing or invalid on the server.',
+        );
+      }
+    } catch (e) {
+      client.close();
+      rethrow;
+    }
+  }
 
   /// Lazily initializes [JustAudioBackground] right before first podcast play
   /// so cold app launch never blocks the Android main thread (ANR) and
@@ -258,7 +301,9 @@ class PodcastAudioService extends ChangeNotifier {
       return;
     }
 
-    // New episode or fresh start — only commit active metadata after setAudioSource succeeds
+    // New episode or fresh start — serialize rapid taps so an earlier
+    // setAudioSource never aborts with "Connection aborted".
+    final myGeneration = ++_loadGeneration;
     try {
       final episodeId =
           (episode['id'] ?? episode['title'] ?? audioUrl).toString();
@@ -276,6 +321,12 @@ class PodcastAudioService extends ChangeNotifier {
           : null;
 
       final uri = Uri.parse(audioUrl);
+
+      // Pre-flight check catches 404 / missing storage files with a clear message
+      // before ExoPlayer's loopback proxy throws generic "Connection aborted".
+      await _verifyAudioReachable(uri);
+      if (myGeneration != _loadGeneration) return;
+
       final mediaItem = MediaItem(
         id: episodeId,
         album: podcastAlbum,
@@ -293,7 +344,23 @@ class PodcastAudioService extends ChangeNotifier {
         source = AudioSource.uri(uri, tag: mediaItem);
       }
 
-      await activePlayer.setAudioSource(source);
+      try {
+        await activePlayer.setAudioSource(source);
+      } catch (sourceErr) {
+        if (myGeneration != _loadGeneration) return;
+        // Fallback to direct URI source if the local Range proxy was interrupted
+        if (!kIsWeb && source is _RangeSeekingAudioSource) {
+          debugPrint(
+              'Range audio source failed ($sourceErr); retrying direct AudioSource.uri...');
+          await activePlayer.setAudioSource(
+            AudioSource.uri(uri, tag: mediaItem),
+          );
+        } else {
+          rethrow;
+        }
+      }
+      if (myGeneration != _loadGeneration) return;
+
       _currentEpisode = episode;
       _currentPodcastTitle = nextPodcastTitle;
       _currentCoverImage = nextCoverImage;
@@ -306,6 +373,7 @@ class PodcastAudioService extends ChangeNotifier {
       );
       notifyListeners();
     } catch (e) {
+      if (myGeneration != _loadGeneration) return;
       debugPrint('Error playing podcast audio: $e');
       rethrow;
     }

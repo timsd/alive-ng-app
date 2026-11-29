@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/meeting_models.dart';
 import '../../../providers/meeting_provider.dart';
+import '../../../utils/display_name_utils.dart';
 import '../../../utils/navigation_keys.dart';
 import '../livekit_meeting_screen.dart';
 
@@ -110,8 +111,12 @@ class _MeetingFloatingOverlayState
             mirror: featured.isLocal,
           )
         : null;
-    final featuredName = featured?.name.isNotEmpty == true
-        ? featured!.name
+    final featuredName = featured != null
+        ? sanitizeDisplayName(
+            featured.name,
+            identity: featured.identity,
+            fallback: roomTitle,
+          )
         : roomTitle;
     final initial =
         featuredName.isNotEmpty ? featuredName[0].toUpperCase() : 'A';

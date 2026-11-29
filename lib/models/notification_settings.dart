@@ -5,6 +5,7 @@ class NotificationSettings {
   final bool healthTrackingReminder;
   final bool studyReminder;
   final bool missionReminder;
+  final bool bibleGameStreakReminder;
   final String reminderTime;
   final bool pushNotificationsEnabled;
   final bool soundEnabled;
@@ -16,6 +17,7 @@ class NotificationSettings {
     required this.healthTrackingReminder,
     required this.studyReminder,
     required this.missionReminder,
+    this.bibleGameStreakReminder = true,
     required this.reminderTime,
     required this.pushNotificationsEnabled,
     this.soundEnabled = true,
@@ -29,6 +31,7 @@ class NotificationSettings {
       healthTrackingReminder: json['health_tracking_reminder'] ?? true,
       studyReminder: json['study_reminder'] ?? true,
       missionReminder: json['mission_reminder'] ?? true,
+      bibleGameStreakReminder: json['bible_game_streak_reminder'] ?? true,
       reminderTime: json['reminder_time'] ?? '07:00, 20:00',
       pushNotificationsEnabled: json['push_notifications_enabled'] ?? true,
       soundEnabled: json['sound_enabled'] ?? true,
@@ -70,6 +73,15 @@ class NotificationSettings {
     };
   }
 
+  /// Local cache JSON including device-level preferences (such as Bible Game
+  /// streak reminder) without risking unknown-attribute errors on Appwrite.
+  Map<String, dynamic> toLocalJson() {
+    return {
+      ...toJson(),
+      'bible_game_streak_reminder': bibleGameStreakReminder,
+    };
+  }
+
   NotificationSettings copyWith({
     String? userId,
     bool? dailyVerseReminder,
@@ -77,6 +89,7 @@ class NotificationSettings {
     bool? healthTrackingReminder,
     bool? studyReminder,
     bool? missionReminder,
+    bool? bibleGameStreakReminder,
     String? reminderTime,
     bool? pushNotificationsEnabled,
     bool? soundEnabled,
@@ -88,6 +101,8 @@ class NotificationSettings {
       healthTrackingReminder: healthTrackingReminder ?? this.healthTrackingReminder,
       studyReminder: studyReminder ?? this.studyReminder,
       missionReminder: missionReminder ?? this.missionReminder,
+      bibleGameStreakReminder:
+          bibleGameStreakReminder ?? this.bibleGameStreakReminder,
       reminderTime: reminderTime ?? this.reminderTime,
       pushNotificationsEnabled: pushNotificationsEnabled ?? this.pushNotificationsEnabled,
       soundEnabled: soundEnabled ?? this.soundEnabled,

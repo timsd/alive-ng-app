@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
+import '../../../utils/display_name_utils.dart';
+import '../../../widgets/user_avatar.dart';
 
 /// Modal bottom sheet widget for in-meeting chatting, 1-on-1 direct messaging,
 /// and host moderation.
@@ -200,20 +202,17 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                 ),
                 ...availableParticipants.map((p) {
                   final isSelected = _selectedRecipient?.identity == p.identity;
-                  final name = p.name.isNotEmpty ? p.name : 'Attendee (${p.identity.substring(0, 4)})';
+                  final name = sanitizeDisplayName(
+                    p.name,
+                    identity: p.identity,
+                    fallback: 'ALIVE Member',
+                  );
                   return ListTile(
-                    leading: CircleAvatar(
+                    leading: UserAvatar(
+                      imageUrl: p.avatarUrl,
+                      displayName: name,
+                      radius: 20,
                       backgroundColor: Colors.teal.shade700,
-                      backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
-                          ? NetworkImage(p.avatarUrl!)
-                          : null,
-                      onBackgroundImageError: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty)
-                          ? (_, __) {}
-                          : null,
-                      child: (p.avatarUrl == null || p.avatarUrl!.isEmpty)
-                          ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'M',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))
-                          : null,
                     ),
                     title: Text(name),
                     subtitle: const Text('Private message only seen by you and them'),
@@ -514,7 +513,7 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                           const SizedBox(width: 5),
                           Text(
                             _selectedRecipient != null
-                                ? '${_selectedRecipient!.name} (Direct Message)'
+                                ? '${sanitizeDisplayName(_selectedRecipient!.name, identity: _selectedRecipient!.identity, fallback: 'ALIVE Member')} (Direct Message)'
                                 : 'Everyone',
                             style: TextStyle(
                               fontSize: 12,
@@ -582,7 +581,7 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
                         hintText: _selectedRecipient != null
-                            ? 'Private message to ${_selectedRecipient!.name}...'
+                            ? 'Private message to ${sanitizeDisplayName(_selectedRecipient!.name, identity: _selectedRecipient!.identity, fallback: 'ALIVE Member')}...'
                             : 'Type a message to everyone...',
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
