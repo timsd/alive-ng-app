@@ -4,11 +4,15 @@ WORKDIR /app
 
 # Install lightweight dependencies for all always-on interactive backend routes
 COPY appwrite_functions/paystackPayments/package.json ./appwrite_functions/paystackPayments/
+COPY appwrite_functions/paystackWebhook/package.json ./appwrite_functions/paystackWebhook/
 COPY appwrite_functions/createLiveKitToken/package.json ./appwrite_functions/createLiveKitToken/
 COPY appwrite_functions/startLiveKitBroadcast/package.json ./appwrite_functions/startLiveKitBroadcast/
 COPY appwrite_functions/googleNativeAuth/package.json ./appwrite_functions/googleNativeAuth/
+COPY appwrite_functions/deleteAccount/package.json ./appwrite_functions/deleteAccount/
 COPY appwrite_functions/sendPush/package.json ./appwrite_functions/sendPush/
+COPY appwrite_functions/sendEmail/package.json ./appwrite_functions/sendEmail/
 RUN cd /app/appwrite_functions/paystackPayments && npm install --omit=dev \
+ && cd /app/appwrite_functions/paystackWebhook && npm install --omit=dev \
  && cd /app/appwrite_functions/createLiveKitToken && npm install --omit=dev \
  && cd /app/appwrite_functions/startLiveKitBroadcast && npm install --omit=dev \
  && cd /app/appwrite_functions/googleNativeAuth && npm install --omit=dev \

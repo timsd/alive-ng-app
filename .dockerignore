@@ -21,7 +21,8 @@ windows/flutter/ephemeral/
 android/key.properties
 android/play-store-service-account.json
 config/*.json
-appwrite_functions/
+appwrite_functions/*/node_modules/
+appwrite_functions/**/.git/
 store_assets/
 .deploy_payloads/
 scratch/
