@@ -314,7 +314,9 @@ async function getPaystackSecretKey(log, options = {}) {
 
 let _cachedPaystackConfig = null;
 let _cachedPaystackConfigAt = 0;
-const PAYSTACK_CONFIG_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+// Keep TTL short (15s) so switching Test <-> Live mode or keys in Admin Settings
+// takes effect almost immediately without hammering Appwrite on every request.
+const PAYSTACK_CONFIG_CACHE_TTL_MS = 15 * 1000; // 15 seconds
 
 async function getCachedPaystackConfigKeys(log, req = null, { forceRefresh = false } = {}) {
   const now = Date.now();
@@ -1035,18 +1037,22 @@ export default async ({ req, res, log, error }) => {
     }
 
     // ── USD fallback to NGN ─────────────────────────────────────────────────
-    // If Paystack rejects the USD transaction for ANY reason — unsupported
-    // currency, no active channel, or anything else — convert to NGN and retry.
-    // This covers BOTH one-time and recurring (subscription) donations.
-    //
-    // Known failure modes:
-    //   • "Currency not supported by merchant" — USD not enabled at all
-    //   • "No active channel to process transaction" — USD enabled but no
-    //     payment channel (card/bank) is activated for USD on Paystack dashboard
-    // Strictly gate USD->NGN conversion to USD transactions only so an NGN channel
-    // error can never multiply an NGN kobo amount by the USD/NGN exchange rate!
-    const isUsdFailure = !json?.status && payload.currency === 'USD';
-    if (isUsdFailure) {
+    // Strictly gate USD->NGN fallback to actual Paystack USD currency/channel
+    // rejections (e.g. "Currency not supported by merchant" or "No active
+    // channel to process transaction" when Live International/USD Card channel
+    // is disabled on the Paystack Dashboard). Unrelated errors (duplicate ref,
+    // invalid email, bad key) are surfaced directly without converting currency.
+    const initErrMsg = String(json?.message || '').toLowerCase();
+    const isUsdChannelOrCurrencyRejection =
+      !json?.status &&
+      payload.currency === 'USD' &&
+      (initErrMsg.includes('currency') ||
+        initErrMsg.includes('channel') ||
+        initErrMsg.includes('not supported') ||
+        initErrMsg.includes('active channel'));
+    let usdFallbackReason = null;
+    if (isUsdChannelOrCurrencyRejection) {
+      usdFallbackReason = json?.message || 'USD channel unavailable on merchant account';
       // Prefer a client-supplied fresh rate, else resolve live on the server
       // so the donor is billed at the current market rate — never stale.
       // Web sends `exchange_rate`, the Flutter app sends
@@ -1086,6 +1092,7 @@ export default async ({ req, res, log, error }) => {
         exchange_rate: exchangeRate,
         exchange_rate_source: rateSource,
         converted_to_ngn: true,
+        usd_fallback_reason: usdFallbackReason,
       };
 
       payload.metadata = {
@@ -1167,6 +1174,16 @@ export default async ({ req, res, log, error }) => {
     return res.json({
       ...(json.data || {}),
       public_key: publicKey,
+      currency: payload.currency,
+      converted_to_ngn: Boolean(payload.metadata?.converted_to_ngn),
+      ...(payload.metadata?.original_currency
+        ? {
+            original_currency: payload.metadata.original_currency,
+            original_amount: payload.metadata.original_amount,
+            exchange_rate: payload.metadata.exchange_rate,
+          }
+        : {}),
+      ...(usdFallbackReason ? { usd_fallback_reason: usdFallbackReason } : {}),
     });
   } catch (err) {
     error(`Paystack initialization failed: ${err.message}`);
@@ -1532,15 +1549,36 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
     const isTestPayment = paystackData.domain
       ? paystackData.domain === 'test'
       : (process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_test_');
-    const metadata = {
-      ...(paystackData.metadata || {}),
+    const incomingMeta =
+      typeof paystackData.metadata === 'string'
+        ? (() => { try { return JSON.parse(paystackData.metadata); } catch (_) { return {}; } })()
+        : (paystackData.metadata || {});
+    const paystackMeta = {
+      ...incomingMeta,
       processor: 'paystack',
+      domain: isTestPayment ? 'test' : 'live',
       channel: paystackData.channel,
       fees: paystackData.fees,
       gateway_response: paystackData.gateway_response,
       paid_at: paystackData.paid_at,
       is_test: isTestPayment,
+      mode: isTestPayment ? 'test' : 'live',
     };
+    // Preserve any client-stored metadata (such as split fund_designations,
+    // project_ids, split_count) when Paystack's verify/sync payload omits them.
+    let metadata = { ...paystackMeta };
+    try {
+      const existingDoc = await databases.getDocument(databaseId, donationsCollectionId, reference);
+      if (existingDoc && existingDoc.metadata) {
+        const parsedExisting =
+          typeof existingDoc.metadata === 'string'
+            ? JSON.parse(existingDoc.metadata)
+            : existingDoc.metadata;
+        if (parsedExisting && typeof parsedExisting === 'object') {
+          metadata = { ...parsedExisting, ...paystackMeta };
+        }
+      }
+    } catch (_) {}
 
     // Resolve what this gift was FOR, so the receipt and the stored record are
     // both traceable. Priority mirrors the admin export service
@@ -1631,7 +1669,7 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
     // credited its proportional equal share (total / splitCount).
     const NON_PROJECT_IDS = new Set(['general_mission_fund', 'general_support', '']);
     const rawProjectIds = [];
-    const metaProjectIds = paystackData.metadata?.project_ids;
+    const metaProjectIds = metadata?.project_ids;
     if (Array.isArray(metaProjectIds)) {
       for (const id of metaProjectIds) {
         const clean = String(id || '').trim();
@@ -1653,7 +1691,7 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
         }
       }
     }
-    const singleProjId = String(paystackData.metadata?.project_id || '').trim();
+    const singleProjId = String(metadata?.project_id || '').trim();
     if (singleProjId && !NON_PROJECT_IDS.has(singleProjId)) {
       rawProjectIds.push(singleProjId);
     }
@@ -1680,7 +1718,7 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
             let totalNgnCredit = amount;
             if (settled === 'USD') {
               const clientRate = Number(
-                paystackData.metadata?.exchange_rate_usd_ngn ?? paystackData.metadata?.exchange_rate,
+                metadata?.exchange_rate_usd_ngn ?? metadata?.exchange_rate,
               );
               let rate = clientRate;
               if (!isValidRate(rate)) {
@@ -1692,10 +1730,10 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
                 log(`Converting USD donation ($${amount}) to ₦${totalNgnCredit} NGN at rate ${rate} for ${targetProjectIds.join(', ')}`);
               }
             }
-            const designationsList = Array.isArray(paystackData.metadata?.fund_designations)
-              ? paystackData.metadata.fund_designations.filter(Boolean)
+            const designationsList = Array.isArray(metadata?.fund_designations)
+              ? metadata.fund_designations.filter(Boolean)
               : [];
-            const metaSplitCount = Number(paystackData.metadata?.split_count || 0);
+            const metaSplitCount = Number(metadata?.split_count || 0);
             const effectiveSplitCount = Math.max(
               Number.isFinite(metaSplitCount) ? metaSplitCount : 0,
               designationsList.length,
@@ -1764,6 +1802,29 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
           ? `<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Donor Email</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${safeDonorEmail}</td></tr>`
           : '';
         const purposeRow = `<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Purpose</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${safePurpose}</td></tr>`;
+        const splitAreas = Array.isArray(metadata?.fund_designations)
+          ? metadata.fund_designations.map((d) => String(d || '').trim()).filter(Boolean)
+          : [];
+        const splitBreakdownHtml =
+          splitAreas.length > 1
+            ? (() => {
+                const share = (amount / splitAreas.length).toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                });
+                const pct = Math.round(100 / splitAreas.length);
+                return splitAreas
+                  .map((area) => `${escapeHtml(area)}: ${escapeHtml(currency)} ${escapeHtml(share)} (${pct}%)`)
+                  .join('<br/>');
+              })()
+            : '';
+        const splitRow = splitBreakdownHtml
+          ? `<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Split Allocation</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${splitBreakdownHtml}</td></tr>`
+          : '';
+        const conversionNote =
+          metadata?.converted_to_ngn && metadata?.original_currency && metadata?.original_amount
+            ? `<br/><span style="font-size:12px;color:#4a5568;">(Converted from ${escapeHtml(metadata.original_currency)} ${escapeHtml(Number(metadata.original_amount).toFixed(2))}${metadata.exchange_rate ? ` @ ₦${escapeHtml(Number(metadata.exchange_rate).toFixed(2))}/$` : ''})</span>`
+            : '';
         const typeRow = `<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Type</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${isRecurring ? 'Monthly recurring gift' : 'One-time gift'}</td></tr>`;
         const modeRow = isTestPayment
           ? `<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#fff5f5;color:#9b2c2c;"><strong>Mode</strong></td><td style="padding:10px;border:1px solid #e2e8f0;background:#fff5f5;color:#9b2c2c;"><strong>TEST / SANDBOX (No real charge)</strong></td></tr>`
@@ -1778,7 +1839,7 @@ async function handleVerifiedPayment(paystackData, log, options = {}) {
         const footerNote = isTestPayment
           ? 'This is a <strong>TEST</strong> receipt generated in sandbox mode. No real funds were transferred. Contact <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> if you have any questions.'
           : 'Please retain this receipt for your records. Contact us at <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> for any inquiries.';
-        const receiptHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${receiptTitle}</title></head><body style="font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:20px;color:#1a202c;">${testBanner}<div style="text-align:center;border-bottom:3px solid ${isTestPayment ? '#c53030' : '#1a365d'};padding-bottom:20px;margin-bottom:20px;"><img src="${ALIVE_LOGO_URL}" alt="ALIVE Nigeria" width="88" height="88" style="display:block;margin:0 auto 12px;border:0;outline:none;" /><h1 style="color:#1a365d;margin:0;">ALIVE Nigeria</h1><p style="color:${isTestPayment ? '#c53030' : '#666'};margin:4px 0;font-weight:${isTestPayment ? 'bold' : 'normal'};">${receiptSubtitle}</p></div><div style="padding:10px 0;"><p>Dear ${safeDonorName},</p><p>${isTestPayment ? 'This confirms your <strong>TEST</strong> donation flow with ALIVE Nigeria (sandbox mode — no real charge occurred).' : 'Thank you for your generous donation to ALIVE Nigeria. Your support empowers our work across Nigeria.'}</p><p style="color:#4a5568;">Your ${isTestPayment ? 'test ' : ''}gift of <strong>${escapeHtml(currency)} ${escapeHtml(formattedAmount)}</strong> was designated to <strong>${safePurpose}</strong>.</p><table style="width:100%;border-collapse:collapse;margin:20px 0;">${modeRow}<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Donor Name</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${safeDonorName}</td></tr>${emailRow}${typeRow}${purposeRow}<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Amount</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${escapeHtml(currency)} ${escapeHtml(formattedAmount)}</td></tr><tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Reference</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${safeReference}</td></tr><tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Date</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${escapeHtml(dateStr)}</td></tr></table><p style="color:#4a5568;font-size:14px;">${footerNote}</p></div><div style="text-align:center;border-top:1px solid #e2e8f0;padding-top:20px;color:#999;font-size:12px;"><p>ALIVE Nigeria &mdash; ${isTestPayment ? 'Test Mode Receipt' : 'Thank you for your generosity.'}</p></div></body></html>`;
+        const receiptHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${receiptTitle}</title></head><body style="font-family:Georgia,serif;max-width:600px;margin:0 auto;padding:20px;color:#1a202c;">${testBanner}<div style="text-align:center;border-bottom:3px solid ${isTestPayment ? '#c53030' : '#1a365d'};padding-bottom:20px;margin-bottom:20px;"><img src="${ALIVE_LOGO_URL}" alt="ALIVE Nigeria" width="88" height="88" style="display:block;margin:0 auto 12px;border:0;outline:none;" /><h1 style="color:#1a365d;margin:0;">ALIVE Nigeria</h1><p style="color:${isTestPayment ? '#c53030' : '#666'};margin:4px 0;font-weight:${isTestPayment ? 'bold' : 'normal'};">${receiptSubtitle}</p></div><div style="padding:10px 0;"><p>Dear ${safeDonorName},</p><p>${isTestPayment ? 'This confirms your <strong>TEST</strong> donation flow with ALIVE Nigeria (sandbox mode — no real charge occurred).' : 'Thank you for your generous donation to ALIVE Nigeria. Your support empowers our work across Nigeria.'}</p><p style="color:#4a5568;">Your ${isTestPayment ? 'test ' : ''}gift of <strong>${escapeHtml(currency)} ${escapeHtml(formattedAmount)}</strong> was designated to <strong>${safePurpose}</strong>.</p><table style="width:100%;border-collapse:collapse;margin:20px 0;">${modeRow}<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Donor Name</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${safeDonorName}</td></tr>${emailRow}${typeRow}${purposeRow}${splitRow}<tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Amount</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${escapeHtml(currency)} ${escapeHtml(formattedAmount)}${conversionNote}</td></tr><tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Reference</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${safeReference}</td></tr><tr><td style="padding:10px;border:1px solid #e2e8f0;background:#f7fafc;"><strong>Date</strong></td><td style="padding:10px;border:1px solid #e2e8f0;">${escapeHtml(dateStr)}</td></tr></table><p style="color:#4a5568;font-size:14px;">${footerNote}</p></div><div style="text-align:center;border-top:1px solid #e2e8f0;padding-top:20px;color:#999;font-size:12px;"><p>ALIVE Nigeria &mdash; ${isTestPayment ? 'Test Mode Receipt' : 'Thank you for your generosity.'}</p></div></body></html>`;
 
         // Receipts always come from the dedicated receipts@ identity so a
         // donor can distinguish a financial document from ministry mail.

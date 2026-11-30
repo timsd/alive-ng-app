@@ -2,7 +2,6 @@ import '../utils/appwrite_id_utils.dart';
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/enums.dart' as appwrite_enums;
 import 'package:appwrite/models.dart' as models;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -441,14 +440,28 @@ class DonationService {
           data['userId'] = donation.userId;
           data['full_name'] = donation.userName;
           data['email'] = donation.userEmail;
-          data.remove('is_test');
+          data['is_test'] = PaymentConfig.isTestMode;
           data.remove('mode');
-          await _tables.createRow(
-            databaseId: _databaseId,
-            tableId: _donationsCollectionId,
-            rowId: AppwriteIdUtils.toValidUid(donation.id),
-            data: data,
-          );
+          try {
+            await _tables.createRow(
+              databaseId: _databaseId,
+              tableId: _donationsCollectionId,
+              rowId: AppwriteIdUtils.toValidUid(donation.id),
+              data: data,
+            );
+          } catch (createErr) {
+            if (createErr.toString().contains('is_test')) {
+              final withoutTest = Map<String, dynamic>.from(data)..remove('is_test');
+              await _tables.createRow(
+                databaseId: _databaseId,
+                tableId: _donationsCollectionId,
+                rowId: AppwriteIdUtils.toValidUid(donation.id),
+                data: withoutTest,
+              );
+            } else {
+              rethrow;
+            }
+          }
         } catch (e) {
           _logger.error('Failed to persist pending paystack donation', e);
         }

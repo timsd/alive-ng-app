@@ -171,7 +171,7 @@ class GreetingHeader extends ConsumerWidget {
                       Text(
                         currentUser != null && userName.isNotEmpty
                             ? userName
-                            : '${translate('welcome')} • ALIVE Nigeria',
+                            : '${translate('welcome')} to ALIVE Nigeria',
                         style: TextStyle(
                           color: onCard,
                           fontSize: 22,

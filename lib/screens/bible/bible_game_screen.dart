@@ -158,9 +158,20 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   List<String> _remainingVerseReferences = <String>[];
   List<VersePackEntry> _remainingCustomEntries = <VersePackEntry>[];
 
+  /// Holds an independent active verse per game mode so switching between
+  /// Voice, Fill Gaps, and #Ref never reveals another mode's verse or reference.
+  final Map<GameMode, BibleVerse> _modeVerses = <GameMode, BibleVerse>{};
+
   /// Incremented every time a new verse is loaded so pending delayed callbacks
   /// from a previous verse can detect that they are now stale and bail.
   int _verseGeneration = 0;
+
+  Set<String> _otherModeReferences(GameMode activeMode) {
+    return _modeVerses.entries
+        .where((entry) => entry.key != activeMode)
+        .map((entry) => entry.value.reference)
+        .toSet();
+  }
 
   Future<void> _initializeAndLoad() async {
     await BibleGamePreferencesService.instance.ensureLoaded();
@@ -192,6 +203,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     );
 
     if (sourceChanged) {
+      _modeVerses.clear();
       await loadNewVerse();
     } else if (difficultyChanged && state.currentVerse != null) {
       final textForVersion = _verseText(state.currentVerse!);
@@ -223,6 +235,11 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
       await loadNewVerse();
       return;
     }
+    // Ensure no other mode holds this exact verse so switching modes can't spy.
+    _modeVerses.removeWhere(
+      (mode, verse) =>
+          mode != state.gameMode && verse.reference == resolved.reference,
+    );
     _applyLoadedVerse(resolved);
   }
 
@@ -244,38 +261,54 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   String _verseText(BibleVerse verse) =>
       verse.text[state.selectedVersion] ?? verse.text.values.first;
 
-  void _rebuildVersePool({String? avoidReference}) {
-    final references = BibleSource.instance.nonGenealogyCorpus
+  void _rebuildVersePool({Set<String> avoidReferences = const {}}) {
+    final allReferences = BibleSource.instance.nonGenealogyCorpus
         .map((verse) => verse.reference)
-        .where((reference) => reference != avoidReference)
         .toList();
+    final filtered = allReferences
+        .where((reference) => !avoidReferences.contains(reference))
+        .toList();
+    final references =
+        filtered.isNotEmpty ? filtered : List<String>.from(allReferences);
     references.shuffle(_random);
     _remainingVerseReferences = references;
   }
 
-  void _rebuildCustomPool({String? avoidReference}) {
+  void _rebuildCustomPool({Set<String> avoidReferences = const {}}) {
     final entries =
         BibleGamePreferencesService.instance.getActiveCustomEntries();
     final filtered = entries
-        .where((e) => e.reference != avoidReference)
+        .where((e) => !avoidReferences.contains(e.reference))
         .toList();
-    final pool = filtered.isNotEmpty ? filtered : List<VersePackEntry>.from(entries);
+    final pool =
+        filtered.isNotEmpty ? filtered : List<VersePackEntry>.from(entries);
     pool.shuffle(_random);
     _remainingCustomEntries = pool;
   }
 
-  void _applyLoadedVerse(BibleVerse verse) {
+  void _applyLoadedVerse(
+    BibleVerse verse, {
+    GameMode? gameMode,
+    bool? isMeditating,
+  }) {
+    final effectiveMode = gameMode ?? state.gameMode;
+    _modeVerses[effectiveMode] = verse;
+
     final textForVersion = _verseText(verse);
     final blankedWords = _generateBlankedWords(textForVersion);
     final multipleChoiceOptions =
         _generateMultipleChoiceOptions(verse, state.selectedVersion);
-    final shouldMeditate = state.gameSettings.meditationEnabled;
+    final shouldMeditate =
+        isMeditating ?? state.gameSettings.meditationEnabled;
 
     state = state.copyWith(
+      gameMode: effectiveMode,
       currentVerse: verse,
       blankedWords: blankedWords,
       multipleChoiceOptions: multipleChoiceOptions,
       userInput: '',
+      isListening: false,
+      showStarAnimation: false,
       showHint: false,
       hasCheckedAnswer: false,
       clearSelectedChoiceIndex: true,
@@ -292,11 +325,18 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     // Invalidate any in-flight delayed callbacks tied to the previous verse.
     _verseGeneration++;
 
+    final activeMode = state.gameMode;
     final previousReference = state.currentVerse?.reference;
+    final otherModeRefs = _otherModeReferences(activeMode);
+    final avoidRefs = <String>{
+      if (previousReference != null) previousReference,
+      ...otherModeRefs,
+    };
 
     // Show loading state implicitly by clearing out the current verse briefly
     state = state.copyWith(
       clearCurrentVerse: true,
+      showStarAnimation: false,
       clearSelectedChoiceIndex: true,
       clearLastAttemptAnalysis: true,
     );
@@ -305,11 +345,22 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
 
     // 1. Custom Verse Pack or Active Topical Bundles (100% offline SQLite)
     if (state.gameSettings.activeSource != GameVerseSource.defaultPool) {
+      if (_remainingCustomEntries
+          .every((entry) => avoidRefs.contains(entry.reference))) {
+        _rebuildCustomPool(avoidReferences: avoidRefs);
+      }
       if (_remainingCustomEntries.isEmpty) {
-        _rebuildCustomPool(avoidReference: previousReference);
+        _rebuildCustomPool(avoidReferences: otherModeRefs);
       }
       while (_remainingCustomEntries.isNotEmpty && verse == null) {
-        final nextEntry = _remainingCustomEntries.removeAt(0);
+        final preferredIdx = _remainingCustomEntries
+            .indexWhere((entry) => !avoidRefs.contains(entry.reference));
+        final fallbackIdx = preferredIdx != -1
+            ? preferredIdx
+            : _remainingCustomEntries
+                .indexWhere((entry) => !otherModeRefs.contains(entry.reference));
+        final pickIdx = fallbackIdx != -1 ? fallbackIdx : 0;
+        final nextEntry = _remainingCustomEntries.removeAt(pickIdx);
         verse = await BibleGamePreferencesService.instance
             .resolveEntryToBibleVerse(
           nextEntry,
@@ -321,23 +372,34 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
 
     // 2. Default ALIVE Corpus (or resilient fallback if custom pool was empty)
     if (verse == null) {
+      if (_remainingVerseReferences.every((ref) => avoidRefs.contains(ref))) {
+        _rebuildVersePool(avoidReferences: avoidRefs);
+      }
       if (_remainingVerseReferences.isEmpty) {
-        _rebuildVersePool(avoidReference: previousReference);
+        _rebuildVersePool(avoidReferences: otherModeRefs);
       }
       if (_remainingVerseReferences.isEmpty) {
         _rebuildVersePool();
       }
 
-      final nextReference = _remainingVerseReferences.isNotEmpty
-          ? _remainingVerseReferences.removeAt(0)
-          : null;
+      String? nextReference;
+      if (_remainingVerseReferences.isNotEmpty) {
+        final preferredIdx = _remainingVerseReferences
+            .indexWhere((ref) => !avoidRefs.contains(ref));
+        final fallbackIdx = preferredIdx != -1
+            ? preferredIdx
+            : _remainingVerseReferences
+                .indexWhere((ref) => !otherModeRefs.contains(ref));
+        final pickIdx = fallbackIdx != -1 ? fallbackIdx : 0;
+        nextReference = _remainingVerseReferences.removeAt(pickIdx);
+      }
       verse = nextReference != null
           ? BibleSource.instance.findByReference(nextReference)
           : BibleSource.instance.randomVerse(excludeGenealogy: true);
     }
 
     if (verse == null || !mounted) return;
-    _applyLoadedVerse(verse);
+    _applyLoadedVerse(verse, gameMode: activeMode);
   }
 
   List<int> _generateBlankedWords(String text) {
@@ -403,15 +465,36 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   }
 
   void setGameMode(GameMode mode) {
+    if (mode == state.gameMode) return;
+
+    // Preserve the current mode's active verse so switching modes never leaks
+    // it into another mode, and returning restores this mode's own passage.
+    if (state.currentVerse != null) {
+      _modeVerses[state.gameMode] = state.currentVerse!;
+    }
+    _verseGeneration++;
+
+    final cachedVerse = _modeVerses[mode];
+    final otherRefs = _otherModeReferences(mode);
+    if (cachedVerse != null && !otherRefs.contains(cachedVerse.reference)) {
+      _applyLoadedVerse(cachedVerse, gameMode: mode, isMeditating: false);
+      return;
+    }
+
     state = state.copyWith(
       gameMode: mode,
+      isListening: false,
+      showStarAnimation: false,
       attemptCount: 0,
       showHintButton: false,
       hasCheckedAnswer: false,
       showHint: false,
       showAnswer: false,
+      userInput: '',
       clearSelectedChoiceIndex: true,
+      clearLastAttemptAnalysis: true,
     );
+    unawaited(loadNewVerse());
   }
 
   void deductPoints(int points) {
@@ -501,6 +584,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   }
 
   void restartGame() {
+    _modeVerses.clear();
     state = BibleGameState(
       selectedVersion: state.selectedVersion,
       gameMode: state.gameMode,
@@ -524,6 +608,8 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
 
   void checkAnswer() {
     if (state.currentVerse == null) return;
+    // Prevent duplicate scoring once the current verse has already been passed.
+    if (state.hasCheckedAnswer && !state.showHintButton) return;
 
     final correctText = _verseText(state.currentVerse!);
     final isVoice = state.gameMode == GameMode.voiceRecitation;
@@ -584,19 +670,13 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
         showHintButton: false,
       );
 
-      // Keep the celebration brief and snappy so feedback is instant
+      // Hide the temporary star burst after a brief celebration, but keep
+      // VerseAnalysisCard visible so the player can review accuracy/errors
+      // and tap Continue themselves to move to the next verse.
       final generation = _verseGeneration;
       Future.delayed(const Duration(milliseconds: 1120), () {
-        // Skip if the verse changed or the notifier was disposed meanwhile.
         if (generation != _verseGeneration || !mounted) return;
-        state = state.copyWith(
-          showStarAnimation: false,
-          // Clear the transcript as the verse advances. In voice mode the box
-          // is bound to `userInput`, and the previous verse's recitation stayed
-          // on screen into the new challenge.
-          userInput: '',
-        );
-        loadNewVerse();
+        state = state.copyWith(showStarAnimation: false);
       });
     } else {
       final attempts = min(3, state.attemptCount + 1);
@@ -686,6 +766,9 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   }
 
   void changeVersion(String version) {
+    if (state.gameSettings.activeSource != GameVerseSource.defaultPool) {
+      _modeVerses.removeWhere((mode, _) => mode != state.gameMode);
+    }
     if (state.currentVerse != null) {
       final current = state.currentVerse!;
       final newVersionText = current.text[version] ?? current.text.values.first;
@@ -700,6 +783,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
         showHint: false,
         hasCheckedAnswer: false,
         clearSelectedChoiceIndex: true,
+        clearLastAttemptAnalysis: true,
         showAnswer: false,
         attemptCount: 0,
         showHintButton: false,
@@ -992,7 +1076,6 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
   bool _speechReady = false;
   bool _ttsReady = false;
   double _voiceLevel = 0.0;
-  Timer? _hintAutoAdvanceTimer;
   bool _isGameOverShowing = false;
   bool _isSettingsOpen = false;
   final GlobalKey _scorePillKey = GlobalKey();
@@ -1050,8 +1133,6 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         _speech.cancel().catchError((_) {});
       }
       if (mounted) {
-        _hintAutoAdvanceTimer?.cancel();
-        _hintAutoAdvanceTimer = null;
         ref.read(bibleGameProvider.notifier).setListening(false);
         ref.read(bibleGameProvider.notifier).loadNewVerse();
       }
@@ -1283,9 +1364,28 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
   }
 
   void _onNextAfterAutofill() {
-    _hintAutoAdvanceTimer?.cancel();
-    _hintAutoAdvanceTimer = null;
     ref.read(bibleGameProvider.notifier).loadNewVerse();
+  }
+
+  void _switchGameMode(GameMode mode) {
+    final current = ref.read(bibleGameProvider);
+    if (current.gameMode == mode) return;
+    if (current.isListening && _speechReady) {
+      _speech.cancel().catchError((_) {});
+      _bufferedTranscript = '';
+      _isProcessingVoiceFinal = false;
+      if (mounted) {
+        setState(() => _voiceLevel = 0.0);
+      }
+      ref.read(bibleGameProvider.notifier).setListening(false);
+    }
+    if (_ttsReady) {
+      _tts.stop();
+    }
+    if (_flipController.value > 0.0) {
+      _flipController.reset();
+    }
+    ref.read(bibleGameProvider.notifier).setGameMode(mode);
   }
 
   Future<void> _confirmFillGapsHint(
@@ -1359,12 +1459,8 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         _updateFillInTheGapInput(gameState, words);
       }
       _checkGameOver();
-      _hintAutoAdvanceTimer?.cancel();
-      _hintAutoAdvanceTimer = Timer(const Duration(seconds: 8), () {
-        if (mounted) {
-          ref.read(bibleGameProvider.notifier).loadNewVerse();
-        }
-      });
+      // Keep the auto-filled verse and VerseAnalysisCard on screen with no
+      // timer so the player can review errors and tap Continue themselves.
     }
   }
 
@@ -1408,8 +1504,6 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
     });
     _updateFillInTheGapInput(currentGs, words);
 
-    _hintAutoAdvanceTimer?.cancel();
-    _hintAutoAdvanceTimer = null;
     ref.read(bibleGameProvider.notifier).checkAnswer();
     final gs = ref.read(bibleGameProvider);
     if (!gs.showStarAnimation) {
@@ -1565,11 +1659,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
               ),
               action: SnackBarAction(
                 label: 'Fill Gaps',
-                onPressed: () {
-                  ref
-                      .read(bibleGameProvider.notifier)
-                      .setGameMode(GameMode.fillInTheGap);
-                },
+                onPressed: () => _switchGameMode(GameMode.fillInTheGap),
               ),
             ),
           );
@@ -1742,7 +1832,6 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
 
   @override
   void dispose() {
-    _hintAutoAdvanceTimer?.cancel();
     _pulseController.dispose();
     _flipController.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -1968,6 +2057,11 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                                             .loadNewVerse(),
                                       ),
                                     ] else ...[
+                                      if (gameState.gameMode ==
+                                          GameMode.fillInTheGap) ...[
+                                        _buildFillInTheGapHeader(gameState),
+                                        const SizedBox(height: 8),
+                                      ],
                                       _buildVerseCard(gameState),
                                       const SizedBox(height: 10),
                                       _buildGameContent(gameState),
@@ -2230,7 +2324,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
   ) {
     final cs = Theme.of(context).colorScheme;
     return InkWell(
-      onTap: () => ref.read(bibleGameProvider.notifier).setGameMode(mode),
+      onTap: () => _switchGameMode(mode),
       borderRadius: BorderRadius.circular(6),
       child: Container(
         alignment: Alignment.center,
@@ -2949,9 +3043,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                 label: const Text('Enable Mic'),
               ),
               TextButton.icon(
-                onPressed: () => ref
-                    .read(bibleGameProvider.notifier)
-                    .setGameMode(GameMode.fillInTheGap),
+                onPressed: () => _switchGameMode(GameMode.fillInTheGap),
                 icon: const Icon(Icons.edit_note, size: 16),
                 label: const Text('Use Fill Gaps'),
               ),
@@ -3029,12 +3121,22 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                 size: 24,
               ),
               const SizedBox(width: 8),
-              Text(
-                'Bible Verse',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.tertiary,
-                    ),
+              Expanded(
+                child: Text(
+                  'Bible Verse',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.tertiary,
+                      ),
+                ),
+              ),
+              IconButton.filledTonal(
+                onPressed: () => _speakVerse(
+                  gameState.currentVerse!.text[gameState.selectedVersion] ?? '',
+                ),
+                icon: const Icon(Icons.volume_up, size: 20),
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Listen to verse',
               ),
             ],
           ),
@@ -3063,47 +3165,42 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
               ),
             ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ElevatedButton.icon(
-                onPressed: () {
-                  if (_flipController.value > 0.0) {
-                    _flipController.reverse().then((_) {
-                      if (!mounted) return;
-                      ref.read(bibleGameProvider.notifier).flipCardBack();
-                      final currentScore = ref.read(bibleGameProvider).score;
-                      if (currentScore <= 0) {
-                        _checkGameOver();
-                      } else {
-                        ref.read(bibleGameProvider.notifier).loadNewVerse();
-                      }
-                    });
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                void advanceToNext() {
+                  if (!mounted) return;
+                  final wasRevealedWithDeduction = gameState.showAnswer;
+                  ref.read(bibleGameProvider.notifier).flipCardBack();
+                  final currentScore = ref.read(bibleGameProvider).score;
+                  if (wasRevealedWithDeduction && currentScore <= 0) {
+                    _checkGameOver();
                   } else {
-                    ref.read(bibleGameProvider.notifier).flipCardBack();
-                    final currentScore = ref.read(bibleGameProvider).score;
-                    if (currentScore <= 0) {
-                      _checkGameOver();
-                    } else {
-                      ref.read(bibleGameProvider.notifier).loadNewVerse();
-                    }
+                    ref.read(bibleGameProvider.notifier).loadNewVerse();
                   }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                }
+
+                if (_flipController.value > 0.0) {
+                  _flipController.reverse().then((_) => advanceToNext());
+                } else {
+                  advanceToNext();
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                icon: const Icon(Icons.arrow_forward_rounded),
-                label: const Text('Flip Back & Next'),
               ),
-              IconButton.filledTonal(
-                onPressed: () => _speakVerse(
-                  gameState.currentVerse!.text[gameState.selectedVersion] ?? '',
-                ),
-                icon: const Icon(Icons.volume_up),
-                tooltip: 'Listen to verse',
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text(
+                'Continue',
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -3156,7 +3253,9 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
 
             if (isBlank) {
               final lockResult = _blankLockedResults[index]; // null | true (green) | false (red)
-              final isLocked = lockResult != null || gameState.showHint;
+              final isRoundComplete = gameState.showHint ||
+                  (gameState.hasCheckedAnswer && !gameState.showHintButton);
+              final isLocked = lockResult != null || isRoundComplete;
               final Color? statusColor = gameState.showHint
                   ? greenColor
                   : (lockResult == true
@@ -3419,30 +3518,32 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
     }
   }
 
-  Widget _buildFillInTheGapInput(BibleGameState gameState) {
+  Widget _buildFillInTheGapHeader(BibleGameState gameState) {
     final cs = Theme.of(context).colorScheme;
     final totalBlanks = gameState.blankedWords.length;
     final filledBlanks = _blankLockedResults.length.clamp(0, totalBlanks);
-    final greenBlanks =
-        _blankLockedResults.values.where((ok) => ok).length;
+    final greenBlanks = _blankLockedResults.values.where((ok) => ok).length;
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Fill in the missing words:',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: cs.onSurface,
-                      ),
+                Expanded(
+                  child: Text(
+                    'Fill in the missing words:',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: cs.onSurface,
+                        ),
+                  ),
                 ),
-                if (totalBlanks > 0)
+                if (totalBlanks > 0) ...[
+                  const SizedBox(width: 8),
                   Text(
                     '$greenBlanks / $totalBlanks right',
                     style: TextStyle(
@@ -3453,6 +3554,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                           : cs.primary,
                     ),
                   ),
+                ],
               ],
             ),
             if (totalBlanks > 0) ...[
@@ -3467,69 +3569,88 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            if (gameState.showHint && gameState.lastAttemptAnalysis != null) ...[
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFillInTheGapInput(BibleGameState gameState) {
+    final cs = Theme.of(context).colorScheme;
+    final isRoundComplete = gameState.showHint ||
+        (gameState.hasCheckedAnswer && !gameState.showHintButton);
+    final showAnalysis =
+        isRoundComplete && gameState.lastAttemptAnalysis != null;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showAnalysis) ...[
               VerseAnalysisCard(
                 analysis: gameState.lastAttemptAnalysis!,
                 reference: gameState.currentVerse?.reference ?? '',
                 compact: true,
               ),
-              const SizedBox(height: 12),
-            ] else ...[
-              const Text(
-                '3 wrong attempts unlocks hint & analysis (-2 pts)',
+              const SizedBox(height: 14),
+            ] else if (!isRoundComplete) ...[
+              Text(
+                gameState.showHintButton
+                    ? '3 failed attempts — tap below for Hint & Analysis (-2 pts)'
+                    : '3 wrong attempts unlocks hint & analysis (-2 pts)',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontStyle: FontStyle.italic,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 56,
-                    child: ElevatedButton(
+            SizedBox(
+              height: isRoundComplete ? 46 : 52,
+              child: isRoundComplete
+                  ? ElevatedButton.icon(
+                      onPressed: _onNextAfterAutofill,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      label: const Text(
+                        'Continue',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    )
+                  : ElevatedButton(
                       onPressed: () {
-                        if (gameState.showHint) {
-                          _onNextAfterAutofill();
-                        } else if (!gameState.showHint &&
-                            gameState.showHintButton) {
+                        if (!gameState.showHint && gameState.showHintButton) {
                           _confirmFillGapsHint(context, gameState);
                         } else {
                           _submitFillGaps();
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: gameState.showHint
-                            ? Theme.of(context).colorScheme.tertiary
-                            : Theme.of(context).colorScheme.primary,
-                        foregroundColor: gameState.showHint
-                            ? Theme.of(context).colorScheme.onTertiary
-                            : Theme.of(context).colorScheme.onPrimary,
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            gameState.showHint ? 'Next' : 'Submit',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          if (gameState.showHint) ...[
-                            const SizedBox(width: 8),
-                            const Icon(Icons.arrow_forward_rounded, size: 20),
-                          ],
-                        ],
+                      child: Text(
+                        gameState.showHintButton
+                            ? 'Reveal Hint & Analysis (-2 pts)'
+                            : 'Submit',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
             ),
           ],
         ),

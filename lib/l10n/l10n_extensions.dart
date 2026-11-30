@@ -7,12 +7,17 @@ extension AppL10nContext on BuildContext {
       AppLocalizations.of(this) ?? lookupAppLocalizations(const Locale('en'));
 }
 
-/// Returns `true` ONLY on Saturday (the Seventh-day Sabbath).
-/// Sunday is the first day of the week and uses standard greetings.
-bool isSabbathDay(DateTime date) => date.weekday == DateTime.saturday;
+/// Returns `true` during the Seventh-day Sabbath window:
+/// Friday 6:00 PM (18:00) until Saturday 6:00 PM (18:00).
+/// All other days and time windows (including Sunday, the first day of the week)
+/// use standard time-of-day greetings.
+bool isSabbathDay(DateTime date) =>
+    (date.weekday == DateTime.friday && date.hour >= 18) ||
+    (date.weekday == DateTime.saturday && date.hour < 18);
 
-/// Returns a warm localized "Happy Sabbath" greeting on Saturday, and standard
-/// time-of-day greetings (Good Morning / Afternoon / Evening) Sunday–Friday.
+/// Returns a warm localized "Happy Sabbath" greeting from Friday 6:00 PM until
+/// Saturday 6:00 PM, and standard time-of-day greetings (Good Morning /
+/// Afternoon / Evening) for all other days and time windows.
 String localizedGreetingForDateTime(DateTime now, AppLocalizations l10n) {
   if (isSabbathDay(now)) {
     return l10n.happy_sabbath;

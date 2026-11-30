@@ -150,7 +150,32 @@ async function sendDonationReceipt(paymentData) {
     ? 'This is a <strong>TEST</strong> receipt generated in sandbox mode. No real funds were transferred. If you have any questions, contact us at <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>.'
     : 'This receipt confirms your donation to ALIVE Nigeria. Please retain this for your tax records. If you have any questions, contact us at <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>.';
 
-  const receiptHtml = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + receiptTitle + '</title></head><body style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #1a202c;">' + testBanner + '<div style="text-align: center; border-bottom: 3px solid ' + (isTestPayment ? '#c53030' : '#1a365d') + '; padding-bottom: 20px; margin-bottom: 20px;"><img src="' + ALIVE_LOGO_URL + '" alt="ALIVE Nigeria" width="88" height="88" style="display:block;margin:0 auto 12px;border:0;outline:none;" /><h1 style="color: #1a365d; margin: 0;">ALIVE Nigeria</h1>' + receiptSubtitle + '</div><div style="padding: 10px 0;"><p>Dear ' + safeDonorName + ',</p><p>' + introLine + '</p><table style="width: 100%; border-collapse: collapse; margin: 20px 0;">' + modeRow + '<tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Donor Name</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeDonorName + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Purpose</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeProjectName + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Amount</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeCurrency + ' ' + safeAmount + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Reference</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeReference + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Date</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeDate + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Payment Method</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safePaymentMethod + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Project</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeProjectName + '</td></tr></table><p style="color: #4a5568; font-size: 14px;">' + footerCopy + '</p></div><div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; color: #999; font-size: 12px;"><p>ALIVE Nigeria &mdash; ' + (isTestPayment ? 'Test Mode Receipt' : 'Thank you for your generosity.') + '</p></div></body></html>';
+  const splitRow =
+    splitDesignations.length > 1
+      ? (() => {
+          const major = Number(paymentData.amount || 0) / 100;
+          const share = (major / splitDesignations.length).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          });
+          const pct = Math.round(100 / splitDesignations.length);
+          const breakdown = splitDesignations
+            .map((area) => escapeHtml(area) + ': ' + safeCurrency + ' ' + escapeHtml(share) + ' (' + pct + '%)')
+            .join('<br/>');
+          return '<tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Split Allocation</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + breakdown + '</td></tr>';
+        })()
+      : '';
+  const conversionNote =
+    meta.converted_to_ngn && meta.original_currency && meta.original_amount
+      ? '<br/><span style="font-size:12px;color:#4a5568;">(Converted from ' +
+        escapeHtml(meta.original_currency) +
+        ' ' +
+        escapeHtml(Number(meta.original_amount).toFixed(2)) +
+        (meta.exchange_rate ? ' @ ₦' + escapeHtml(Number(meta.exchange_rate).toFixed(2)) + '/$' : '') +
+        ')</span>'
+      : '';
+
+  const receiptHtml = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + receiptTitle + '</title></head><body style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #1a202c;">' + testBanner + '<div style="text-align: center; border-bottom: 3px solid ' + (isTestPayment ? '#c53030' : '#1a365d') + '; padding-bottom: 20px; margin-bottom: 20px;"><img src="' + ALIVE_LOGO_URL + '" alt="ALIVE Nigeria" width="88" height="88" style="display:block;margin:0 auto 12px;border:0;outline:none;" /><h1 style="color: #1a365d; margin: 0;">ALIVE Nigeria</h1>' + receiptSubtitle + '</div><div style="padding: 10px 0;"><p>Dear ' + safeDonorName + ',</p><p>' + introLine + '</p><table style="width: 100%; border-collapse: collapse; margin: 20px 0;">' + modeRow + '<tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Donor Name</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeDonorName + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Purpose</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeProjectName + '</td></tr>' + splitRow + '<tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Amount</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeCurrency + ' ' + safeAmount + conversionNote + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Reference</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeReference + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Date</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeDate + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Payment Method</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safePaymentMethod + '</td></tr><tr><td style="padding: 10px; border: 1px solid #e2e8f0; background: #f7fafc;"><strong>Project</strong></td><td style="padding: 10px; border: 1px solid #e2e8f0;">' + safeProjectName + '</td></tr></table><p style="color: #4a5568; font-size: 14px;">' + footerCopy + '</p></div><div style="text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px; color: #999; font-size: 12px;"><p>ALIVE Nigeria &mdash; ' + (isTestPayment ? 'Test Mode Receipt' : 'Thank you for your generosity.') + '</p></div></body></html>';
 
   try {
     if (process.env.RESEND_API_KEY) {
@@ -572,7 +597,23 @@ async function incrementProjectRaised(databases, metadata, log, reference, curre
     let totalNgnCredit = amount;
     if (settled === 'USD') {
       const rawRate = Number(metadata.exchange_rate_usd_ngn ?? metadata.exchange_rate);
-      const rate = Number.isFinite(rawRate) && rawRate >= 500 && rawRate <= 5000 ? rawRate : 1380;
+      let rate = Number.isFinite(rawRate) && rawRate >= 500 && rawRate <= 5000 ? rawRate : null;
+      if (!rate) {
+        // Resolve live USD->NGN rate when not supplied in metadata (e.g. recurring USD renewals)
+        try {
+          const fxRes = await fetch('https://open.er-api.com/v6/latest/USD', {
+            signal: AbortSignal.timeout(5000),
+          });
+          if (fxRes.ok) {
+            const fxJson = await fxRes.json();
+            const liveRate = Number(fxJson?.rates?.NGN);
+            if (Number.isFinite(liveRate) && liveRate >= 500 && liveRate <= 5000) {
+              rate = liveRate;
+            }
+          }
+        } catch (_) {}
+      }
+      rate = rate || Number(process.env.USD_TO_NGN_RATE || 1380);
       totalNgnCredit = Math.round(amount * rate);
       log(`Converting USD donation ($${amount}) to ₦${totalNgnCredit} NGN at rate ${rate} for ${targetProjectIds.join(', ')}`);
     }

@@ -344,6 +344,19 @@ class AppwriteAdminExportService {
           resolvedPurpose: purpose,
         );
 
+        final meta = _parseMetadataField(r['metadata']);
+        final baseNotes = (r['notes'] ?? r['custom_purpose'] ?? '').toString().trim();
+        final fxNote = (meta?['converted_to_ngn'] == true &&
+                meta?['original_currency'] != null &&
+                meta?['original_amount'] != null)
+            ? 'Converted from ${meta!['original_currency']} ${meta['original_amount']}'
+                '${meta['exchange_rate'] != null ? ' @ ₦${meta['exchange_rate']}/\$' : ''}'
+            : '';
+        final combinedNotes = [
+          if (baseNotes.isNotEmpty) baseNotes,
+          if (fxNote.isNotEmpty) fxNote,
+        ].join(' | ');
+
         return {
           'Value Date': r['created_at'] ?? r[r'$createdAt'] ?? '',
           'Transaction Ref': r['reference'] ?? r['transaction_id'] ?? r['id'] ?? '',
@@ -360,7 +373,7 @@ class AppwriteAdminExportService {
           'Purpose / Category': purpose,
           'Split Allocation': splitAllocation,
           'Settlement Date': r['completed_at'] ?? r['created_at'] ?? r[r'$createdAt'] ?? '',
-          'Notes': r['notes'] ?? r['custom_purpose'] ?? '',
+          'Notes': combinedNotes,
         };
       }).toList();
 
