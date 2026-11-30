@@ -19,6 +19,7 @@ class AboutAliveScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     // Trustee names are for leaders and above only. Everyone else sees the
@@ -116,7 +117,7 @@ class AboutAliveScreen extends ConsumerWidget {
                     final twoColumns = constraints.maxWidth >= 780;
                     final content = [
                       _StatementCard(
-                        title: 'Mission Statement',
+                        title: l10n.mission_statement,
                         icon: Icons.flag_rounded,
                         description: missionText,
                       ),

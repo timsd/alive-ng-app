@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'inline_translate_widget.dart';
 
 /// Unified presentation model so [ReusablePrayerCard] can render prayer requests
 /// originating from either:
@@ -309,10 +310,10 @@ class ReusablePrayerCard extends StatelessWidget {
                 ),
               ),
 
-            // Prayer Request Body / Description
-            Text(
-              model.description,
-              style: theme.textTheme.bodyMedium?.copyWith(
+            // Prayer Request Body / Description (with Phase 5 on-demand translation)
+            InlineTranslateWidget(
+              text: model.description,
+              textStyle: theme.textTheme.bodyMedium?.copyWith(
                 color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
                 height: 1.45,
               ),

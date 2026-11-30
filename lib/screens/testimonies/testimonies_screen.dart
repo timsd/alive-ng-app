@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../utils/responsive_utils.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/inline_translate_widget.dart';
 import '../../widgets/custom_card.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/custom_button.dart';
@@ -428,9 +429,9 @@ class _TestimoniesScreenState extends ConsumerState<TestimoniesScreen>
                       SizedBox(
                           height: ResponsiveUtils.getResponsiveSpacing(
                               context, 12)),
-                      Text(
-                        testimony.content,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      InlineTranslateWidget(
+                        text: testimony.content,
+                        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: Theme.of(context).colorScheme.onSurface,
                               height: 1.55,
                               fontSize: ResponsiveUtils.getResponsiveFontSize(

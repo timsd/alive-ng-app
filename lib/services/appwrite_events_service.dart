@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart';
@@ -8,6 +9,7 @@ import 'appwrite_client.dart';
 import '../models/event_models.dart';
 import '../utils/app_exception.dart';
 import '../utils/logger.dart';
+import 'reminder_service.dart';
 
 class AppwriteEventsService {
   static final AppwriteEventsService instance = AppwriteEventsService._();
@@ -41,16 +43,42 @@ class AppwriteEventsService {
       await _saveCache(_eventsCacheKey, rawMaps);
       final events = rawMaps.map(Event.fromJson).toList();
       events.sort((a, b) => b.sortDate.compareTo(a.sortDate));
+      unawaited(
+        ReminderService().scheduleEventAndAnnouncementReminders(events: events),
+      );
       return events;
     } catch (e) {
       final cached = await _loadCache(_eventsCacheKey);
       if (cached != null) {
         final events = cached.map(Event.fromJson).toList();
         events.sort((a, b) => b.sortDate.compareTo(a.sortDate));
+        unawaited(
+          ReminderService().scheduleEventAndAnnouncementReminders(events: events),
+        );
         return events;
       }
       _logger.error('Failed to load events', e);
       throw DatabaseException('Failed to load events', originalError: e);
+    }
+  }
+
+  /// Syncs upcoming events & announcements in the background on app startup so
+  /// every user's device automatically arms 1-week, 1-day, and commencement
+  /// reminders even before opening the Events screen.
+  Future<void> syncProgramRemindersInBackground() async {
+    try {
+      final results = await Future.wait<dynamic>([
+        listEvents(),
+        listAnnouncements(),
+      ]);
+      final events = results[0] as List<Event>;
+      final announcements = results[1] as List<Announcement>;
+      await ReminderService().scheduleEventAndAnnouncementReminders(
+        events: events,
+        announcements: announcements,
+      );
+    } catch (e) {
+      _logger.warning('Background program reminder sync skipped: $e');
     }
   }
 
@@ -82,6 +110,12 @@ class AppwriteEventsService {
       await _saveCache(_announcementsCacheKey, rawMaps);
       final announcements = rawMaps.map(Announcement.fromJson).toList();
       announcements.sort((a, b) => b.sortDate.compareTo(a.sortDate));
+      unawaited(
+        ReminderService().scheduleEventAndAnnouncementReminders(
+          events: const [],
+          announcements: announcements,
+        ),
+      );
       return announcements;
     } catch (e) {
       final cached = await _loadCache(_announcementsCacheKey);

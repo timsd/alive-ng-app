@@ -36,13 +36,14 @@ class GreetingHeader extends ConsumerWidget {
                     ? currentUser.photoUrl!.trim()
                     : null)));
     final translate = ref.watch(translationProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
     final locale = ref.watch(localeProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final hour = DateTime.now().hour;
-    final greeting = _getGreeting(hour, translate);
-    final timeIcon = _getTimeIcon(hour);
+    final now = DateTime.now();
+    final greeting = localizedGreetingForDateTime(now, l10n);
+    final timeIcon = _getTimeIcon(now);
     final userName = (userProfile?.fullName != null &&
             userProfile!.fullName!.trim().isNotEmpty)
         ? userProfile.fullName!.trim()
@@ -51,7 +52,7 @@ class GreetingHeader extends ConsumerWidget {
     final initialLetter =
         userName.isNotEmpty ? userName[0].toUpperCase() : 'M';
     final formattedDate =
-        formatLocalizedDate(DateTime.now(), locale, includeWeekday: true);
+        formatLocalizedDate(now, locale, includeWeekday: true);
 
     // Authentic ALIVE brand colors
     final cardBg = isDark
@@ -258,17 +259,11 @@ class GreetingHeader extends ConsumerWidget {
     );
   }
 
-  String _getGreeting(int hour, String Function(String) translate) {
-    if (hour >= 5 && hour < 12) {
-      return translate('good_morning');
-    } else if (hour >= 12 && hour < 17) {
-      return translate('good_afternoon');
-    } else {
-      return translate('good_evening');
+  IconData _getTimeIcon(DateTime now) {
+    if (isSabbathDay(now)) {
+      return Icons.auto_awesome_rounded;
     }
-  }
-
-  IconData _getTimeIcon(int hour) {
+    final hour = now.hour;
     if (hour >= 5 && hour < 12) {
       return Icons.wb_sunny_outlined;
     } else if (hour >= 12 && hour < 17) {

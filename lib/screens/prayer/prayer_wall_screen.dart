@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../constants/app_constants.dart';
 import '../../models/app_models.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/language_provider.dart';
 import '../../services/prayer_requests_service.dart';
 import '../../services/role_access_service.dart';
 import '../../utils/error_handler.dart';
@@ -67,13 +68,14 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final theme = Theme.of(context);
     final roleService = RoleAccessService.instance;
     final canAccessPrivate = roleService.canAccessPrivatePrayerRoom();
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Prayer Wall',
+        title: l10n.prayerWall,
         showBackButton: true,
         showThemeToggle: false,
         showLanguageToggle: false,
@@ -81,7 +83,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
         actions: [
           if (canAccessPrivate)
             IconButton(
-              tooltip: 'Private Prayer Rooms',
+              tooltip: l10n.private_prayer_rooms,
               icon: const Icon(Icons.lock_person_rounded),
               onPressed: () =>
                   context.push(AppConstants.privatePrayerRoomRoute),
@@ -89,25 +91,26 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
           indicatorColor: theme.colorScheme.primary,
           labelColor: theme.colorScheme.primary,
           unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-          tabs: const [
+          tabs: [
             Tab(
-              icon: Icon(Icons.public_rounded, size: 20),
-              text: 'Public Prayers',
+              icon: const Icon(Icons.public_rounded, size: 20),
+              text: l10n.public_prayers,
             ),
             Tab(
-              icon: Icon(Icons.person_outline_rounded, size: 20),
-              text: 'My Prayers',
+              icon: const Icon(Icons.person_outline_rounded, size: 20),
+              text: l10n.myPrayers,
             ),
             Tab(
-              icon: FaIcon(FontAwesomeIcons.personPraying, size: 18),
-              text: 'Praying For',
+              icon: const FaIcon(FontAwesomeIcons.personPraying, size: 18),
+              text: l10n.praying_for,
             ),
             Tab(
-              icon: Icon(Icons.check_circle_outline_rounded, size: 20),
-              text: 'Answered',
+              icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+              text: l10n.answered_prayers,
             ),
           ],
         ),
@@ -117,21 +120,21 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
         children: [
           _buildPrayerList(
             publicPrayerWallProvider,
-            emptyTitle: 'No public prayer requests yet',
+            emptyTitle: l10n.no_public_prayers,
             emptySubtitle:
                 'Be the first to share a prayer request with the brethren.',
             showAddButtonOnEmpty: true,
           ),
           _buildPrayerList(
             myPrayerWallProvider,
-            emptyTitle: 'You have not posted any prayers yet',
+            emptyTitle: l10n.no_my_prayers,
             emptySubtitle:
                 'Tap the + button below to share a personal or public prayer request.',
             showAddButtonOnEmpty: false,
           ),
           _buildPrayerList(
             supportedPrayerWallProvider,
-            emptyTitle: 'Not supporting any prayer requests yet',
+            emptyTitle: l10n.no_supported_prayers,
             emptySubtitle:
                 'Tap "Pray" on any request in the Public Prayers tab to track prayers you are interceding for.',
             showAddButtonOnEmpty: false,

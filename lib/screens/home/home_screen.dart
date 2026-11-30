@@ -21,6 +21,7 @@ import '../../widgets/shimmer_loading.dart';
 import '../../widgets/app_tour/app_tour_service.dart';
 import '../../widgets/daily_verse_widget_sheet.dart';
 import '../../services/always_on_api_client.dart';
+import '../../services/appwrite_events_service.dart';
 import '../../constants/app_constants.dart';
 import '../../providers/news_feed_provider.dart';
 import '../../services/in_app_update_service.dart';
@@ -52,9 +53,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : 0;
     HomeScreen.scrollToQuickActionsTrigger
         .addListener(_onScrollToQuickActionsRequested);
-    // Warm up offline Bible database & always-on core API TLS connection
+    // Warm up offline Bible database, always-on core API TLS, and arm 3-stage
+    // Event & Program Announcement reminders (1 week, 1 day, commencement)
     unawaited(OfflineBibleService().prewarmBundle());
     AlwaysOnApiClient.instance.warmUp();
+    unawaited(AppwriteEventsService.instance.syncProgramRemindersInBackground());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (HomeScreen.scrollToQuickActionsTrigger.value >
           _lastHandledScrollTrigger) {

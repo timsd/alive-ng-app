@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../l10n/localized_content_catalog.dart';
 import '../../../models/achievement_model.dart';
 import '../achievement_detail_screen.dart';
 
@@ -120,6 +121,13 @@ class AchievementCard extends StatelessWidget {
   }
 
   Widget _buildDetails(BuildContext context, ThemeData theme, bool isEarned, double progressPercent) {
+    final langCode = Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
+    final localized = LocalizedContentCatalog.achievementCopy(
+      id: achievement.id,
+      fallbackTitle: achievement.title,
+      fallbackDescription: achievement.description,
+      languageCode: langCode,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -127,7 +135,7 @@ class AchievementCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                achievement.title,
+                localized.title,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isEarned
@@ -154,7 +162,7 @@ class AchievementCard extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          achievement.description,
+          localized.description,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
           ),

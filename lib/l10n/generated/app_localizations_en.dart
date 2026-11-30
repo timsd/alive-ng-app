@@ -1502,4 +1502,121 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get my_verse_pack => 'My Verse Pack';
+
+  @override
+  String get happy_sabbath => 'Happy Sabbath';
+
+  @override
+  String get program_reminders_badge => 'Reminders: 1 wk · 1 day · Start';
+
+  @override
+  String get share_event => 'Share Event';
+
+  @override
+  String get share_announcement => 'Share Announcement';
+
+  @override
+  String get public_prayers => 'Public Prayers';
+
+  @override
+  String get praying_for => 'Praying For';
+
+  @override
+  String get answered_prayers => 'Answered';
+
+  @override
+  String get private_prayer_rooms => 'Private Prayer Rooms';
+
+  @override
+  String get no_public_prayers => 'No public prayer requests yet';
+
+  @override
+  String get no_my_prayers => 'You have not posted any prayers yet';
+
+  @override
+  String get no_supported_prayers => 'Not supporting any prayer requests yet';
+
+  @override
+  String get next_label => 'Next';
+
+  @override
+  String get get_started => 'Get Started';
+
+  @override
+  String get alive_oath_title => 'ALIVE Nigeria Oath';
+
+  @override
+  String get i_accept_continue => 'I Accept & Continue';
+
+  @override
+  String get all_label => 'All';
+
+  @override
+  String get failed_to_load_achievements => 'Failed to load achievements';
+
+  @override
+  String get earned_label => 'Earned';
+
+  @override
+  String get mission_statement => 'Mission Statement';
+
+  @override
+  String get vision_statement => 'Vision Statement';
+
+  @override
+  String get why_this_app_exists => 'Why this app exists';
+
+  @override
+  String get built_for_real_ministry => 'Built for real ministry use';
+
+  @override
+  String get what_you_can_do => 'What you can do inside the app';
+
+  @override
+  String get join_meeting => 'Join Meeting';
+
+  @override
+  String get start_meeting => 'Start Meeting';
+
+  @override
+  String get leave_meeting => 'Leave';
+
+  @override
+  String get participants_label => 'Participants';
+
+  @override
+  String get meeting_chat => 'Meeting Chat';
+
+  @override
+  String get local_chapters_title => 'Local Chapters';
+
+  @override
+  String get discipleship_tracker => 'Discipleship Tracker';
+
+  @override
+  String get kids_mission_title => 'Kids Mission';
+
+  @override
+  String get kids_stories_title => 'Kids Stories';
+
+  @override
+  String get podcasts_title => 'Podcasts';
+
+  @override
+  String get library_title => 'Library';
+
+  @override
+  String get study_guides_title => 'Study Guides';
+
+  @override
+  String get health_plus_title => 'Health+';
+
+  @override
+  String get testimonies_title => 'Testimonies';
+
+  @override
+  String get translate_post => 'Translate';
+
+  @override
+  String get show_original => 'Show original';
 }

@@ -1500,4 +1500,123 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get my_verse_pack => 'Àkójọ Ẹsẹ Mi';
+
+  @override
+  String get happy_sabbath => 'Ẹ kú Ọjọ́ Ìsinmi';
+
+  @override
+  String get program_reminders_badge =>
+      'Ìránnilétí: Ọ̀sẹ̀ 1 · Ọjọ́ 1 · Ìbẹ̀rẹ̀';
+
+  @override
+  String get share_event => 'Pín Ìṣẹ̀lẹ̀';
+
+  @override
+  String get share_announcement => 'Pín Ìkéde';
+
+  @override
+  String get public_prayers => 'Àdúrà Gbogbogbòò';
+
+  @override
+  String get praying_for => 'Ń Gbàdúrà Fún';
+
+  @override
+  String get answered_prayers => 'Tí A Ti Dáhùn';
+
+  @override
+  String get private_prayer_rooms => 'Yàrá Àdúrà Ìkọ̀kọ̀';
+
+  @override
+  String get no_public_prayers => 'Kò tíì sí ìbéèrè àdúrà gbogbogbòò';
+
+  @override
+  String get no_my_prayers => 'O kò tíì fi àdúrà kankan sílẹ̀';
+
+  @override
+  String get no_supported_prayers =>
+      'O kò tíì ṣètìlẹ́yìn fún ìbéèrè àdúrà kankan';
+
+  @override
+  String get next_label => 'Tókàn';
+
+  @override
+  String get get_started => 'Bẹ̀rẹ̀';
+
+  @override
+  String get alive_oath_title => 'Ìbúra ALIVE Nigeria';
+
+  @override
+  String get i_accept_continue => 'Mo Gbà & Tẹ̀síwájú';
+
+  @override
+  String get all_label => 'Gbogbo';
+
+  @override
+  String get failed_to_load_achievements => 'Kò lè gbé àwọn àṣeyọrí wá';
+
+  @override
+  String get earned_label => 'Tí O Ti Gba';
+
+  @override
+  String get mission_statement => 'Ìpinnu Iṣẹ́ Ìránṣẹ́';
+
+  @override
+  String get vision_statement => 'Ìran Wa';
+
+  @override
+  String get why_this_app_exists => 'Ìdí tí a fi ṣẹ̀dá ohun èlò yìí';
+
+  @override
+  String get built_for_real_ministry => 'Tí a ṣe fún iṣẹ́ ìránṣẹ́ gidi';
+
+  @override
+  String get what_you_can_do => 'Ohun tí o lè ṣe nínú ohun èlò yìí';
+
+  @override
+  String get join_meeting => 'Darapọ̀ mọ́ Ìpàdé';
+
+  @override
+  String get start_meeting => 'Bẹ̀rẹ̀ Ìpàdé';
+
+  @override
+  String get leave_meeting => 'Jáde';
+
+  @override
+  String get participants_label => 'Àwọn Olùkópa';
+
+  @override
+  String get meeting_chat => 'Ìfọ̀rọ̀wérọ̀ Ìpàdé';
+
+  @override
+  String get local_chapters_title => 'Àwọn Ẹ̀ka Àdúgbò';
+
+  @override
+  String get discipleship_tracker => 'Olùtọ́pa Ìkọ́mọ-ẹ̀yìn';
+
+  @override
+  String get kids_mission_title => 'Iṣẹ́ Ìránṣẹ́ Àwọn Ọmọdé';
+
+  @override
+  String get kids_stories_title => 'Ìtàn Àwọn Ọmọdé';
+
+  @override
+  String get podcasts_title => 'Àwọn Pọ́ọ̀dkáàsì';
+
+  @override
+  String get library_title => 'Ilé-Ìkàwé';
+
+  @override
+  String get study_guides_title => 'Àwọn Ìtọ́sọ́nà Ìkẹ́kọ̀ọ́';
+
+  @override
+  String get health_plus_title => 'Ìlera+';
+
+  @override
+  String get testimonies_title => 'Àwọn Ẹ̀rí';
+
+  @override
+  String get translate_post => 'Túmọ̀ sí Yorùbá';
+
+  @override
+  String get show_original => 'Fi àkọ́kọ́ hàn';
 }

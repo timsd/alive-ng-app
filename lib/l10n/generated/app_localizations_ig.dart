@@ -1496,4 +1496,122 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get my_verse_pack => 'Ngwugwu Amaokwu M';
+
+  @override
+  String get happy_sabbath => 'Ụbọchị Izuike Ọma';
+
+  @override
+  String get program_reminders_badge => 'Ncheta: Izu 1 · Ụbọchị 1 · Mmalite';
+
+  @override
+  String get share_event => 'Kesaa Mmemme';
+
+  @override
+  String get share_announcement => 'Kesaa Ọkwa';
+
+  @override
+  String get public_prayers => 'Ekpere Ọha';
+
+  @override
+  String get praying_for => 'Na-ekpe Maka';
+
+  @override
+  String get answered_prayers => 'Azara';
+
+  @override
+  String get private_prayer_rooms => 'Ime Ụlọ Ekpere Nzuzo';
+
+  @override
+  String get no_public_prayers => 'Enweghị arịrịọ ekpere ọha ugbu a';
+
+  @override
+  String get no_my_prayers => 'Ị zighị ekpere ọ bụla ugbu a';
+
+  @override
+  String get no_supported_prayers =>
+      'Ị naghị akwado arịrịọ ekpere ọ bụla ugbu a';
+
+  @override
+  String get next_label => 'Ọzọ';
+
+  @override
+  String get get_started => 'Malite';
+
+  @override
+  String get alive_oath_title => 'Nkwa ALIVE Nigeria';
+
+  @override
+  String get i_accept_continue => 'Anabatara M & Gaa n\'ihu';
+
+  @override
+  String get all_label => 'Niile';
+
+  @override
+  String get failed_to_load_achievements => 'Enweghị ike ibu ihe ndị e mezuru';
+
+  @override
+  String get earned_label => 'E nwetara';
+
+  @override
+  String get mission_statement => 'Nkwupụta Ozi';
+
+  @override
+  String get vision_statement => 'Ọhụụ Anyị';
+
+  @override
+  String get why_this_app_exists => 'Ihe mere ngwa a ji dị';
+
+  @override
+  String get built_for_real_ministry => 'Ewubere maka ezigbo ozi';
+
+  @override
+  String get what_you_can_do => 'Ihe ị nwere ike ime n\'ime ngwa a';
+
+  @override
+  String get join_meeting => 'Sonye na Nzukọ';
+
+  @override
+  String get start_meeting => 'Malite Nzukọ';
+
+  @override
+  String get leave_meeting => 'Pụọ';
+
+  @override
+  String get participants_label => 'Ndị Sonyere';
+
+  @override
+  String get meeting_chat => 'Nkata Nzukọ';
+
+  @override
+  String get local_chapters_title => 'Òtù Mpaghara';
+
+  @override
+  String get discipleship_tracker => 'Nsochi Ịbụ Ndị Na-eso Ụzọ';
+
+  @override
+  String get kids_mission_title => 'Ozi Ụmụaka';
+
+  @override
+  String get kids_stories_title => 'Akụkọ Ụmụaka';
+
+  @override
+  String get podcasts_title => 'Pọdkastị';
+
+  @override
+  String get library_title => 'Ọbá Akwụkwọ';
+
+  @override
+  String get study_guides_title => 'Ntuziaka Ọmụmụ';
+
+  @override
+  String get health_plus_title => 'Ahụike+';
+
+  @override
+  String get testimonies_title => 'Àmà';
+
+  @override
+  String get translate_post => 'Tụgharịa n\'Igbo';
+
+  @override
+  String get show_original => 'Gosi nke mbụ';
 }

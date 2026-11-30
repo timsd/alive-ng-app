@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/localized_content_catalog.dart';
 import '../../models/achievement_model.dart';
 import '../../providers/appwrite_auth_provider.dart';
+import '../../providers/language_provider.dart';
 import '../../services/achievement_service.dart';
 import '../../widgets/custom_app_bar.dart';
 import 'widgets/achievement_card.dart';
@@ -55,13 +57,15 @@ class _AchievementScreenState extends ConsumerState<AchievementScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    final localeCode = ref.watch(localeProvider).languageCode;
     final theme = Theme.of(context);
     final achievementsAsync = ref.watch(achievementsProvider);
     final summaryAsync = ref.watch(achievementSummaryProvider);
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Achievements',
+        title: l10n.achievements,
         showBackButton: true,
       ),
       body: Column(
@@ -75,9 +79,14 @@ class _AchievementScreenState extends ConsumerState<AchievementScreen>
             controller: _tabController,
             isScrollable: true,
             tabs: [
-              const Tab(text: 'All'),
+              Tab(text: l10n.all_label),
               ...AchievementCategory.values.map(
-                (cat) => Tab(text: cat.displayName),
+                (cat) => Tab(
+                  text: LocalizedContentCatalog.achievementCategory(
+                    cat.name,
+                    localeCode,
+                  ),
+                ),
               ),
             ],
           ),
@@ -94,7 +103,7 @@ class _AchievementScreenState extends ConsumerState<AchievementScreen>
               ),
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => Center(
-                child: Text('Failed to load achievements'),
+                child: Text(l10n.failed_to_load_achievements),
               ),
             ),
           ),

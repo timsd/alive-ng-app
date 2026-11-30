@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../constants/curated_verse_bundles.dart';
+import '../../../l10n/l10n_extensions.dart';
 import '../../../models/achievement_model.dart';
 import '../../../models/bible_game_models.dart';
 import '../../../services/achievement_service.dart';
@@ -226,11 +227,39 @@ class _GameSettingsSheetState extends State<GameSettingsSheet>
             indicatorColor: cs.primary,
             labelStyle:
                 const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-            tabs: const [
-              Tab(icon: Icon(Icons.settings_rounded, size: 18), text: 'Settings'),
-              Tab(icon: Icon(Icons.bookmark_rounded, size: 18), text: 'My Pack'),
-              Tab(icon: Icon(Icons.collections_bookmark_rounded, size: 18), text: 'Bundles'),
-              Tab(icon: Icon(Icons.emoji_events_rounded, size: 18), text: 'Badges'),
+            tabs: [
+              Tab(
+                icon: const Icon(Icons.settings_rounded, size: 18),
+                child: Text(
+                  context.l10n.settings,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Tab(
+                icon: const Icon(Icons.bookmark_rounded, size: 18),
+                child: Text(
+                  context.l10n.my_verse_pack,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Tab(
+                icon: const Icon(Icons.collections_bookmark_rounded, size: 18),
+                child: Text(
+                  context.l10n.curated_bundles,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Tab(
+                icon: const Icon(Icons.emoji_events_rounded, size: 18),
+                child: Text(
+                  context.l10n.achievements,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.4)),
@@ -488,28 +517,6 @@ class _GameSettingsSheetState extends State<GameSettingsSheet>
           ),
         ),
         const SizedBox(height: 16),
-
-        // Offline + Cloud Sync info chip
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: cs.tertiary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: cs.tertiary.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.offline_pin_rounded, size: 18, color: cs.tertiary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '100% Offline-Ready — Your verse pack, bundles & badges work without internet and sync automatically to your ALIVE account when online.',
-                  style: TextStyle(fontSize: 11.5, color: cs.onSurface),
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }

@@ -59,6 +59,7 @@ class Announcement {
   final String priority;
   final String? actionText;
   final String? actionUrl;
+  final DateTime? eventDate;
   final DateTime? createdAt;
 
   const Announcement({
@@ -69,6 +70,7 @@ class Announcement {
     this.priority = 'normal',
     this.actionText,
     this.actionUrl,
+    this.eventDate,
     this.createdAt,
   });
 
@@ -86,6 +88,12 @@ class Announcement {
           (rawActionText != null && rawActionText.isNotEmpty) ? rawActionText : null,
       actionUrl:
           (rawActionUrl != null && rawActionUrl.isNotEmpty) ? rawActionUrl : null,
+      eventDate: _tryParseDate(
+        json['scheduled_time'] ??
+            json['event_date'] ??
+            json['starts_at'] ??
+            json['commencement_at'],
+      ),
       createdAt: _tryParseDate(
         json['created_at'] ?? json['published_at'],
       ),

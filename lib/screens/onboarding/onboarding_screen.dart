@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/localized_content_catalog.dart';
+import '../../providers/language_provider.dart';
 import '../../services/onboarding_service.dart';
 import '../../utils/responsive_utils.dart';
 import '../../widgets/custom_app_bar.dart';
@@ -78,10 +80,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    final localeCode = ref.watch(localeProvider).languageCode;
+    final localizedSteps = LocalizedContentCatalog.onboardingSteps(localeCode);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Getting Started',
+        title: l10n.getting_started,
         showBackButton: false,
         showDonationButton: false,
         actions: [
@@ -89,7 +94,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             TextButton(
               onPressed: _skip,
               child: Text(
-                'Skip',
+                l10n.skip,
                 style: TextStyle(
                   color: theme.colorScheme.onPrimary,
                   fontWeight: FontWeight.w600,
@@ -115,9 +120,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   },
                   itemBuilder: (context, index) {
                     final step = _steps[index];
+                    final copy = index < localizedSteps.length
+                        ? localizedSteps[index]
+                        : null;
                     return _OnboardingCard(
-                      title: step['title'] as String,
-                      body: step['body'] as String,
+                      title: copy?['title'] ?? step['title'] as String,
+                      body: copy?['body'] ?? step['body'] as String,
                       icon: step['icon'] as IconData,
                       iconColor: (step['color'] as Color?) ??
                           Theme.of(context).colorScheme.primary,

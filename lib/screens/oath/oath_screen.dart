@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../constants/app_constants.dart';
+import '../../providers/language_provider.dart';
 import '../../services/onboarding_service.dart';
 import '../../widgets/custom_app_bar.dart';
 
@@ -21,11 +22,12 @@ class OathScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Community Guidelines',
+        title: l10n.alive_oath_title,
         showDonationButton: false,
         onBackPressed: () {
           if (context.canPop()) {

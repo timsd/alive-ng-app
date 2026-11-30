@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/appwrite_backend_config.dart';
+import '../../l10n/localized_content_catalog.dart';
 import '../../services/appwrite_client.dart';
 import '../../providers/language_provider.dart';
 import '../../services/appwrite_facade.dart';
@@ -11,6 +12,7 @@ import '../../utils/responsive_utils.dart';
 import '../../utils/layout_fix_utils.dart';
 import '../../widgets/custom_card.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../widgets/inline_translate_widget.dart';
 
 class HelpSupportScreen extends ConsumerStatefulWidget {
   final bool loadRemoteConfig;
@@ -470,6 +472,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
 
   Widget _buildFAQCategories(BuildContext context,
       String Function(String) translate, List<FAQItem> faqs) {
+    final langCode = ref.watch(localeProvider).languageCode;
     final categories = ['All', ...faqs.map((faq) => faq.category).toSet()];
 
     return SizedBox(
@@ -488,7 +491,9 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
             margin: EdgeInsets.only(
                 right: ResponsiveUtils.getResponsiveSpacing(context, 8)),
             child: FilterChip(
-              label: Text(category),
+              label: Text(
+                LocalizedContentCatalog.helpCategory(category, langCode),
+              ),
               selected: _selectedCategory == category,
               onSelected: (selected) {
                 setState(() {
@@ -508,6 +513,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
   }
 
   Widget _buildFAQItem(BuildContext context, FAQItem faq) {
+    final langCode = ref.watch(localeProvider).languageCode;
     return CustomCard(
       margin: EdgeInsets.only(
           bottom: ResponsiveUtils.getResponsiveSpacing(context, 12)),
@@ -521,7 +527,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
                 ),
           ),
           subtitle: Text(
-            faq.category,
+            LocalizedContentCatalog.helpCategory(faq.category, langCode),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -529,9 +535,9 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen>
           children: [
             Padding(
               padding: ResponsiveUtils.getResponsivePadding(context),
-              child: Text(
-                faq.answer,
-                style: Theme.of(context).textTheme.bodyMedium,
+              child: InlineTranslateWidget(
+                text: faq.answer,
+                textStyle: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
           ],

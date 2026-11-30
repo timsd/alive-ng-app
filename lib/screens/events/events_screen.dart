@@ -4,6 +4,7 @@ import '../../widgets/modern_dropdown.dart';
 import '../../utils/error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/l10n_extensions.dart';
 import '../../models/event_models.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
@@ -13,6 +14,7 @@ import '../../utils/responsive_utils.dart';
 import '../../utils/smart_link_helper.dart';
 import '../../utils/toast_utils.dart';
 import '../../widgets/error_widget.dart' as custom_error;
+import '../../widgets/inline_translate_widget.dart';
 import '../../widgets/loading_widget.dart';
 import '../../widgets/custom_app_bar.dart';
 
@@ -287,7 +289,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   }
 
   Widget _buildEventCard(BuildContext context, Event event, String Function(String) translate) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    final locale = ref.watch(localeProvider);
     final scheduledFor = event.scheduledTime;
+    final isUpcoming = scheduledFor != null && scheduledFor.isAfter(DateTime.now());
     
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -314,16 +319,20 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 ),
                 const Spacer(),
                 if (scheduledFor != null)
-                  Text(
-                    '${scheduledFor.day}/${scheduledFor.month}/${scheduledFor.year}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  Flexible(
+                    child: Text(
+                      formatLocalizedDate(scheduledFor, locale, shortMonth: true, includeYear: true),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                      ),
                     ),
                   ),
                 IconButton(
                   icon: const Icon(Icons.share_outlined, size: 18),
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Share Event',
+                  tooltip: l10n.share_event,
                   onPressed: () {
                     final url = event.id.isNotEmpty
                         ? 'https://app.alivenigeria.org/events?tab=events&id=${Uri.encodeComponent(event.id)}'
@@ -339,6 +348,38 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 ),
               ],
             ),
+            if (isUpcoming) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.notifications_active_outlined,
+                      size: 13,
+                      color: Theme.of(context).colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        l10n.program_reminders_badge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.secondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               event.title.isNotEmpty ? event.title : translate('untitled_event'),
@@ -348,11 +389,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             ),
             if (event.description.isNotEmpty) ...[
               const SizedBox(height: 8),
-              SmartLinkHelper.buildLinkifiedText(
-                context,
-                event.description,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+              InlineTranslateWidget(
+                text: event.description,
+                builder: (ctx, displayText) => SmartLinkHelper.buildLinkifiedText(
+                  ctx,
+                  displayText,
+                  style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.8),
+                  ),
                 ),
               ),
             ],
@@ -387,7 +431,11 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   }
 
   Widget _buildAnnouncementCard(BuildContext context, Announcement announcement, String Function(String) translate) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    final locale = ref.watch(localeProvider);
     final createdAt = announcement.createdAt;
+    final hasUpcomingDate = announcement.eventDate != null &&
+        announcement.eventDate!.isAfter(DateTime.now());
     final priority = announcement.priority;
     final message = announcement.content;
     
@@ -429,16 +477,20 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 ),
                 const Spacer(),
                 if (createdAt != null)
-                  Text(
-                    '${createdAt.day}/${createdAt.month}/${createdAt.year}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  Flexible(
+                    child: Text(
+                      formatLocalizedDate(createdAt, locale, shortMonth: true, includeYear: true),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                      ),
                     ),
                   ),
                 IconButton(
                   icon: const Icon(Icons.share_outlined, size: 18),
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Share Announcement',
+                  tooltip: l10n.share_announcement,
                   onPressed: () {
                     final url = announcement.id.isNotEmpty
                         ? 'https://app.alivenigeria.org/events?tab=announcements&id=${Uri.encodeComponent(announcement.id)}'
@@ -454,6 +506,38 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 ),
               ],
             ),
+            if (hasUpcomingDate) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.notifications_active_outlined,
+                      size: 13,
+                      color: Theme.of(context).colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        l10n.program_reminders_badge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.secondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               announcement.title.isNotEmpty ? announcement.title : translate('untitled_announcement'),
@@ -463,11 +547,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             ),
             if (message.isNotEmpty) ...[
               const SizedBox(height: 8),
-              SmartLinkHelper.buildLinkifiedText(
-                context,
-                message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
+              InlineTranslateWidget(
+                text: message,
+                builder: (ctx, displayText) => SmartLinkHelper.buildLinkifiedText(
+                  ctx,
+                  displayText,
+                  style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.8),
+                  ),
                 ),
               ),
             ],

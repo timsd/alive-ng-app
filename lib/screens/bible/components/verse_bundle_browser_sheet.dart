@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../constants/curated_verse_bundles.dart';
+import '../../../l10n/localized_content_catalog.dart';
 import '../../../models/bible_game_models.dart';
 import '../../../services/bible_game_preferences_service.dart';
 import 'add_passage_sheet.dart';
@@ -150,6 +151,15 @@ class _VerseBundleDetailSheetState extends State<VerseBundleDetailSheet> {
     final cs = Theme.of(context).colorScheme;
     final bundle = _liveBundle;
     final removable = _removableIds;
+    final langCode = Localizations.maybeLocaleOf(context)?.languageCode ?? 'en';
+    final localizedBundle = LocalizedContentCatalog.bundleCopy(
+      bundleId: bundle.id,
+      fallbackTitle: bundle.title,
+      fallbackDescription: bundle.description,
+      languageCode: langCode,
+    );
+    final localizedCategory =
+        LocalizedContentCatalog.bundleCategory(bundle.category, langCode);
 
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.84,
@@ -179,13 +189,13 @@ class _VerseBundleDetailSheetState extends State<VerseBundleDetailSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        bundle.title,
+                        localizedBundle.title,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                       ),
                       Text(
-                        '${bundle.category} • ${bundle.passages.length} passages',
+                        '$localizedCategory • ${bundle.passages.length} passages',
                         style: TextStyle(
                           fontSize: 12,
                           color: cs.onSurfaceVariant,
@@ -215,14 +225,14 @@ class _VerseBundleDetailSheetState extends State<VerseBundleDetailSheet> {
               ],
             ),
           ),
-          if (bundle.description.isNotEmpty)
+          if (localizedBundle.description.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      bundle.description,
+                      localizedBundle.description,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),

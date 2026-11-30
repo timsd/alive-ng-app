@@ -6,9 +6,34 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/event_models.dart';
 import '../services/notification_service.dart';
 import '../services/notification_settings_service.dart';
 import '../utils/logger.dart';
+
+/// A single scheduled reminder trigger for a ministry event or dated program
+/// announcement (1 week before, 1 day before, or at commencement).
+class ProgramReminderTrigger {
+  final String itemId;
+  final String kind; // 'event' | 'announcement'
+  final String stage; // '7d' | '1d' | 'start'
+  final String title;
+  final String body;
+  final DateTime fireAt;
+  final String route;
+  final int notificationId;
+
+  const ProgramReminderTrigger({
+    required this.itemId,
+    required this.kind,
+    required this.stage,
+    required this.title,
+    required this.body,
+    required this.fireAt,
+    required this.route,
+    required this.notificationId,
+  });
+}
 
 enum ReminderType {
   dailyVerse('daily_verse'),
@@ -485,6 +510,386 @@ class ReminderService {
       _logger.error('Error loading reminders', e);
       return getDefaultReminders();
     }
+  }
+
+  /// Builds the 3-stage reminder schedule (1 week before, 1 day before, and at
+  /// commencement) for all upcoming events and dated announcements.
+  static List<ProgramReminderTrigger> computeProgramReminderSchedule({
+    required List<Event> events,
+    List<Announcement> announcements = const [],
+    DateTime? now,
+    String languageCode = 'en',
+  }) {
+    final current = now ?? DateTime.now();
+    final lang = languageCode.toLowerCase();
+    final triggers = <ProgramReminderTrigger>[];
+
+    void addThreeStages({
+      required String id,
+      required String kind,
+      required String itemTitle,
+      required DateTime? start,
+      String? location,
+    }) {
+      if (id.trim().isEmpty || start == null || !start.isAfter(current)) return;
+      final cleanTitle = itemTitle.trim().isEmpty ? 'ALIVE Nigeria Program' : itemTitle.trim();
+      final locSuffix = (location != null && location.trim().isNotEmpty)
+          ? ' • ${location.trim()}'
+          : '';
+      final tab = kind == 'announcement' ? 'announcements' : 'events';
+      final route = '/events?tab=$tab&id=${Uri.encodeComponent(id)}';
+
+      final stages = <(String, DateTime)>[
+        ('7d', start.subtract(const Duration(days: 7))),
+        ('1d', start.subtract(const Duration(days: 1))),
+        ('start', start),
+      ];
+
+      for (final (stage, fireAt) in stages) {
+        if (!fireAt.isAfter(current)) continue;
+        final (title, body) = _localizedProgramCopy(
+          lang: lang,
+          stage: stage,
+          itemTitle: cleanTitle,
+          locSuffix: locSuffix,
+        );
+        final notifId = ('prog_rem_${kind}_${id}_$stage').hashCode & 0x7FFFFFFF;
+        triggers.add(
+          ProgramReminderTrigger(
+            itemId: id,
+            kind: kind,
+            stage: stage,
+            title: title,
+            body: body,
+            fireAt: fireAt,
+            route: route,
+            notificationId: notifId,
+          ),
+        );
+      }
+    }
+
+    for (final e in events) {
+      addThreeStages(
+        id: e.id,
+        kind: 'event',
+        itemTitle: e.title,
+        start: e.scheduledTime,
+        location: e.location,
+      );
+    }
+
+    for (final a in announcements) {
+      addThreeStages(
+        id: a.id,
+        kind: 'announcement',
+        itemTitle: a.title,
+        start: a.eventDate,
+      );
+    }
+
+    triggers.sort((a, b) => a.fireAt.compareTo(b.fireAt));
+    return triggers;
+  }
+
+  static (String, String) _localizedProgramCopy({
+    required String lang,
+    required String stage,
+    required String itemTitle,
+    required String locSuffix,
+  }) {
+    switch (lang) {
+      case 'yo':
+        return switch (stage) {
+          '7d' => (
+              'Ọ̀sẹ̀ kan kù: $itemTitle',
+              'Ìránnilétí: $itemTitle yóò bẹ̀rẹ̀ ní ọ̀sẹ̀ kan sí ìsinsìnyí$locSuffix.',
+            ),
+          '1d' => (
+              'Ọ̀la ni: $itemTitle',
+              'Múra sílẹ̀! $itemTitle yóò wáyé ní ọ̀la$locSuffix.',
+            ),
+          _ => (
+              'Ó ń bẹ̀rẹ̀ báyìí: $itemTitle',
+              '$itemTitle ti bẹ̀rẹ̀ báyìí$locSuffix. Darapọ̀ mọ́ wa!',
+            ),
+        };
+      case 'ig':
+        return switch (stage) {
+          '7d' => (
+              'Otu izu fọdụrụ: $itemTitle',
+              'Ncheta: $itemTitle ga-amalite n\'otu izu site ugbu a$locSuffix.',
+            ),
+          '1d' => (
+              'Echi ka ọ bụ: $itemTitle',
+              'Kwadebe! $itemTitle ga-eme echi$locSuffix.',
+            ),
+          _ => (
+              'Ọ na-amalite ugbu a: $itemTitle',
+              '$itemTitle amalitela ugbu a$locSuffix. Soro anyị!',
+            ),
+        };
+      case 'ha':
+        return switch (stage) {
+          '7d' => (
+              'Saura mako ɗaya: $itemTitle',
+              'Tunatarwa: $itemTitle zai fara nan da mako ɗaya$locSuffix.',
+            ),
+          '1d' => (
+              'Gobe ne: $itemTitle',
+              'Ku shirya! $itemTitle zai gudana gobe$locSuffix.',
+            ),
+          _ => (
+              'Yana farawa yanzu: $itemTitle',
+              '$itemTitle ya fara yanzu$locSuffix. Ku shiga tare da mu!',
+            ),
+        };
+      default:
+        return switch (stage) {
+          '7d' => (
+              '1 Week Away: $itemTitle',
+              'Reminder: $itemTitle begins in 1 week$locSuffix. Plan to attend!',
+            ),
+          '1d' => (
+              'Tomorrow: $itemTitle',
+              'Get ready! $itemTitle starts tomorrow$locSuffix.',
+            ),
+          _ => (
+              'Starting Now: $itemTitle',
+              '$itemTitle is commencing now$locSuffix. Join us!',
+            ),
+        };
+    }
+  }
+
+  /// Schedules OS-level local reminders for every upcoming event and dated
+  /// announcement (1 week before, 1 day before, and at commencement).
+  Future<int> scheduleEventAndAnnouncementReminders({
+    required List<Event> events,
+    List<Announcement> announcements = const [],
+    String? languageCode,
+  }) async {
+    if (kIsWeb) return 0;
+    try {
+      await initialize();
+      NotificationService.configureLocalTimeZone();
+      final prefs = await SharedPreferences.getInstance();
+      final lang = languageCode ??
+          prefs.getString('selected_language') ??
+          prefs.getString('language') ??
+          'en';
+      final settings = await NotificationSettingsService.fetchSettings();
+      if (settings != null && !settings.pushNotificationsEnabled) return 0;
+      final soundEnabled = settings?.soundEnabled ?? true;
+
+      final triggers = computeProgramReminderSchedule(
+        events: events,
+        announcements: announcements,
+        languageCode: lang,
+      );
+
+      // Cap to 45 upcoming reminders to respect Android/iOS OS alarm limits
+      final capped = triggers.take(45).toList();
+      int scheduled = 0;
+
+      for (final trigger in capped) {
+        final tzFire = tz.TZDateTime.from(trigger.fireAt, tz.local);
+        if (!tzFire.isAfter(tz.TZDateTime.now(tz.local))) continue;
+
+        final androidDetails = _buildAndroidDetails(
+          channelId: soundEnabled
+              ? 'event_program_reminders'
+              : 'event_program_reminders_silent',
+          channelName: 'Event & Program Reminders',
+          channelDescription:
+              'Automatic 1-week, 1-day, and commencement reminders for ALIVE Nigeria events and programs',
+          importance: Importance.high,
+          priority: Priority.high,
+          showWhen: true,
+          autoCancel: true,
+          playSound: soundEnabled,
+          enableVibration: true,
+        );
+        final iosDetails = DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: soundEnabled,
+        );
+        final payload = jsonEncode({
+          'type': 'program_reminder',
+          'kind': trigger.kind,
+          'stage': trigger.stage,
+          'item_id': trigger.itemId,
+          'route': trigger.route,
+        });
+
+        try {
+          await _plugin.zonedSchedule(
+            id: trigger.notificationId,
+            title: trigger.title,
+            body: trigger.body,
+            scheduledDate: tzFire,
+            notificationDetails:
+                NotificationDetails(android: androidDetails, iOS: iosDetails),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: payload,
+          );
+          scheduled++;
+        } catch (e) {
+          _logger.warning(
+            'Could not schedule ${trigger.stage} reminder for ${trigger.itemId}: $e',
+          );
+        }
+      }
+      return scheduled;
+    } catch (e) {
+      _logger.warning('Event reminder sync skipped: $e');
+      return 0;
+    }
+  }
+
+  /// Returns localized daily reminder copy for [ReminderService.getDefaultReminders].
+  static List<ReminderConfig> getLocalizedDefaultReminders(String languageCode) {
+    final code = languageCode.toLowerCase();
+    if (code == 'yo') {
+      return const [
+        ReminderConfig(
+          type: ReminderType.dailyVerse,
+          title: 'Ìránnilétí Ẹsẹ Ojoojúmọ́',
+          body: '📖 Bẹ̀rẹ̀ ọjọ́ rẹ pẹ̀lú Ọ̀rọ̀ Ọlọ́run. Ẹsẹ òní ti ṣetán!',
+          time: TimeOfDay(hour: 7, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.prayer,
+          title: 'Àkókò Àdúrà',
+          body: '🙏 Gba àkókò láti gbàdúrà kí o sì súnmọ́ Ọlọ́run.',
+          time: TimeOfDay(hour: 18, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.healthTracking,
+          title: 'Àyẹ̀wò Ìlera',
+          body: '💚 Kọ àwọn ìgbòkègbodò ìlera rẹ fún òní — omi, eré ìdárayá àti ìsinmi.',
+          time: TimeOfDay(hour: 20, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.study,
+          title: 'Àkókò Ìkẹ́kọ̀ọ́ Bíbélì',
+          body: '📚 Tẹ̀síwájú nínú ìkẹ́kọ̀ọ́ Bíbélì rẹ kí o sì dàgbà nínú ìgbàgbọ́.',
+          time: TimeOfDay(hour: 19, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.mission,
+          title: 'Ìránnilétí Iṣẹ́ Ìránṣẹ́',
+          body: '🌟 Pin ìfẹ́ Ọlọ́run lónìí. Wo àwọn iṣẹ́ ìránṣẹ́ rẹ.',
+          time: TimeOfDay(hour: 12, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.bibleGameStreak,
+          title: 'Mú Eré Bíbélì Rẹ Wà Láàyè!',
+          body: '🔥 Kọ́ ẹsẹ ìrántí kan lónìí láti mú kí ìtẹ̀síwájú rẹ má ṣe já!',
+          time: TimeOfDay(hour: 20, minute: 0),
+          enabled: true,
+        ),
+      ];
+    }
+    if (code == 'ig') {
+      return const [
+        ReminderConfig(
+          type: ReminderType.dailyVerse,
+          title: 'Ncheta Amaokwu Kwa Ụbọchị',
+          body: '📖 Jiri Okwu Chineke malite ụbọchị gị. Amaokwu taa adịla njikere!',
+          time: TimeOfDay(hour: 7, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.prayer,
+          title: 'Oge Ekpere',
+          body: '🙏 Wepụta oge ikpe ekpere ma bịaruo Chineke nso.',
+          time: TimeOfDay(hour: 18, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.healthTracking,
+          title: 'Nlele Ahụike',
+          body: '💚 Dekọọ omume ahụike gị taa — mmiri, mmega ahụ na izuike.',
+          time: TimeOfDay(hour: 20, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.study,
+          title: 'Oge Ọmụmụ Baịbụl',
+          body: '📚 Gaa n\'ihu n\'ọmụmụ Baịbụl gị ma too n\'okwukwe.',
+          time: TimeOfDay(hour: 19, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.mission,
+          title: 'Ncheta Ozi Ọma',
+          body: '🌟 Kesaa ịhụnanya Chineke taa. Lelee ọrụ ozi ọma gị.',
+          time: TimeOfDay(hour: 12, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.bibleGameStreak,
+          title: 'Debe Egwuregwu Baịbụl Gị Ndụ!',
+          body: '🔥 Mụta amaokwu ncheta taa ka usoro gị ghara ịkwụsị!',
+          time: TimeOfDay(hour: 20, minute: 0),
+          enabled: true,
+        ),
+      ];
+    }
+    if (code == 'ha') {
+      return const [
+        ReminderConfig(
+          type: ReminderType.dailyVerse,
+          title: 'Tunatarwar Ayar Yau',
+          body: '📖 Fara ranarka da Kalmar Allah. Ayar yau ta shirya!',
+          time: TimeOfDay(hour: 7, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.prayer,
+          title: 'Lokacin Addu\'a',
+          body: '🙏 Ɗauki lokaci don yin addu\'a da kusantar Allah.',
+          time: TimeOfDay(hour: 18, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.healthTracking,
+          title: 'Binciken Lafiya',
+          body: '💚 Rubuta ayyukan lafiyarka na yau — ruwa, motsa jiki da hutu.',
+          time: TimeOfDay(hour: 20, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.study,
+          title: 'Lokacin Nazarin Baibul',
+          body: '📚 Ci gaba da nazarin Littafi Mai Tsarki kuma ka ƙara bangaskiya.',
+          time: TimeOfDay(hour: 19, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.mission,
+          title: 'Tunatarwar Aikin Bishara',
+          body: '🌟 Raba ƙaunar Allah a yau. Duba ayyukan bishararka.',
+          time: TimeOfDay(hour: 12, minute: 0),
+          enabled: true,
+        ),
+        ReminderConfig(
+          type: ReminderType.bibleGameStreak,
+          title: 'Ci Gaba da Wasannin Baibul!',
+          body: '🔥 Haddace aya guda a yau don kiyaye ci gabanka!',
+          time: TimeOfDay(hour: 20, minute: 0),
+          enabled: true,
+        ),
+      ];
+    }
+    return ReminderService().getDefaultReminders();
   }
 
   Future<void> updateReminder(ReminderConfig reminder) async {

@@ -1510,4 +1510,122 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get my_verse_pack => 'Tarin Ayoyina';
+
+  @override
+  String get happy_sabbath => 'Barka da Ranar Asabar';
+
+  @override
+  String get program_reminders_badge => 'Tunatarwa: Mako 1 · Rana 1 · Farawa';
+
+  @override
+  String get share_event => 'Raba Taro';
+
+  @override
+  String get share_announcement => 'Raba Sanarwa';
+
+  @override
+  String get public_prayers => 'Addu\'o\'in Jama\'a';
+
+  @override
+  String get praying_for => 'Ina Addu\'a Don';
+
+  @override
+  String get answered_prayers => 'An Amsa';
+
+  @override
+  String get private_prayer_rooms => 'Ɗakunan Addu\'a na Sirri';
+
+  @override
+  String get no_public_prayers => 'Babu buƙatun addu\'a na jama\'a tukuna';
+
+  @override
+  String get no_my_prayers => 'Ba ka wallafa wata addu\'a ba tukuna';
+
+  @override
+  String get no_supported_prayers => 'Ba ka goyi bayan wata addu\'a ba tukuna';
+
+  @override
+  String get next_label => 'Gaba';
+
+  @override
+  String get get_started => 'Fara';
+
+  @override
+  String get alive_oath_title => 'Alƙawarin ALIVE Nigeria';
+
+  @override
+  String get i_accept_continue => 'Na Amince & Ci gaba';
+
+  @override
+  String get all_label => 'Duka';
+
+  @override
+  String get failed_to_load_achievements => 'An kasa loda nasarori';
+
+  @override
+  String get earned_label => 'An Samu';
+
+  @override
+  String get mission_statement => 'Manufar Hidima';
+
+  @override
+  String get vision_statement => 'Hanginmu';
+
+  @override
+  String get why_this_app_exists =>
+      'Dalilin da ya sa aka ƙirƙiri wannan manhaja';
+
+  @override
+  String get built_for_real_ministry => 'An gina shi don hidima ta gaske';
+
+  @override
+  String get what_you_can_do => 'Abin da za ka iya yi a cikin manhajar';
+
+  @override
+  String get join_meeting => 'Shiga Taro';
+
+  @override
+  String get start_meeting => 'Fara Taro';
+
+  @override
+  String get leave_meeting => 'Fita';
+
+  @override
+  String get participants_label => 'Mahalarta';
+
+  @override
+  String get meeting_chat => 'Tattaunawar Taro';
+
+  @override
+  String get local_chapters_title => 'Rassan Yanki';
+
+  @override
+  String get discipleship_tracker => 'Bin Diddigin Almajiranci';
+
+  @override
+  String get kids_mission_title => 'Bisharar Yara';
+
+  @override
+  String get kids_stories_title => 'Labaran Yara';
+
+  @override
+  String get podcasts_title => 'Kwasfan Fayiloli';
+
+  @override
+  String get library_title => 'Ɗakin Karatu';
+
+  @override
+  String get study_guides_title => 'Jagoran Nazari';
+
+  @override
+  String get health_plus_title => 'Lafiya+';
+
+  @override
+  String get testimonies_title => 'Shaidu';
+
+  @override
+  String get translate_post => 'Fassara zuwa Hausa';
+
+  @override
+  String get show_original => 'Nuna ainihi';
 }

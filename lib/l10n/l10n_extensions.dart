@@ -7,6 +7,26 @@ extension AppL10nContext on BuildContext {
       AppLocalizations.of(this) ?? lookupAppLocalizations(const Locale('en'));
 }
 
+/// Returns `true` ONLY on Saturday (the Seventh-day Sabbath).
+/// Sunday is the first day of the week and uses standard greetings.
+bool isSabbathDay(DateTime date) => date.weekday == DateTime.saturday;
+
+/// Returns a warm localized "Happy Sabbath" greeting on Saturday, and standard
+/// time-of-day greetings (Good Morning / Afternoon / Evening) Sunday–Friday.
+String localizedGreetingForDateTime(DateTime now, AppLocalizations l10n) {
+  if (isSabbathDay(now)) {
+    return l10n.happy_sabbath;
+  }
+  final hour = now.hour;
+  if (hour >= 5 && hour < 12) {
+    return l10n.good_morning;
+  } else if (hour >= 12 && hour < 17) {
+    return l10n.good_afternoon;
+  } else {
+    return l10n.good_evening;
+  }
+}
+
 /// Maps app language codes (`en`, `yo`, `ig`, `ha`) to their default bundled
 /// Bible version code used across Daily Verse & Bible Reader.
 String defaultBibleVersionForLocale(String languageCode) {

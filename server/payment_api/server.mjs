@@ -20,6 +20,7 @@
  *   POST /api/push                 -> Push notifications (broadcasts, prayer support, admin alerts, guest registration)
  *   POST /api/email                -> Transactional email dispatch via Resend
  */
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { URL } from 'node:url';
 
@@ -173,7 +174,240 @@ const ROUTES = [
   '/api/auth/delete-account',
   '/api/push',
   '/api/email',
+  '/api/translate',
 ];
+
+// ---------------------------------------------------------------------------
+// Layer 3 On-Demand Dynamic Translation (`POST /api/translate`) with LRU cache
+// ---------------------------------------------------------------------------
+const _translateCache = new Map();
+const MAX_TRANSLATE_CACHE = 2500;
+const SUPPORTED_TRANSLATE_LANGS = new Set(['en', 'yo', 'ig', 'ha']);
+
+async function translateTextCached(text, targetLang) {
+  const trimmed = String(text || '').trim().slice(0, 4000);
+  const lang = String(targetLang || '').toLowerCase().trim();
+  if (!trimmed || !SUPPORTED_TRANSLATE_LANGS.has(lang)) {
+    return { ok: false, error: 'Invalid text or targetLang (en, yo, ig, ha)' };
+  }
+
+  const hash = crypto.createHash('sha256').update(`${lang}:${trimmed}`).digest('hex');
+  if (_translateCache.has(hash)) {
+    return { ok: true, translatedText: _translateCache.get(hash), targetLang: lang, cached: true };
+  }
+
+  let translated = '';
+  // Primary: Google Translate lightweight gtx endpoint (supports en/yo/ig/ha)
+  try {
+    const gUrl =
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(trimmed)}`;
+    const r = await fetch(gUrl, { signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const data = await r.json();
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        translated = data[0].map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim();
+      }
+    }
+  } catch (_) {}
+
+  // Fallback: MyMemory public translation API
+  if (!translated) {
+    try {
+      const mUrl =
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed.slice(0, 500))}&langpair=en|${encodeURIComponent(lang)}`;
+      const r = await fetch(mUrl, { signal: AbortSignal.timeout(8000) });
+      if (r.ok) {
+        const data = await r.json();
+        const candidate = data?.responseData?.translatedText;
+        if (typeof candidate === 'string' && candidate.trim()) {
+          translated = candidate.trim();
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!translated) {
+    return { ok: false, error: 'Translation service temporarily unavailable' };
+  }
+
+  if (_translateCache.size >= MAX_TRANSLATE_CACHE) {
+    const firstKey = _translateCache.keys().next().value;
+    if (firstKey) _translateCache.delete(firstKey);
+  }
+  _translateCache.set(hash, translated);
+  return { ok: true, translatedText: translated, targetLang: lang, cached: false };
+}
+
+// ---------------------------------------------------------------------------
+// Server-Side 3-Stage Event & Program Announcement Push Reminder Sweeper
+// Fires broadcast pushes to `all_users` at:
+//   - 7 days (1 week) before start
+//   - 1 day (24 hours) before start
+//   - At commencement (start time)
+// ---------------------------------------------------------------------------
+const APPWRITE_DATABASE_ID = process.env.APPWRITE_DATABASE_ID || '6a089307002e54291a32';
+const _dispatchedReminderKeys = new Set();
+
+async function appwriteAdminFetch(path, options = {}) {
+  const apiKey = process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY || '';
+  if (!apiKey) return null;
+  const r = await fetch(`${APPWRITE_ENDPOINT}${path}`, {
+    ...options,
+    headers: {
+      'X-Appwrite-Project': APPWRITE_PROJECT_ID,
+      'X-Appwrite-Key': apiKey,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+  return r;
+}
+
+async function wasReminderAlreadySent(markerKey) {
+  if (_dispatchedReminderKeys.has(markerKey)) return true;
+  try {
+    const r = await appwriteAdminFetch(
+      `/databases/${APPWRITE_DATABASE_ID}/collections/app_settings/documents/${encodeURIComponent(markerKey)}`,
+    );
+    if (r && r.ok) {
+      _dispatchedReminderKeys.add(markerKey);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+async function markReminderSent(markerKey, summary) {
+  _dispatchedReminderKeys.add(markerKey);
+  try {
+    await appwriteAdminFetch(
+      `/databases/${APPWRITE_DATABASE_ID}/collections/app_settings/documents`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          documentId: markerKey,
+          data: {
+            key: markerKey,
+            value: summary.slice(0, 250),
+            is_active: false,
+          },
+        }),
+      },
+    );
+  } catch (_) {}
+}
+
+async function runProgramReminderSweep() {
+  const apiKey = process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY || '';
+  if (!apiKey) return;
+  const nowMs = Date.now();
+  const WINDOW_BEFORE_MS = 5 * 60 * 1000;  // 5 min early tolerance
+  const WINDOW_AFTER_MS = 15 * 60 * 1000;  // 15 min catch-up tolerance
+
+  const items = [];
+  try {
+    const evRes = await appwriteAdminFetch(
+      `/databases/${APPWRITE_DATABASE_ID}/collections/events/documents?queries[]=${encodeURIComponent(JSON.stringify({ method: 'limit', values: [100] }))}`,
+    );
+    if (evRes && evRes.ok) {
+      const evData = await evRes.json();
+      for (const doc of evData.documents || []) {
+        const status = String(doc.status || 'published').toLowerCase();
+        if (status === 'draft' || status === 'archived') continue;
+        const startStr = doc.scheduled_time || doc.scheduled_for;
+        const startMs = startStr ? Date.parse(startStr) : NaN;
+        if (!Number.isNaN(startMs)) {
+          items.push({
+            id: doc.$id,
+            kind: 'event',
+            title: doc.title || 'ALIVE Nigeria Event',
+            location: doc.location || '',
+            startMs,
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[reminder-sweep] events fetch error:', e?.message || e);
+  }
+
+  try {
+    const anRes = await appwriteAdminFetch(
+      `/databases/${APPWRITE_DATABASE_ID}/collections/announcements/documents?queries[]=${encodeURIComponent(JSON.stringify({ method: 'limit', values: [100] }))}`,
+    );
+    if (anRes && anRes.ok) {
+      const anData = await anRes.json();
+      for (const doc of anData.documents || []) {
+        if (doc.is_active === false) continue;
+        const startStr = doc.scheduled_time || doc.event_date || doc.starts_at || doc.commencement_at;
+        const startMs = startStr ? Date.parse(startStr) : NaN;
+        if (!Number.isNaN(startMs)) {
+          items.push({
+            id: doc.$id,
+            kind: 'announcement',
+            title: doc.title || 'ALIVE Nigeria Program',
+            location: '',
+            startMs,
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[reminder-sweep] announcements fetch error:', e?.message || e);
+  }
+
+  const stages = [
+    { key: '7d', offsetMs: 7 * 24 * 60 * 60 * 1000, titlePrefix: '1 Week Away', bodyFn: (t, loc) => `Reminder: ${t} begins in 1 week${loc}. Plan to attend!` },
+    { key: '1d', offsetMs: 24 * 60 * 60 * 1000, titlePrefix: 'Tomorrow', bodyFn: (t, loc) => `Get ready! ${t} starts tomorrow${loc}.` },
+    { key: 'start', offsetMs: 0, titlePrefix: 'Starting Now', bodyFn: (t, loc) => `${t} is commencing now${loc}. Join us!` },
+  ];
+
+  for (const item of items) {
+    for (const st of stages) {
+      const targetMs = item.startMs - st.offsetMs;
+      if (nowMs < targetMs - WINDOW_BEFORE_MS || nowMs > targetMs + WINDOW_AFTER_MS) {
+        continue;
+      }
+      const markerKey = `pr_${item.kind[0]}_${item.id.slice(0, 20)}_${st.key}`;
+      if (await wasReminderAlreadySent(markerKey)) continue;
+
+      const loc = item.location ? ` • ${item.location}` : '';
+      const tab = item.kind === 'announcement' ? 'announcements' : 'events';
+      const payload = {
+        action: 'broadcast',
+        topics: ['all_users'],
+        title: `${st.titlePrefix}: ${item.title}`,
+        body: st.bodyFn(item.title, loc),
+        data: {
+          type: 'program_reminder',
+          kind: item.kind,
+          stage: st.key,
+          item_id: item.id,
+          route: `/events?tab=${tab}&id=${encodeURIComponent(item.id)}`,
+        },
+      };
+
+      try {
+        await sendPushHandler({
+          req: {
+            method: 'POST',
+            headers: { 'x-appwrite-trigger': 'schedule' },
+            body: JSON.stringify(payload),
+            bodyRaw: JSON.stringify(payload),
+          },
+          res: { json() {}, text() {}, empty() {} },
+          log: (m) => console.log(`[reminder-sweep] ${m}`),
+          error: (m) => console.error(`[reminder-sweep] ERR: ${m}`),
+        });
+        await markReminderSent(markerKey, `${st.key}:${item.title}`);
+        console.log(`[reminder-sweep] Dispatched ${st.key} reminder for ${item.kind} ${item.id} (${item.title})`);
+      } catch (e) {
+        console.error(`[reminder-sweep] Push dispatch failed for ${markerKey}:`, e?.message || e);
+      }
+    }
+  }
+}
 
 const server = http.createServer(async (nodeReq, nodeRes) => {
   const origin = nodeReq.headers.origin || '';
@@ -254,6 +488,22 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
       case '/api/email':
         await sendEmailHandler({ req: reqAdapter, res: resAdapter, log, error });
         break;
+      case '/api/translate': {
+        if (nodeReq.method !== 'POST') {
+          resAdapter.json({ error: 'Method not allowed' }, 405);
+          break;
+        }
+        let parsed = {};
+        try {
+          parsed = rawBody ? JSON.parse(rawBody) : {};
+        } catch {
+          resAdapter.json({ error: 'Invalid JSON body' }, 400);
+          break;
+        }
+        const result = await translateTextCached(parsed.text, parsed.targetLang);
+        resAdapter.json(result, result.ok ? 200 : 400);
+        break;
+      }
       case '/':
       case '/api/paystack':
       case '/paystack':
@@ -286,6 +536,10 @@ server.listen(PORT, () => {
     log: (m) => console.log(`[warmup] ${m}`),
     error: (m) => console.error(`[warmup] ${m}`),
   }).catch(() => {});
+
+  // Start automatic 3-stage (7d, 1d, commencement) Event & Announcement reminder sweeper
+  setTimeout(() => runProgramReminderSweep().catch(() => {}), 15_000);
+  setInterval(() => runProgramReminderSweep().catch(() => {}), 10 * 60 * 1000);
 });
 
 for (const sig of ['SIGTERM', 'SIGINT']) {

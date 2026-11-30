@@ -25,6 +25,7 @@ class AboutAppScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationProvider);
+    final l10n = ref.watch(appLocalizationsProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -80,16 +81,16 @@ class AboutAppScreen extends ConsumerWidget {
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final twoColumns = constraints.maxWidth >= 760;
-                    const children = [
+                    final children = [
                       _InfoBlock(
                         icon: Icons.auto_stories_rounded,
-                        title: 'Why this app exists',
+                        title: l10n.why_this_app_exists,
                         body:
                             'The app centralizes ALIVE Nigeria\'s ministry initiatives, local chapters, and member activities into an integrated in-house digital community ecosystem. It empowers members, leaders, and guests to study, pray, fellowship, and collaborate seamlessly without geographical barriers.',
                       ),
                       _InfoBlock(
                         icon: Icons.groups_2_rounded,
-                        title: 'Built for real ministry use',
+                        title: l10n.built_for_real_ministry,
                         body:
                             'Engineered for all arms of leadership from grassroots chapters to the national executive council, providing unified access to live conferencing with automated ALIVE Scribe minutes, fellowship channels, testimonies, multi-project giving, children\'s curriculum, and wellness tracking.',
                       ),
@@ -117,7 +118,7 @@ class AboutAppScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'What you can do inside the app',
+                  l10n.what_you_can_do,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

@@ -2981,6 +2981,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'My Verse Pack'**
   String get my_verse_pack;
+
+  /// No description provided for @happy_sabbath.
+  ///
+  /// In en, this message translates to:
+  /// **'Happy Sabbath'**
+  String get happy_sabbath;
+
+  /// No description provided for @program_reminders_badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders: 1 wk · 1 day · Start'**
+  String get program_reminders_badge;
+
+  /// No description provided for @share_event.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Event'**
+  String get share_event;
+
+  /// No description provided for @share_announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Announcement'**
+  String get share_announcement;
+
+  /// No description provided for @public_prayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Public Prayers'**
+  String get public_prayers;
+
+  /// No description provided for @praying_for.
+  ///
+  /// In en, this message translates to:
+  /// **'Praying For'**
+  String get praying_for;
+
+  /// No description provided for @answered_prayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered'**
+  String get answered_prayers;
+
+  /// No description provided for @private_prayer_rooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Private Prayer Rooms'**
+  String get private_prayer_rooms;
+
+  /// No description provided for @no_public_prayers.
+  ///
+  /// In en, this message translates to:
+  /// **'No public prayer requests yet'**
+  String get no_public_prayers;
+
+  /// No description provided for @no_my_prayers.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not posted any prayers yet'**
+  String get no_my_prayers;
+
+  /// No description provided for @no_supported_prayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supporting any prayer requests yet'**
+  String get no_supported_prayers;
+
+  /// No description provided for @next_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get next_label;
+
+  /// No description provided for @get_started.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Started'**
+  String get get_started;
+
+  /// No description provided for @alive_oath_title.
+  ///
+  /// In en, this message translates to:
+  /// **'ALIVE Nigeria Oath'**
+  String get alive_oath_title;
+
+  /// No description provided for @i_accept_continue.
+  ///
+  /// In en, this message translates to:
+  /// **'I Accept & Continue'**
+  String get i_accept_continue;
+
+  /// No description provided for @all_label.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get all_label;
+
+  /// No description provided for @failed_to_load_achievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load achievements'**
+  String get failed_to_load_achievements;
+
+  /// No description provided for @earned_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get earned_label;
+
+  /// No description provided for @mission_statement.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission Statement'**
+  String get mission_statement;
+
+  /// No description provided for @vision_statement.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision Statement'**
+  String get vision_statement;
+
+  /// No description provided for @why_this_app_exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Why this app exists'**
+  String get why_this_app_exists;
+
+  /// No description provided for @built_for_real_ministry.
+  ///
+  /// In en, this message translates to:
+  /// **'Built for real ministry use'**
+  String get built_for_real_ministry;
+
+  /// No description provided for @what_you_can_do.
+  ///
+  /// In en, this message translates to:
+  /// **'What you can do inside the app'**
+  String get what_you_can_do;
+
+  /// No description provided for @join_meeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Meeting'**
+  String get join_meeting;
+
+  /// No description provided for @start_meeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Meeting'**
+  String get start_meeting;
+
+  /// No description provided for @leave_meeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get leave_meeting;
+
+  /// No description provided for @participants_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Participants'**
+  String get participants_label;
+
+  /// No description provided for @meeting_chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting Chat'**
+  String get meeting_chat;
+
+  /// No description provided for @local_chapters_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Chapters'**
+  String get local_chapters_title;
+
+  /// No description provided for @discipleship_tracker.
+  ///
+  /// In en, this message translates to:
+  /// **'Discipleship Tracker'**
+  String get discipleship_tracker;
+
+  /// No description provided for @kids_mission_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Kids Mission'**
+  String get kids_mission_title;
+
+  /// No description provided for @kids_stories_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Kids Stories'**
+  String get kids_stories_title;
+
+  /// No description provided for @podcasts_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcasts'**
+  String get podcasts_title;
+
+  /// No description provided for @library_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get library_title;
+
+  /// No description provided for @study_guides_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Study Guides'**
+  String get study_guides_title;
+
+  /// No description provided for @health_plus_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Health+'**
+  String get health_plus_title;
+
+  /// No description provided for @testimonies_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Testimonies'**
+  String get testimonies_title;
+
+  /// No description provided for @translate_post.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get translate_post;
+
+  /// No description provided for @show_original.
+  ///
+  /// In en, this message translates to:
+  /// **'Show original'**
+  String get show_original;
 }
 
 class _AppLocalizationsDelegate
