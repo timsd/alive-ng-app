@@ -221,6 +221,15 @@ class AppwriteAuthService {
       } catch (pe) {
         debugPrint('Prefs update on signup (non-fatal): $pe');
       }
+
+      // Automatically dispatch a real Appwrite verification email so new
+      // email/password accounts can flip to Verified with a single tap.
+      // Best-effort: never block signup if SMTP is temporarily unavailable.
+      try {
+        await sendEmailVerification();
+      } catch (ve) {
+        debugPrint('Auto email verification send on signup (non-fatal): $ve');
+      }
       return user;
     } catch (e) {
       debugPrint('Appwrite Sign Up Error: $e');
@@ -536,10 +545,36 @@ class AppwriteAuthService {
   Future<void> sendEmailVerification() async {
     try {
       await _account.createEmailVerification(
-        url: AppwriteBackendConfig.oauthSuccessUrl,
+        url: AppwriteBackendConfig.emailVerificationUrl,
       );
     } catch (e) {
       debugPrint('Appwrite Email Verification Error: $e');
+      rethrow;
+    }
+  }
+
+  /// Complete an email verification link (`?userId=...&secret=...`).
+  ///
+  /// Works whether or not the user is currently signed in on this device; when
+  /// a session exists, refreshes [_sharedCurrentUser] so `emailVerification`
+  /// flips to `true` immediately.
+  Future<void> completeEmailVerification({
+    required String userId,
+    required String secret,
+  }) async {
+    try {
+      await _account.updateEmailVerification(
+        userId: userId.trim(),
+        secret: secret.trim(),
+      );
+      try {
+        _sharedCurrentUser = await _account.get();
+      } catch (_) {
+        // User may have opened the verification link on a device/browser
+        // without an active session — the account is still verified on server.
+      }
+    } catch (e) {
+      debugPrint('Appwrite Complete Email Verification Error: $e');
       rethrow;
     }
   }

@@ -1245,4 +1245,255 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get search_members_hint => 'Chọọ ndị otu...';
+
+  @override
+  String get forgot_password => 'Chefuru Okwu Nzuzo?';
+
+  @override
+  String get continue_as_guest => 'Gaa n\'Ihu dị ka Ọbịa';
+
+  @override
+  String get reset_password => 'Saita Ọzọ Okwu Nzuzo';
+
+  @override
+  String get password_reset_email_sent =>
+      'Ezigara imel iji saita ọzọ okwu nzuzo!';
+
+  @override
+  String get send_reset_link => 'Ziga Njikọ Maka Saita Ọzọ';
+
+  @override
+  String get reflection => 'Ntụgharị Uche';
+
+  @override
+  String get add_daily_verse_widget => 'Tinye Wijetị Amaokwu Kwa Ụbọchị';
+
+  @override
+  String get verify_email_title => 'Nkwenye Imel';
+
+  @override
+  String get verifying_your_email => 'Na-akwado Imel Gị';
+
+  @override
+  String get verifying_email_desc =>
+      'Biko chere ntakịrị ka anyị na-akwado akaụntụ ALIVE Nigeria gị.';
+
+  @override
+  String get email_verified_title => 'Ekwenyela Imel Gị!';
+
+  @override
+  String get email_verified_desc =>
+      'Ekwenyela adreesị imel gị. Nnọọ na obodo ALIVE Nigeria!';
+
+  @override
+  String get continue_to_alive => 'Gaa n\'ihu na ALIVE';
+
+  @override
+  String get verification_link_expired => 'Njikọ Nkwenye Agwụla Oge';
+
+  @override
+  String get resend_link => 'Zighachi Njikọ';
+
+  @override
+  String get verify_your_email_address => 'Kwenye adreesị imel gị';
+
+  @override
+  String get send_link => 'Ziga Njikọ';
+
+  @override
+  String get ive_verified => 'Ekwenyela M';
+
+  @override
+  String get sending => 'Na-eziga...';
+
+  @override
+  String get checking => 'Na-enyocha...';
+
+  @override
+  String get personal_ministry_info => 'Ozi Onwe & Ozi Chineke';
+
+  @override
+  String get preferences => 'Nhọrọ';
+
+  @override
+  String get appearance => 'Ọdịdị';
+
+  @override
+  String get auto_follow_device => 'Akpaghị Aka (Soro Ngwaọrụ)';
+
+  @override
+  String get achievements => 'Ihe Ndị E Mezuru';
+
+  @override
+  String get view_ministry_achievements => 'Lee ihe ị mezuru n\'ozi';
+
+  @override
+  String get recurring_giving => 'Onyinye Kwa Oge';
+
+  @override
+  String get monthly_donations => 'Onyinye Kwa Ọnwa';
+
+  @override
+  String get view_cancel_recurring => 'Lee ma ọ bụ kagbuo onyinye kwa ọnwa gị';
+
+  @override
+  String get account_security => 'Akaụntụ & Nchekwa';
+
+  @override
+  String get send_password_reset_email => 'Ziga imel ntọgharị okwu nzuzo';
+
+  @override
+  String get sign_out_of_account => 'Pụọ na akaụntụ gị';
+
+  @override
+  String get delete_account => 'Hichapụ Akaụntụ';
+
+  @override
+  String get delete_account_subtitle => 'Hichapụ akaụntụ na data gị kpamkpam';
+
+  @override
+  String get phone => 'Ekwentị';
+
+  @override
+  String get birthday => 'Ụbọchị Ọmụmụ';
+
+  @override
+  String get occupation => 'Ọrụ Aka';
+
+  @override
+  String get skills => 'Nkà';
+
+  @override
+  String get bio => 'Nkọwa Onwe';
+
+  @override
+  String get commitment => 'Nkwa Ntinye Onwe';
+
+  @override
+  String get not_set => 'Edobeghị';
+
+  @override
+  String get active_availability => 'Ịdị Njikere Maka Ozi';
+
+  @override
+  String get financial_and_availability => 'Ego & Ịdị Njikere Maka Ozi';
+
+  @override
+  String get notification_settings => 'Ntọala Ngosi';
+
+  @override
+  String get push_notifications => 'Ngosi Ekwentị';
+
+  @override
+  String get enable_push_notifications => 'Gbanye Ngosi Ekwentị';
+
+  @override
+  String get push_notifications_subtitle =>
+      'Nata ncheta na ozi ọhụrụ n\'ngwaọrụ a';
+
+  @override
+  String get daily_reminders => 'Ncheta Kwa Ụbọchị';
+
+  @override
+  String get morning_reminder_time => 'Oge Ncheta Ụtụtụ';
+
+  @override
+  String get evening_reminder_time => 'Oge Ncheta Mgbede';
+
+  @override
+  String get daily_verse_reminder => 'Ncheta Amaokwu Kwa Ụbọchị';
+
+  @override
+  String get daily_verse_reminder_subtitle => 'Nata amaokwu Baịbụl kwa ụbọchị';
+
+  @override
+  String get prayer_reminder => 'Ncheta Ekpere';
+
+  @override
+  String get prayer_reminder_subtitle => 'Ncheta ekpere kwa ụbọchị';
+
+  @override
+  String get health_tracking_subtitle => 'Ncheta ahụike na ọdịmma';
+
+  @override
+  String get study_reminder => 'Ncheta Ọmụmụ';
+
+  @override
+  String get study_reminder_subtitle => 'Ncheta ọmụmụ Baịbụl';
+
+  @override
+  String get mission_reminder => 'Ncheta Ozi Ọma';
+
+  @override
+  String get mission_reminder_subtitle => 'Ncheta ozi ọma na mgbasa ozi';
+
+  @override
+  String get streak_reminder_title => 'Ncheta Egwuregwu Baịbụl';
+
+  @override
+  String get streak_reminder_subtitle =>
+      'Ncheta mgbede kwa ụbọchị iji debe usoro ncheta Baịbụl gị ndụ';
+
+  @override
+  String get monthly_giving_reminder => 'Ncheta Onyinye Kwa Ọnwa';
+
+  @override
+  String get monthly_giving_opt_out =>
+      'Ncheta n\'ụbọchị mbụ nke ọnwa ọ bụla — gbanyụọ iji kwụsị';
+
+  @override
+  String get monthly_giving_admin_managed =>
+      'Onye nchịkwa ozi na-achịkwa ncheta a.';
+
+  @override
+  String get sound_and_alerts => 'Ụda & Ọkwa';
+
+  @override
+  String get notification_sound => 'Ụda Ngosi';
+
+  @override
+  String get notification_sound_subtitle => 'Kpọọ ụda mgbe ncheta rutere';
+
+  @override
+  String get home_screen_widget => 'Wijetị Amaokwu Kwa Ụbọchị';
+
+  @override
+  String get home_screen_widget_subtitle =>
+      'Tụnye amaokwu taa n\'ihu ihuenyo ekwentị gị';
+
+  @override
+  String get send_test_notification => 'Ziga Ngosi Nnwale';
+
+  @override
+  String get bible_tab_reader => 'Ọgụgụ';
+
+  @override
+  String get bible_tab_search => 'Chọọ';
+
+  @override
+  String get bible_tab_my_study => 'Ọmụmụ M';
+
+  @override
+  String get book_label => 'Akwụkwọ';
+
+  @override
+  String get chapter_label => 'Isi';
+
+  @override
+  String get bible_game_mode_fill => 'Mejupụta Oghere';
+
+  @override
+  String get bible_game_mode_speak => 'Kwuo & Gụọ n\'Isi';
+
+  @override
+  String get bible_game_mode_ref => 'Ihe Ịma Aka Ntụaka';
+
+  @override
+  String get meditation_preview => 'Nlele Ntụgharị Uche';
+
+  @override
+  String get curated_bundles => 'Nchịkọta Amaokwu';
+
+  @override
+  String get my_verse_pack => 'Ngwugwu Amaokwu M';
 }

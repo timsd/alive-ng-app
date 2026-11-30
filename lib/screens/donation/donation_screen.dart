@@ -19,6 +19,7 @@ import '../../config/donation_defaults.dart';
 import '../../utils/web_launch_params.dart';
 import '../../providers/appwrite_auth_provider.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../services/always_on_api_client.dart';
 import '../../services/exchange_rate_service.dart';
 import '../../services/channel_membership_sync_service.dart';
 import '../../services/donation_service.dart';
@@ -135,9 +136,9 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
     _loadSelectedProject();
     _loadProjects();
     _fetchExchangeRate();
-    // Pre-warm payment gateway immediately on opening Donate so tapping
+    // Pre-warm always-on payment API immediately on opening Donate so tapping
     // "Donate" launches Paystack checkout with zero cold-start delay.
-    PaymentService().initialize().catchError((_) {});
+    AlwaysOnApiClient.instance.warmUp();
   }
 
   double _exchangeRate = ExchangeRateService.fallbackRate;

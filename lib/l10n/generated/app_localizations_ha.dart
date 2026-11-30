@@ -1255,4 +1255,259 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get search_members_hint => 'Bincika membobi...';
+
+  @override
+  String get forgot_password => 'Ka manta kalmar sirri?';
+
+  @override
+  String get continue_as_guest => 'Ci gaba a matsayin Baƙo';
+
+  @override
+  String get reset_password => 'Sake Saita Kalmar Sirri';
+
+  @override
+  String get password_reset_email_sent =>
+      'An aika imel na sake saita kalmar sirri!';
+
+  @override
+  String get send_reset_link => 'Aika Hanyar Sake Saita';
+
+  @override
+  String get reflection => 'Tunani';
+
+  @override
+  String get add_daily_verse_widget => 'Ƙara Wijet na Ayar Yau';
+
+  @override
+  String get verify_email_title => 'Tabbatar da Imel';
+
+  @override
+  String get verifying_your_email => 'Ana Tabbatar da Imel Ɗinka';
+
+  @override
+  String get verifying_email_desc =>
+      'Da fatan za a jira kaɗan yayin da muke tabbatar da asusunka na ALIVE Nigeria.';
+
+  @override
+  String get email_verified_title => 'An Tabbatar da Imel!';
+
+  @override
+  String get email_verified_desc =>
+      'An tabbatar da adireshin imel ɗinka. Barka da zuwa al\'ummar ALIVE Nigeria!';
+
+  @override
+  String get continue_to_alive => 'Ci gaba zuwa ALIVE';
+
+  @override
+  String get verification_link_expired => 'Hanyar Tabbatarwa Ta Ƙare';
+
+  @override
+  String get resend_link => 'Sake Aika Hanyar';
+
+  @override
+  String get verify_your_email_address => 'Tabbatar da adireshin imel ɗinka';
+
+  @override
+  String get send_link => 'Aika Hanyar';
+
+  @override
+  String get ive_verified => 'Na Tabbatar';
+
+  @override
+  String get sending => 'Ana Aikawa...';
+
+  @override
+  String get checking => 'Ana Dubawa...';
+
+  @override
+  String get personal_ministry_info => 'Bayanin Kai da Hidima';
+
+  @override
+  String get preferences => 'Zaɓuɓɓuka';
+
+  @override
+  String get appearance => 'Kamanni';
+
+  @override
+  String get auto_follow_device => 'Kai Tsaye (Bi Na\'ura)';
+
+  @override
+  String get achievements => 'Nasarori';
+
+  @override
+  String get view_ministry_achievements => 'Duba nasarorinka na hidima';
+
+  @override
+  String get recurring_giving => 'Gudummawar Yau da Kullum';
+
+  @override
+  String get monthly_donations => 'Gudummawar Wata-wata';
+
+  @override
+  String get view_cancel_recurring => 'Duba ko soke gudummawarka ta wata-wata';
+
+  @override
+  String get account_security => 'Asusu da Tsaro';
+
+  @override
+  String get send_password_reset_email =>
+      'Aika imel don sake saita kalmar sirri';
+
+  @override
+  String get sign_out_of_account => 'Fita daga asusunka';
+
+  @override
+  String get delete_account => 'Goge Asusu';
+
+  @override
+  String get delete_account_subtitle => 'Goge asusunka da bayananka har abada';
+
+  @override
+  String get phone => 'Waya';
+
+  @override
+  String get birthday => 'Ranar Haihuwa';
+
+  @override
+  String get occupation => 'Sana\'a';
+
+  @override
+  String get skills => 'Basira';
+
+  @override
+  String get bio => 'Tarihin Kai';
+
+  @override
+  String get commitment => 'Alƙawari';
+
+  @override
+  String get not_set => 'Ba a saita ba';
+
+  @override
+  String get active_availability => 'Kasancewa a Shirye';
+
+  @override
+  String get financial_and_availability => 'Kuɗi da Kasancewa a Shirye';
+
+  @override
+  String get notification_settings => 'Saitunan Sanarwa';
+
+  @override
+  String get push_notifications => 'Sanarwar Wayar Hannu';
+
+  @override
+  String get enable_push_notifications => 'Kunna Sanarwa';
+
+  @override
+  String get push_notifications_subtitle =>
+      'Karɓi tunatarwa da sabbin labaran hidima a wannan na\'ura';
+
+  @override
+  String get daily_reminders => 'Tunatarwar Yau da Kullum';
+
+  @override
+  String get morning_reminder_time => 'Lokacin Tunatarwar Safe';
+
+  @override
+  String get evening_reminder_time => 'Lokacin Tunatarwar Yamma';
+
+  @override
+  String get daily_verse_reminder => 'Tunatarwar Ayar Yau';
+
+  @override
+  String get daily_verse_reminder_subtitle =>
+      'Sami ayoyin Littafi Mai Tsarki kowace rana';
+
+  @override
+  String get prayer_reminder => 'Tunatarwar Addu\'a';
+
+  @override
+  String get prayer_reminder_subtitle => 'Tunatarwar addu\'a ta yau da kullum';
+
+  @override
+  String get health_tracking_subtitle => 'Tunatarwar lafiya da walwala';
+
+  @override
+  String get study_reminder => 'Tunatarwar Nazari';
+
+  @override
+  String get study_reminder_subtitle => 'Tunatarwar nazarin Littafi Mai Tsarki';
+
+  @override
+  String get mission_reminder => 'Tunatarwar Aikin Bishara';
+
+  @override
+  String get mission_reminder_subtitle =>
+      'Tunatarwar aikin bishara da wayar da kai';
+
+  @override
+  String get streak_reminder_title => 'Tunatarwar Wasannin Baibul';
+
+  @override
+  String get streak_reminder_subtitle =>
+      'Tunatarwar yamma don ci gaba da haddace ayoyin Baibul';
+
+  @override
+  String get monthly_giving_reminder => 'Tunatarwar Gudummawar Wata';
+
+  @override
+  String get monthly_giving_opt_out =>
+      'Tunatarwa a ranar 1 ga kowane wata — kashe don fita';
+
+  @override
+  String get monthly_giving_admin_managed =>
+      'Shugaban hidima ne ke kula da wannan tunatarwa.';
+
+  @override
+  String get sound_and_alerts => 'Sauti da Faɗakarwa';
+
+  @override
+  String get notification_sound => 'Sautin Sanarwa';
+
+  @override
+  String get notification_sound_subtitle =>
+      'Kunna sauti lokacin da tunatarwa ta zo';
+
+  @override
+  String get home_screen_widget => 'Wijet na Ayar Yau';
+
+  @override
+  String get home_screen_widget_subtitle =>
+      'Sanya ayar yau a kan allon farko na wayarka';
+
+  @override
+  String get send_test_notification => 'Aika Sanarwar Gwaji';
+
+  @override
+  String get bible_tab_reader => 'Karatu';
+
+  @override
+  String get bible_tab_search => 'Bincika';
+
+  @override
+  String get bible_tab_my_study => 'Nazarina';
+
+  @override
+  String get book_label => 'Littafi';
+
+  @override
+  String get chapter_label => 'Sura';
+
+  @override
+  String get bible_game_mode_fill => 'Cike Giɓi';
+
+  @override
+  String get bible_game_mode_speak => 'Faɗi Kuma Ka Karanta';
+
+  @override
+  String get bible_game_mode_ref => 'Ƙalubalen Nuni';
+
+  @override
+  String get meditation_preview => 'Duba Tunani';
+
+  @override
+  String get curated_bundles => 'Tarin Ayoyi';
+
+  @override
+  String get my_verse_pack => 'Tarin Ayoyina';
 }

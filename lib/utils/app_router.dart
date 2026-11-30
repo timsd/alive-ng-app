@@ -19,6 +19,7 @@ import '../screens/missions/missions_screen.dart';
 import '../screens/auth/appwrite_auth_screen.dart';
 import '../services/office_access_service.dart';
 import '../screens/auth/reset_password_screen.dart';
+import '../screens/auth/verify_email_screen.dart';
 import '../main.dart';
 import '../screens/about/about_app_screen.dart';
 import '../screens/about/about_alive_screen.dart';
@@ -124,6 +125,7 @@ bool _isGuestAccessibleRoute(String path) {
     '/non-monetary-gift',
     '/admin-approve',
     '/reset-password',
+    '/verify-email',
     '/meet',
     '/conference',
     '/events',
@@ -228,6 +230,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       AppConstants.authRoute,
       AppConstants.onboardingRoute,
       AppConstants.resetPasswordRoute,
+      AppConstants.verifyEmailRoute,
       '/oath',
       '/profile-completion',
       '/admin-approve',
@@ -343,6 +346,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           state.uri.path != AppConstants.donationRoute &&
           state.uri.path != '/donate' &&
           state.uri.path != AppConstants.resetPasswordRoute &&
+          state.uri.path != AppConstants.verifyEmailRoute &&
           state.uri.path != AppConstants.authRoute) {
         final target = state.uri.toString();
         if (target.isNotEmpty &&
@@ -400,7 +404,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // recovery screen never rendered, no matter how good the link was.
       if (!isAuthenticated &&
           !isAuthRoute &&
-          state.uri.path != AppConstants.resetPasswordRoute) {
+          state.uri.path != AppConstants.resetPasswordRoute &&
+          state.uri.path != AppConstants.verifyEmailRoute) {
         final target = state.uri.toString();
         if (target.isNotEmpty &&
             target != '/' &&
@@ -561,6 +566,50 @@ final routerProvider = Provider<GoRouter>((ref) {
               fromBaseFrag['token'];
 
           return ResetPasswordScreen(
+            userId: resolvedUserId,
+            secret: resolvedSecret,
+          );
+        },
+      ),
+
+      GoRoute(
+        path: AppConstants.verifyEmailRoute,
+        builder: (context, state) {
+          final query = state.uri.queryParameters;
+          final fragment = state.uri.fragment;
+          final fromFragment = fragment.contains('?')
+              ? Uri.splitQueryString(fragment.split('?').last)
+              : const <String, String>{};
+
+          final baseQuery = Uri.base.queryParameters;
+          final baseFrag = Uri.base.fragment;
+          final fromBaseFrag = baseFrag.contains('?')
+              ? Uri.splitQueryString(baseFrag.split('?').last)
+              : const <String, String>{};
+
+          final resolvedUserId = query['userId'] ??
+              query['user_id'] ??
+              query['id'] ??
+              fromFragment['userId'] ??
+              fromFragment['user_id'] ??
+              fromFragment['id'] ??
+              baseQuery['userId'] ??
+              baseQuery['user_id'] ??
+              baseQuery['id'] ??
+              fromBaseFrag['userId'] ??
+              fromBaseFrag['user_id'] ??
+              fromBaseFrag['id'];
+
+          final resolvedSecret = query['secret'] ??
+              query['token'] ??
+              fromFragment['secret'] ??
+              fromFragment['token'] ??
+              baseQuery['secret'] ??
+              baseQuery['token'] ??
+              fromBaseFrag['secret'] ??
+              fromBaseFrag['token'];
+
+          return VerifyEmailScreen(
             userId: resolvedUserId,
             secret: resolvedSecret,
           );

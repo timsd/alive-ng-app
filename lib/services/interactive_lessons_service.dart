@@ -506,6 +506,7 @@ class InteractiveLessonsService extends ChangeNotifier {
   Future<void> _syncLessonToRemote(InteractiveLessonItem lesson) async {
     final docId = AppwriteIdUtils.toValidUid(lesson.id);
     final payload = {
+      'key': docId,
       'type': 'interactive_lesson',
       'title': lesson.title,
       'content': lesson.content,

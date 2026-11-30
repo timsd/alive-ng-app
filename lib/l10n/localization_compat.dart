@@ -807,6 +807,20 @@ String lookupLegacyMessage(AppLocalizations messages, String key) {
       return messages.donation_success_title;
     case 'donation_success_message':
       return messages.donation_success_message;
+    case 'reflection':
+      return messages.reflection;
+    case 'forgot_password':
+      return messages.forgot_password;
+    case 'continue_as_guest':
+      return messages.continue_as_guest;
+    case 'reset_password':
+      return messages.reset_password;
+    case 'password_reset_email_sent':
+      return messages.password_reset_email_sent;
+    case 'send_reset_link':
+      return messages.send_reset_link;
+    case 'add_daily_verse_widget':
+      return messages.add_daily_verse_widget;
     default:
       return TextFormatter.formatText(key);
   }

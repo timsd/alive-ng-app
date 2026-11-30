@@ -1413,16 +1413,14 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
     ref.read(bibleGameProvider.notifier).checkAnswer();
     final gs = ref.read(bibleGameProvider);
     if (!gs.showStarAnimation) {
-      // On Attempts 1 & 2, unlock & clear ONLY the red/wrong blanks so the
-      // player finishes this pass first and then fixes wrong words on the next
-      // attempt while keeping green correct words locked in!
+      // On Attempts 1 & 2, clear ALL blanks for a clean next retry pass;
+      // on Attempt 3, keep the green/red feedback visible while Hint &
+      // Word-by-Word Verse Analysis (-2 pts) unlocks.
       if (gs.attemptCount < 3) {
         setState(() {
+          _blankLockedResults.clear();
           for (final index in gs.blankedWords) {
-            if (_blankLockedResults[index] != true) {
-              _blankLockedResults.remove(index);
-              _blankControllers[index]?.clear();
-            }
+            _blankControllers[index]?.clear();
           }
         });
       }
@@ -1433,7 +1431,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         SnackBar(
           content: Text(
             gs.attemptCount < 3
-                ? 'Incorrect word(s) cleared — green words stay locked! (Attempt ${gs.attemptCount} of 3)'
+                ? 'Not quite — all blanks cleared for your next retry! (Attempt ${gs.attemptCount} of 3)'
                 : '3 failed attempts. Tap below to use Hint & Analysis (-2 pts).',
           ),
           duration: const Duration(seconds: 3),
@@ -3177,6 +3175,8 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                       controller: _blankControllers[index],
                       focusNode: _blankFocusNodes[index],
                       readOnly: isLocked,
+                      canRequestFocus: !isLocked,
+                      enableInteractiveSelection: !isLocked,
                       textInputAction: TextInputAction.next,
                       onSubmitted: (_) {
                         _lockBlankIfTyped(index, words);

@@ -187,6 +187,12 @@ class AppwriteBackendConfig {
   /// giving `https://app.alivenigeria.org/reset-password?userId=..&secret=..`.
   static const String passwordRecoveryUrl =
       'https://app.alivenigeria.org/reset-password';
+
+  /// The link Appwrite's email verification mail points at.
+  /// Appwrite appends `?userId=..&secret=..`, giving
+  /// `https://app.alivenigeria.org/verify-email?userId=..&secret=..`.
+  static const String emailVerificationUrl =
+      'https://app.alivenigeria.org/verify-email';
   static const String oauthSuccessUrl = 'https://app.alivenigeria.org/home';
   static const String oauthFailureUrl = 'https://app.alivenigeria.org/auth';
 

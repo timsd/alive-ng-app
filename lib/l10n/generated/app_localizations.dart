@@ -2495,6 +2495,492 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search members...'**
   String get search_members_hint;
+
+  /// No description provided for @forgot_password.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password?'**
+  String get forgot_password;
+
+  /// No description provided for @continue_as_guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as Guest'**
+  String get continue_as_guest;
+
+  /// No description provided for @reset_password.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Password'**
+  String get reset_password;
+
+  /// No description provided for @password_reset_email_sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset link sent to your email.'**
+  String get password_reset_email_sent;
+
+  /// No description provided for @send_reset_link.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Reset Link'**
+  String get send_reset_link;
+
+  /// No description provided for @reflection.
+  ///
+  /// In en, this message translates to:
+  /// **'Reflection'**
+  String get reflection;
+
+  /// No description provided for @add_daily_verse_widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Daily Verse Home Widget'**
+  String get add_daily_verse_widget;
+
+  /// No description provided for @verify_email_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Email Verification'**
+  String get verify_email_title;
+
+  /// No description provided for @verifying_your_email.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying Your Email'**
+  String get verifying_your_email;
+
+  /// No description provided for @verifying_email_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Please hold on a moment while we confirm your ALIVE Nigeria account.'**
+  String get verifying_email_desc;
+
+  /// No description provided for @email_verified_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Email Verified!'**
+  String get email_verified_title;
+
+  /// No description provided for @email_verified_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address has been confirmed. Welcome to the ALIVE Nigeria community!'**
+  String get email_verified_desc;
+
+  /// No description provided for @continue_to_alive.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to ALIVE'**
+  String get continue_to_alive;
+
+  /// No description provided for @verification_link_expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification Link Expired'**
+  String get verification_link_expired;
+
+  /// No description provided for @resend_link.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend Link'**
+  String get resend_link;
+
+  /// No description provided for @verify_your_email_address.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your email address'**
+  String get verify_your_email_address;
+
+  /// No description provided for @send_link.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Link'**
+  String get send_link;
+
+  /// No description provided for @ive_verified.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve Verified'**
+  String get ive_verified;
+
+  /// No description provided for @sending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending...'**
+  String get sending;
+
+  /// No description provided for @checking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking...'**
+  String get checking;
+
+  /// No description provided for @personal_ministry_info.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal & Ministry Info'**
+  String get personal_ministry_info;
+
+  /// No description provided for @preferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get preferences;
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @auto_follow_device.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (Follow Device)'**
+  String get auto_follow_device;
+
+  /// No description provided for @achievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get achievements;
+
+  /// No description provided for @view_ministry_achievements.
+  ///
+  /// In en, this message translates to:
+  /// **'View your ministry achievements'**
+  String get view_ministry_achievements;
+
+  /// No description provided for @recurring_giving.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring Giving'**
+  String get recurring_giving;
+
+  /// No description provided for @monthly_donations.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Donations'**
+  String get monthly_donations;
+
+  /// No description provided for @view_cancel_recurring.
+  ///
+  /// In en, this message translates to:
+  /// **'View or cancel your recurring donations'**
+  String get view_cancel_recurring;
+
+  /// No description provided for @account_security.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & Security'**
+  String get account_security;
+
+  /// No description provided for @send_password_reset_email.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a password reset email'**
+  String get send_password_reset_email;
+
+  /// No description provided for @sign_out_of_account.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of your account'**
+  String get sign_out_of_account;
+
+  /// No description provided for @delete_account.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account'**
+  String get delete_account;
+
+  /// No description provided for @delete_account_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete your account and data'**
+  String get delete_account_subtitle;
+
+  /// No description provided for @phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get phone;
+
+  /// No description provided for @birthday.
+  ///
+  /// In en, this message translates to:
+  /// **'Birthday'**
+  String get birthday;
+
+  /// No description provided for @occupation.
+  ///
+  /// In en, this message translates to:
+  /// **'Occupation'**
+  String get occupation;
+
+  /// No description provided for @skills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get skills;
+
+  /// No description provided for @bio.
+  ///
+  /// In en, this message translates to:
+  /// **'Bio'**
+  String get bio;
+
+  /// No description provided for @commitment.
+  ///
+  /// In en, this message translates to:
+  /// **'Commitment'**
+  String get commitment;
+
+  /// No description provided for @not_set.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get not_set;
+
+  /// No description provided for @active_availability.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Availability'**
+  String get active_availability;
+
+  /// No description provided for @financial_and_availability.
+  ///
+  /// In en, this message translates to:
+  /// **'Financial & Active Availability'**
+  String get financial_and_availability;
+
+  /// No description provided for @notification_settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Settings'**
+  String get notification_settings;
+
+  /// No description provided for @push_notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Push Notifications'**
+  String get push_notifications;
+
+  /// No description provided for @enable_push_notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Push Notifications'**
+  String get enable_push_notifications;
+
+  /// No description provided for @push_notifications_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive reminders and ministry updates on this device'**
+  String get push_notifications_subtitle;
+
+  /// No description provided for @daily_reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Reminders'**
+  String get daily_reminders;
+
+  /// No description provided for @morning_reminder_time.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning Reminder Time'**
+  String get morning_reminder_time;
+
+  /// No description provided for @evening_reminder_time.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening Reminder Time'**
+  String get evening_reminder_time;
+
+  /// No description provided for @daily_verse_reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Verse Reminder'**
+  String get daily_verse_reminder;
+
+  /// No description provided for @daily_verse_reminder_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get daily Bible verses'**
+  String get daily_verse_reminder_subtitle;
+
+  /// No description provided for @prayer_reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer Reminder'**
+  String get prayer_reminder;
+
+  /// No description provided for @prayer_reminder_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily prayer reminders'**
+  String get prayer_reminder_subtitle;
+
+  /// No description provided for @health_tracking_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Health and wellness reminders'**
+  String get health_tracking_subtitle;
+
+  /// No description provided for @study_reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Study Reminder'**
+  String get study_reminder;
+
+  /// No description provided for @study_reminder_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bible study reminders'**
+  String get study_reminder_subtitle;
+
+  /// No description provided for @mission_reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission Reminder'**
+  String get mission_reminder;
+
+  /// No description provided for @mission_reminder_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission and outreach reminders'**
+  String get mission_reminder_subtitle;
+
+  /// No description provided for @streak_reminder_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Bible Game Streak Reminder'**
+  String get streak_reminder_title;
+
+  /// No description provided for @streak_reminder_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily evening nudge to keep your Scripture memory streak alive'**
+  String get streak_reminder_subtitle;
+
+  /// No description provided for @monthly_giving_reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Giving Reminder'**
+  String get monthly_giving_reminder;
+
+  /// No description provided for @monthly_giving_opt_out.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder on the 1st of each month — turn off to opt out'**
+  String get monthly_giving_opt_out;
+
+  /// No description provided for @monthly_giving_admin_managed.
+  ///
+  /// In en, this message translates to:
+  /// **'This reminder is managed by the ministry admin.'**
+  String get monthly_giving_admin_managed;
+
+  /// No description provided for @sound_and_alerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound & Alerts'**
+  String get sound_and_alerts;
+
+  /// No description provided for @notification_sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Sound'**
+  String get notification_sound;
+
+  /// No description provided for @notification_sound_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a sound when reminders arrive'**
+  String get notification_sound_subtitle;
+
+  /// No description provided for @home_screen_widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Verse Home Widget'**
+  String get home_screen_widget;
+
+  /// No description provided for @home_screen_widget_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin today\'s verse right on your phone home screen'**
+  String get home_screen_widget_subtitle;
+
+  /// No description provided for @send_test_notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Test Notification'**
+  String get send_test_notification;
+
+  /// No description provided for @bible_tab_reader.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader'**
+  String get bible_tab_reader;
+
+  /// No description provided for @bible_tab_search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get bible_tab_search;
+
+  /// No description provided for @bible_tab_my_study.
+  ///
+  /// In en, this message translates to:
+  /// **'My Study'**
+  String get bible_tab_my_study;
+
+  /// No description provided for @book_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get book_label;
+
+  /// No description provided for @chapter_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter'**
+  String get chapter_label;
+
+  /// No description provided for @bible_game_mode_fill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the Gaps'**
+  String get bible_game_mode_fill;
+
+  /// No description provided for @bible_game_mode_speak.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak & Recite'**
+  String get bible_game_mode_speak;
+
+  /// No description provided for @bible_game_mode_ref.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference Challenge'**
+  String get bible_game_mode_ref;
+
+  /// No description provided for @meditation_preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Meditation Preview'**
+  String get meditation_preview;
+
+  /// No description provided for @curated_bundles.
+  ///
+  /// In en, this message translates to:
+  /// **'Curated Bundles'**
+  String get curated_bundles;
+
+  /// No description provided for @my_verse_pack.
+  ///
+  /// In en, this message translates to:
+  /// **'My Verse Pack'**
+  String get my_verse_pack;
 }
 
 class _AppLocalizationsDelegate

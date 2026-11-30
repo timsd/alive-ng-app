@@ -1249,4 +1249,257 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get search_members_hint => 'Search members...';
+
+  @override
+  String get forgot_password => 'Forgot Password?';
+
+  @override
+  String get continue_as_guest => 'Continue as Guest';
+
+  @override
+  String get reset_password => 'Reset Password';
+
+  @override
+  String get password_reset_email_sent =>
+      'Password reset link sent to your email.';
+
+  @override
+  String get send_reset_link => 'Send Reset Link';
+
+  @override
+  String get reflection => 'Reflection';
+
+  @override
+  String get add_daily_verse_widget => 'Add Daily Verse Home Widget';
+
+  @override
+  String get verify_email_title => 'Email Verification';
+
+  @override
+  String get verifying_your_email => 'Verifying Your Email';
+
+  @override
+  String get verifying_email_desc =>
+      'Please hold on a moment while we confirm your ALIVE Nigeria account.';
+
+  @override
+  String get email_verified_title => 'Email Verified!';
+
+  @override
+  String get email_verified_desc =>
+      'Your email address has been confirmed. Welcome to the ALIVE Nigeria community!';
+
+  @override
+  String get continue_to_alive => 'Continue to ALIVE';
+
+  @override
+  String get verification_link_expired => 'Verification Link Expired';
+
+  @override
+  String get resend_link => 'Resend Link';
+
+  @override
+  String get verify_your_email_address => 'Verify your email address';
+
+  @override
+  String get send_link => 'Send Link';
+
+  @override
+  String get ive_verified => 'I\'ve Verified';
+
+  @override
+  String get sending => 'Sending...';
+
+  @override
+  String get checking => 'Checking...';
+
+  @override
+  String get personal_ministry_info => 'Personal & Ministry Info';
+
+  @override
+  String get preferences => 'Preferences';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get auto_follow_device => 'Auto (Follow Device)';
+
+  @override
+  String get achievements => 'Achievements';
+
+  @override
+  String get view_ministry_achievements => 'View your ministry achievements';
+
+  @override
+  String get recurring_giving => 'Recurring Giving';
+
+  @override
+  String get monthly_donations => 'Monthly Donations';
+
+  @override
+  String get view_cancel_recurring => 'View or cancel your recurring donations';
+
+  @override
+  String get account_security => 'Account & Security';
+
+  @override
+  String get send_password_reset_email => 'Send a password reset email';
+
+  @override
+  String get sign_out_of_account => 'Sign out of your account';
+
+  @override
+  String get delete_account => 'Delete Account';
+
+  @override
+  String get delete_account_subtitle =>
+      'Permanently delete your account and data';
+
+  @override
+  String get phone => 'Phone';
+
+  @override
+  String get birthday => 'Birthday';
+
+  @override
+  String get occupation => 'Occupation';
+
+  @override
+  String get skills => 'Skills';
+
+  @override
+  String get bio => 'Bio';
+
+  @override
+  String get commitment => 'Commitment';
+
+  @override
+  String get not_set => 'Not set';
+
+  @override
+  String get active_availability => 'Active Availability';
+
+  @override
+  String get financial_and_availability => 'Financial & Active Availability';
+
+  @override
+  String get notification_settings => 'Notification Settings';
+
+  @override
+  String get push_notifications => 'Push Notifications';
+
+  @override
+  String get enable_push_notifications => 'Enable Push Notifications';
+
+  @override
+  String get push_notifications_subtitle =>
+      'Receive reminders and ministry updates on this device';
+
+  @override
+  String get daily_reminders => 'Daily Reminders';
+
+  @override
+  String get morning_reminder_time => 'Morning Reminder Time';
+
+  @override
+  String get evening_reminder_time => 'Evening Reminder Time';
+
+  @override
+  String get daily_verse_reminder => 'Daily Verse Reminder';
+
+  @override
+  String get daily_verse_reminder_subtitle => 'Get daily Bible verses';
+
+  @override
+  String get prayer_reminder => 'Prayer Reminder';
+
+  @override
+  String get prayer_reminder_subtitle => 'Daily prayer reminders';
+
+  @override
+  String get health_tracking_subtitle => 'Health and wellness reminders';
+
+  @override
+  String get study_reminder => 'Study Reminder';
+
+  @override
+  String get study_reminder_subtitle => 'Bible study reminders';
+
+  @override
+  String get mission_reminder => 'Mission Reminder';
+
+  @override
+  String get mission_reminder_subtitle => 'Mission and outreach reminders';
+
+  @override
+  String get streak_reminder_title => 'Bible Game Streak Reminder';
+
+  @override
+  String get streak_reminder_subtitle =>
+      'Daily evening nudge to keep your Scripture memory streak alive';
+
+  @override
+  String get monthly_giving_reminder => 'Monthly Giving Reminder';
+
+  @override
+  String get monthly_giving_opt_out =>
+      'Reminder on the 1st of each month — turn off to opt out';
+
+  @override
+  String get monthly_giving_admin_managed =>
+      'This reminder is managed by the ministry admin.';
+
+  @override
+  String get sound_and_alerts => 'Sound & Alerts';
+
+  @override
+  String get notification_sound => 'Notification Sound';
+
+  @override
+  String get notification_sound_subtitle =>
+      'Play a sound when reminders arrive';
+
+  @override
+  String get home_screen_widget => 'Daily Verse Home Widget';
+
+  @override
+  String get home_screen_widget_subtitle =>
+      'Pin today\'s verse right on your phone home screen';
+
+  @override
+  String get send_test_notification => 'Send Test Notification';
+
+  @override
+  String get bible_tab_reader => 'Reader';
+
+  @override
+  String get bible_tab_search => 'Search';
+
+  @override
+  String get bible_tab_my_study => 'My Study';
+
+  @override
+  String get book_label => 'Book';
+
+  @override
+  String get chapter_label => 'Chapter';
+
+  @override
+  String get bible_game_mode_fill => 'Fill in the Gaps';
+
+  @override
+  String get bible_game_mode_speak => 'Speak & Recite';
+
+  @override
+  String get bible_game_mode_ref => 'Reference Challenge';
+
+  @override
+  String get meditation_preview => 'Meditation Preview';
+
+  @override
+  String get curated_bundles => 'Curated Bundles';
+
+  @override
+  String get my_verse_pack => 'My Verse Pack';
 }

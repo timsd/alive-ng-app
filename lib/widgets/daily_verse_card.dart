@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import '../utils/error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:intl/intl.dart';
 
+import '../l10n/l10n_extensions.dart';
 import '../providers/language_provider.dart';
 import '../models/app_models.dart';
 import '../services/bible_game_preferences_service.dart';
+import '../services/bible_source.dart';
 import '../services/daily_verse_widget_service.dart';
 import '../services/tts_service.dart';
-import '../utils/text_formatter.dart';
 import 'bible_reference_widget.dart';
 import 'daily_verse_widget_sheet.dart';
 import 'shimmer_loading.dart';
@@ -22,11 +22,13 @@ import 'shimmer_loading.dart';
 class DailyVerseCard extends ConsumerStatefulWidget {
   final DailyVerse? verse;
   final bool isLoading;
+  final bool enablePlatformServices;
 
   const DailyVerseCard({
     super.key,
     this.verse,
     this.isLoading = false,
+    this.enablePlatformServices = true,
   });
 
   @override
@@ -41,16 +43,19 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
   @override
   void initState() {
     super.initState();
-    _tts.initialize();
-    _tts.addCompletionListener(_onTtsComplete);
-    _syncWidgetIfNeeded();
+    if (widget.enablePlatformServices) {
+      _tts.initialize();
+      _tts.addCompletionListener(_onTtsComplete);
+      _syncWidgetIfNeeded();
+    }
   }
 
   @override
   void didUpdateWidget(covariant DailyVerseCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.verse?.reference != widget.verse?.reference ||
-        oldWidget.verse?.verse != widget.verse?.verse) {
+    if (widget.enablePlatformServices &&
+        (oldWidget.verse?.reference != widget.verse?.reference ||
+            oldWidget.verse?.verse != widget.verse?.verse)) {
       _syncWidgetIfNeeded();
     }
   }
@@ -68,7 +73,7 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
       DailyVerseWidgetService.instance.syncDailyVerse(
         verse: v.verse,
         reference: v.reference,
-        translation: v.translation ?? 'KJV',
+        translation: v.translation.isNotEmpty ? v.translation : 'KJV',
         streak: stats.versesCompleted,
         points: stats.highestScore,
       ),
@@ -89,7 +94,27 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
     }
   }
 
-  Future<void> _speakVerse() async {
+  /// Resolves the daily verse text into Yoruba (BM), Igbo (IGBOB), or Hausa
+  /// (HAU) from the offline [BibleSource] corpus when a Nigerian locale is
+  /// active, falling back gracefully to the remote English verse.
+  String _resolveLocalizedVerseText(DailyVerse verse, Locale locale) {
+    final code = locale.languageCode.toLowerCase();
+    if (code == 'en') return verse.verse;
+
+    final targetVersion = defaultBibleVersionForLocale(code);
+    final normalizedRef = verse.reference.trim().toLowerCase();
+    for (final entry in BibleSource.instance.dailyCorpus) {
+      if (entry.reference.trim().toLowerCase() == normalizedRef) {
+        final localized = entry.text[targetVersion] ?? entry.text[code];
+        if (localized != null && localized.trim().isNotEmpty) {
+          return localized.trim();
+        }
+      }
+    }
+    return verse.verse;
+  }
+
+  Future<void> _speakVerse(String displayText) async {
     if (widget.verse == null) return;
 
     setState(() {
@@ -97,8 +122,7 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
     });
 
     try {
-      final verseText = widget.verse!.verse;
-      final fullText = '$verseText. ${widget.verse!.reference}';
+      final fullText = '$displayText. ${widget.verse!.reference}';
       final lang = ref.read(localeProvider).languageCode;
       await _tts.speak(
         fullText,
@@ -134,6 +158,13 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final translate = ref.watch(translationProvider);
+    final locale = ref.watch(localeProvider);
+    final activeVersion = locale.languageCode == 'en'
+        ? (widget.verse?.translation ?? 'KJV')
+        : defaultBibleVersionForLocale(locale.languageCode);
+    final displayVerseText = widget.verse != null
+        ? _resolveLocalizedVerseText(widget.verse!, locale)
+        : '';
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -161,37 +192,51 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary
-                              .withValues(alpha: isDark ? 0.2 : 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.auto_stories_rounded,
-                              size: 14,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              TextFormatter.formatText('daily_verse').toUpperCase(),
-                              style: TextStyle(
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary
+                                .withValues(alpha: isDark ? 0.2 : 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_stories_rounded,
+                                size: 14,
                                 color: theme.colorScheme.primary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  translate('daily_verse').toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.primary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
-                        DateFormat('MMM d, y').format(DateTime.now()),
+                        formatLocalizedDate(
+                          DateTime.now(),
+                          locale,
+                          shortMonth: true,
+                          includeYear: true,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
@@ -213,7 +258,7 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                   ] else if (widget.verse != null) ...[
                     // Scripture quote
                     Text(
-                      '"${widget.verse!.verse}"',
+                      '"$displayVerseText"',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontStyle: FontStyle.italic,
                         height: 1.6,
@@ -233,7 +278,7 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                         Expanded(
                           child: BibleReferenceWidget(
                             text: widget.verse!.reference,
-                            preferredVersion: widget.verse?.translation,
+                            preferredVersion: activeVersion,
                             textStyle: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: theme.colorScheme.primary,
@@ -248,7 +293,9 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                             Material(
                               color: Colors.transparent,
                               child: InkWell(
-                                onTap: _isSpeaking ? _stopSpeaking : _speakVerse,
+                                onTap: _isSpeaking
+                                    ? _stopSpeaking
+                                    : () => _speakVerse(displayVerseText),
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -296,7 +343,11 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                             Material(
                               color: Colors.transparent,
                               child: InkWell(
-                                onTap: () => _shareVerse(context, widget.verse!),
+                                onTap: () => _shareVerse(
+                                  context,
+                                  widget.verse!,
+                                  displayVerseText,
+                                ),
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -331,16 +382,15 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                             if (!kIsWeb) ...[
                               const SizedBox(width: 6),
                               Tooltip(
-                                message: 'Add Daily Verse Home Widget',
+                                message: translate('add_daily_verse_widget'),
                                 child: Material(
                                   color: Colors.transparent,
                                   child: InkWell(
                                     onTap: () => DailyVerseWidgetSheet.show(
                                       context,
-                                      verse: widget.verse!.verse,
+                                      verse: displayVerseText,
                                       reference: widget.verse!.reference,
-                                      translation:
-                                          widget.verse!.translation ?? 'KJV',
+                                      translation: activeVersion,
                                     ),
                                     borderRadius: BorderRadius.circular(20),
                                     child: Container(
@@ -379,7 +429,7 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              TextFormatter.formatText('reflection'),
+                              translate('reflection'),
                               style: theme.textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: theme.colorScheme.secondary,
@@ -412,7 +462,7 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              TextFormatter.formatText('failed_to_load_verse'),
+                              translate('failed_to_load_verse'),
                               style: theme.textTheme.bodyMedium,
                             ),
                           ),
@@ -426,11 +476,11 @@ class _DailyVerseCardState extends ConsumerState<DailyVerseCard> {
     );
   }
 
-  void _shareVerse(BuildContext context, DailyVerse verse) {
+  void _shareVerse(BuildContext context, DailyVerse verse, String displayText) {
     final encodedRef = Uri.encodeComponent(verse.reference);
     final webAppUrl = 'https://app.alivenigeria.org/bible?ref=$encodedRef';
     final shareText =
-        '"${verse.verse}"\n— ${verse.reference}\n\nRead more on the ALIVE Nigeria app:\n$webAppUrl';
+        '"$displayText"\n— ${verse.reference}\n\nRead more on the ALIVE Nigeria app:\n$webAppUrl';
     SharePlus.instance.share(
       ShareParams(
         text: shareText,

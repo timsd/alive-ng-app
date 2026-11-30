@@ -223,10 +223,10 @@ class AppwriteAdminExportService {
       return {};
     }
     final map = resp.data;
-    if (execution.responseStatusCode >= 400 || map['error'] != null) {
+    if (resp.statusCode >= 400 || map['error'] != null) {
       throw AppException(
         map['error']?.toString() ??
-            'Paystack sync failed (status ${execution.responseStatusCode})',
+            'Paystack sync failed (status ${resp.statusCode})',
       );
     }
     return map;

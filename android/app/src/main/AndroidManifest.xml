@@ -219,6 +219,7 @@
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/library" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/billboard" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/reset-password" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/verify-email" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/admin-approve" />
             </intent-filter>
         </activity>

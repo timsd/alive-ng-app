@@ -1767,11 +1767,11 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             : _emailController.text.split('@').first;
         String welcomeMsg;
         if (category == 'coordinator') {
-          welcomeMsg = 'Welcome to ALIVE Nigeria, $name! Your ${requestedRole == 'leader' ? 'Staff' : 'Coordinator'} registration has been submitted for admin approval.';
+          welcomeMsg = 'Welcome to ALIVE Nigeria, $name! Your ${requestedRole == 'leader' ? 'Staff' : 'Coordinator'} registration has been submitted for admin approval. Check your inbox to verify your email.';
         } else if (category == 'guest') {
-          welcomeMsg = 'Welcome to ALIVE Nigeria, $name! You now have access to the ALIVE guest area.';
+          welcomeMsg = 'Welcome to ALIVE Nigeria, $name! Check your inbox to verify your email.';
         } else {
-          welcomeMsg = 'Welcome to ALIVE Nigeria, $name! 🎉';
+          welcomeMsg = 'Welcome to ALIVE Nigeria, $name! 🎉 Check your inbox to verify your email.';
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

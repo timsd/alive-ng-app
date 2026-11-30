@@ -42,7 +42,7 @@ class QuickActionsGrid extends ConsumerWidget {
       ),
       QuickAction(
         icon: Icons.medical_services_rounded,
-        title: 'Health+',
+        title: '${translate('health')}+',
         color: const Color(0xFF059669), // Emerald 600
         route: AppConstants.enhancedHealthRoute,
       ),

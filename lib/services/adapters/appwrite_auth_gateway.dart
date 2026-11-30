@@ -132,6 +132,7 @@ class AppwriteAuthGateway implements AuthGateway {
 
   @override
   Future<AppUser?> getCurrentUser() async {
+    final previous = _cachedUser;
     try {
       final sdkUser = await _service.getCurrentUser();
       if (sdkUser != null) {
@@ -143,6 +144,12 @@ class AppwriteAuthGateway implements AuthGateway {
     } catch (_) {
       // Offline fallback
       _cachedUser ??= await _loadPersistedOfflineUser();
+    }
+    if (previous?.uid != _cachedUser?.uid ||
+        previous?.isEmailVerified != _cachedUser?.isEmailVerified ||
+        previous?.email != _cachedUser?.email ||
+        previous?.displayName != _cachedUser?.displayName) {
+      _emitAuthState(_cachedUser);
     }
     return _cachedUser;
   }

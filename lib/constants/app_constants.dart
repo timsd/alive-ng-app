@@ -24,6 +24,7 @@ class AppConstants {
   static const String missionsRoute = '/missions';
   static const String authRoute = '/auth';
   static const String resetPasswordRoute = '/reset-password';
+  static const String verifyEmailRoute = '/verify-email';
   static const String bibleRoute = '/bible';
   static const String notificationSettingsRoute = '/notification-settings';
 

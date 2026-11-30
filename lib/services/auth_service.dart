@@ -340,6 +340,25 @@ class AuthService {
     }
   }
 
+  /// Confirm an Appwrite email verification token and refresh local auth state.
+  Future<void> completeEmailVerification({
+    required String userId,
+    required String secret,
+  }) async {
+    try {
+      await _appwriteAuth.completeEmailVerification(
+        userId: userId,
+        secret: secret,
+      );
+      await getCurrentUser();
+    } catch (e) {
+      throw AuthException(
+        'Unable to verify email. This link may have expired or already been used.',
+        originalError: e,
+      );
+    }
+  }
+
   /// Permanently deletes the signed-in member's profile data.
   ///
   /// A confirmation email is dispatched to the member *before* the profile is

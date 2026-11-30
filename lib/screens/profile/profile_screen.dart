@@ -31,6 +31,7 @@ import 'edit_profile_screen.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../constants/app_constants.dart';
 import '../../widgets/custom_image.dart';
+import '../../widgets/email_verification_banner.dart';
 import '../../widgets/shimmer_loading.dart';
 import 'subscriptions_sheet.dart';
 
@@ -323,6 +324,12 @@ class ProfileScreen extends ConsumerWidget {
     final birthdayGreeting =
         isBirthday ? BirthdayGreetingService.generateForUser(profile) : null;
 
+    final l10n = ref.watch(appLocalizationsProvider);
+    final currentUser = ref.watch(currentUserProvider);
+    final showEmailVerificationBanner = currentUser != null &&
+        !currentUser.isEmailVerified &&
+        currentUser.email.trim().isNotEmpty;
+
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.symmetric(
@@ -340,6 +347,18 @@ class ProfileScreen extends ConsumerWidget {
             effectiveApproval: effectiveApproval,
             onEditProfile: () => _navigateToEditProfile(context, ref, profile),
           ),
+          if (showEmailVerificationBanner) ...[
+            const SizedBox(height: 16),
+            EmailVerificationBanner(
+              email: currentUser.email.trim(),
+              onCheckVerified: () async {
+                final refreshed =
+                    await ref.read(authGatewayProvider).getCurrentUser();
+                ref.invalidate(currentUserProfileProvider);
+                return refreshed?.isEmailVerified ?? false;
+              },
+            ),
+          ],
           if (birthdayGreeting != null) ...[
             const SizedBox(height: 16),
             _BirthdayGreetingCard(greeting: birthdayGreeting),
@@ -348,35 +367,35 @@ class ProfileScreen extends ConsumerWidget {
 
           // ── Personal & Ministry Info ──
           _InfoSection(
-            title: 'Personal & Ministry Info',
+            title: l10n.personal_ministry_info,
             icon: Icons.person_rounded,
             items: [
               _InfoItem(
-                  'Email', profile.email ?? 'Not set', Icons.email_rounded),
-              _InfoItem('Phone', profile.phoneNumber ?? 'Not set',
+                  l10n.email, profile.email ?? l10n.not_set, Icons.email_rounded),
+              _InfoItem(l10n.phone, profile.phoneNumber ?? l10n.not_set,
                   Icons.phone_rounded),
               _InfoItem(
-                'Birthday',
+                l10n.birthday,
                 profile.dateOfBirth != null
                     ? DateFormat('MMMM d').format(profile.dateOfBirth!)
-                    : 'Not set',
+                    : l10n.not_set,
                 Icons.cake_rounded,
               ),
-              _InfoItem('Location', profile.location ?? 'Not set',
+              _InfoItem(l10n.location, profile.location ?? l10n.not_set,
                   Icons.location_on_rounded),
-              _InfoItem('Local Church', profile.localChurch ?? 'Not set',
+              _InfoItem(l10n.local_church, profile.localChurch ?? l10n.not_set,
                   Icons.church_rounded),
-              _InfoItem('Chapter', profile.localChapter ?? 'Not set',
+              _InfoItem(l10n.local_chapter, profile.localChapter ?? l10n.not_set,
                   Icons.groups_rounded),
-              _InfoItem('Occupation', profile.occupation ?? 'Not set',
+              _InfoItem(l10n.occupation, profile.occupation ?? l10n.not_set,
                   Icons.work_rounded),
               _InfoItem(
-                  'Skills', profile.skills ?? 'Not set', Icons.build_rounded),
+                  l10n.skills, profile.skills ?? l10n.not_set, Icons.build_rounded),
               if (profile.bio != null && profile.bio!.isNotEmpty)
-                _InfoItem('Bio', profile.bio!, Icons.info_rounded),
+                _InfoItem(l10n.bio, profile.bio!, Icons.info_rounded),
               _InfoItem(
-                'Commitment',
-                _formatCommitment(profile.commitmentType),
+                l10n.commitment,
+                _formatCommitment(profile.commitmentType, l10n),
                 Icons.handshake_rounded,
               ),
             ],
@@ -385,13 +404,13 @@ class ProfileScreen extends ConsumerWidget {
 
           // ── Preferences ──
           _SectionCard(
-            title: translate('preferences'),
+            title: l10n.preferences,
             icon: Icons.tune_rounded,
             children: [
               _ActionTile(
                 icon: Icons.language_rounded,
                 iconColor: const Color(0xFF3B82F6),
-                title: translate('language'),
+                title: l10n.language,
                 subtitle: SupportedLanguage.values
                     .firstWhere(
                       (l) => l.code == ref.watch(localeProvider).languageCode,
@@ -403,18 +422,18 @@ class ProfileScreen extends ConsumerWidget {
               _ActionTile(
                 icon: Icons.brightness_6_rounded,
                 iconColor: const Color(0xFF0EA5E9),
-                title: 'Appearance',
+                title: l10n.appearance,
                 subtitle: switch (ref.watch(themeModeProvider)) {
-                  ThemeMode.system => 'Auto (Follow Device)',
-                  ThemeMode.light => 'Light Mode',
-                  ThemeMode.dark => 'Dark Mode',
+                  ThemeMode.system => l10n.auto_follow_device,
+                  ThemeMode.light => l10n.light_mode,
+                  ThemeMode.dark => l10n.dark_mode,
                 },
                 onTap: () => _showThemeSelector(context, ref),
               ),
               _ActionTile(
                 icon: Icons.notifications_rounded,
                 iconColor: const Color(0xFFEAB308),
-                title: translate('notifications'),
+                title: l10n.notifications,
                 subtitle: translate('manage_notifications'),
                 onTap: () =>
                     context.push(AppConstants.notificationSettingsRoute),
@@ -422,8 +441,8 @@ class ProfileScreen extends ConsumerWidget {
               _ActionTile(
                 icon: Icons.emoji_events_rounded,
                 iconColor: const Color(0xFF8B5CF6),
-                title: 'Achievements',
-                subtitle: 'View your ministry achievements',
+                title: l10n.achievements,
+                subtitle: l10n.view_ministry_achievements,
                 onTap: () => context.push('/achievements'),
               ),
             ],
@@ -432,14 +451,14 @@ class ProfileScreen extends ConsumerWidget {
 
           // ── Recurring Giving ──
           _SectionCard(
-            title: 'Recurring Giving',
+            title: l10n.recurring_giving,
             icon: Icons.autorenew_rounded,
             children: [
               _ActionTile(
                 icon: Icons.card_membership_rounded,
                 iconColor: const Color(0xFF10B981),
-                title: 'Monthly Donations',
-                subtitle: 'View or cancel your recurring donations',
+                title: l10n.monthly_donations,
+                subtitle: l10n.view_cancel_recurring,
                 onTap: () => _showSubscriptionsSheet(context, profile),
               ),
             ],
@@ -448,29 +467,29 @@ class ProfileScreen extends ConsumerWidget {
 
           // ── Account & Security ──
           _SectionCard(
-            title: 'Account & Security',
+            title: l10n.account_security,
             icon: Icons.security_rounded,
             children: [
               _BiometricToggle(profile: profile),
               _ActionTile(
                 icon: Icons.lock_reset_rounded,
                 iconColor: const Color(0xFF3B82F6),
-                title: 'Reset Password',
-                subtitle: 'Send a password reset email',
+                title: l10n.reset_password,
+                subtitle: l10n.send_password_reset_email,
                 onTap: () => _showResetPasswordDialog(context, profile),
               ),
               _ActionTile(
                 icon: Icons.logout_rounded,
                 iconColor: const Color(0xFFF59E0B),
-                title: 'Sign Out',
-                subtitle: 'Sign out of your account',
+                title: l10n.sign_out,
+                subtitle: l10n.sign_out_of_account,
                 onTap: () => _showSignOutDialog(context, ref),
               ),
               _ActionTile(
                 icon: Icons.delete_forever_rounded,
                 iconColor: const Color(0xFFDC2626),
-                title: 'Delete Account',
-                subtitle: 'Permanently delete your account and data',
+                title: l10n.delete_account,
+                subtitle: l10n.delete_account_subtitle,
                 onTap: () => _showDeleteAccountDialog(context, ref),
                 isDanger: true,
               ),
@@ -482,16 +501,16 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  String _formatCommitment(String? type) {
+  String _formatCommitment(String? type, dynamic l10n) {
     switch (type) {
       case 'financial':
-        return 'Financial Commitment';
+        return l10n.financial_commitment;
       case 'active_availability':
-        return 'Active Availability';
+        return l10n.active_availability;
       case 'both':
-        return 'Financial & Active Availability';
+        return l10n.financial_and_availability;
       default:
-        return 'Not set';
+        return l10n.not_set;
     }
   }
 

@@ -15,6 +15,8 @@ import '../../services/tts_service.dart';
 import '../../services/user_statistics_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../l10n/l10n_extensions.dart';
+import '../../providers/language_provider.dart';
 import 'components/bible_study_tab.dart';
 
 class BibleReaderScreen extends ConsumerStatefulWidget {
@@ -207,13 +209,27 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
     }
     try {
       final prefs = await SharedPreferences.getInstance();
+      final appLocaleCode = ref.read(localeProvider).languageCode;
       if (targetLanguage != null && _languageCodes.containsKey(targetLanguage)) {
         _selectedLanguage = targetLanguage;
         await prefs.setString('last_read_bible_language', targetLanguage);
+        await prefs.setString('bible_language_synced_app_locale', appLocaleCode);
       } else {
         final savedLang = prefs.getString('last_read_bible_language');
-        if (savedLang != null && _languageCodes.containsKey(savedLang)) {
+        final syncedAppLocale =
+            prefs.getString('bible_language_synced_app_locale');
+        if (syncedAppLocale == appLocaleCode &&
+            savedLang != null &&
+            _languageCodes.containsKey(savedLang)) {
           _selectedLanguage = savedLang;
+        } else {
+          // Auto-align Bible Reader language & version with active app locale
+          _selectedLanguage = defaultBibleLanguageForLocale(appLocaleCode);
+          await prefs.setString('last_read_bible_language', _selectedLanguage);
+          await prefs.setString(
+            'bible_language_synced_app_locale',
+            appLocaleCode,
+          );
         }
       }
 
@@ -717,6 +733,17 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
+    ref.listen<Locale>(localeProvider, (previous, next) {
+      if (previous?.languageCode == next.languageCode) return;
+      final targetLang = defaultBibleLanguageForLocale(next.languageCode);
+      final targetVer = defaultBibleVersionForLocale(next.languageCode);
+      _loadBooksAndInit(
+        targetLanguage: targetLang,
+        targetVersion: targetVer,
+      );
+    });
+
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -729,7 +756,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
       backgroundColor: headerBgColor,
       appBar: CustomAppBar(
         showBackButton: true,
-        title: 'Bible',
+        title: l10n.bible,
         backgroundColor: headerBgColor,
         foregroundColor: headerTextColor,
         elevation: 0,
@@ -746,7 +773,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
                 _speakChapter();
               }
             },
-            tooltip: _isSpeaking ? 'Stop Reading' : 'Listen to Chapter',
+            tooltip: _isSpeaking ? l10n.stop : l10n.listen,
           ),
         ],
         bottom: TabBar(
@@ -754,10 +781,10 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
           indicatorColor: headerTextColor,
           labelColor: headerTextColor,
           unselectedLabelColor: headerTextColor.withValues(alpha: 0.7),
-          tabs: const [
-            Tab(text: 'Reader'),
-            Tab(text: 'Search'),
-            Tab(text: 'My Study'),
+          tabs: [
+            Tab(text: l10n.bible_tab_reader),
+            Tab(text: l10n.bible_tab_search),
+            Tab(text: l10n.bible_tab_my_study),
           ],
         ),
       ),
@@ -1017,7 +1044,9 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
               children: [
                 Flexible(
                   child: Text(
-                    _selectedBook.isEmpty ? 'Book' : _selectedBook,
+                    _selectedBook.isEmpty
+                        ? ref.watch(appLocalizationsProvider).book_label
+                        : _selectedBook,
                     style: TextStyle(
                       color: colorScheme.onSurface,
                       fontSize: 14,

@@ -4,6 +4,7 @@ import '../../utils/error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/notification_settings.dart';
 import '../../providers/achievement_provider.dart';
+import '../../providers/language_provider.dart';
 import '../../services/notification_service.dart' hide NotificationSettings;
 import '../../services/notification_settings_service.dart';
 import '../../services/monthly_reminder_setting_service.dart';
@@ -273,10 +274,11 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(appLocalizationsProvider);
     final subtitleStyle = _subtitleStyle(context);
     return Scaffold(
-      appBar: const CustomAppBar(
-        title: 'Notification Settings',
+      appBar: CustomAppBar(
+        title: l10n.notification_settings,
         showBackButton: true,
       ),
       body: _isLoading
@@ -301,16 +303,16 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Push Notifications',
+                            l10n.push_notifications,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           const SizedBox(height: 16),
                           SwitchListTile(
-                            title: const Text('Enable Push Notifications'),
+                            title: Text(l10n.enable_push_notifications),
                             subtitle: Text(
-                              'Receive reminders and ministry updates on this device',
+                              l10n.push_notifications_subtitle,
                               style: subtitleStyle,
                             ),
                             value: _settings.pushNotificationsEnabled,
@@ -351,7 +353,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Daily Reminders',
+                            l10n.daily_reminders,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -361,9 +363,9 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Morning Reminder Time
                           ListTile(
                             leading: const Icon(Icons.wb_sunny_outlined),
-                            title: const Text('Morning Reminder Time'),
+                            title: Text(l10n.morning_reminder_time),
                             subtitle: Text(
-                              '${_settings.morningReminderTime} (Daily Verse, Study & Missions)',
+                              '${_settings.morningReminderTime} (${l10n.daily_verse}, ${l10n.study} & ${l10n.missions})',
                               style: subtitleStyle,
                             ),
                             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -385,9 +387,9 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Evening Reminder Time
                           ListTile(
                             leading: const Icon(Icons.nights_stay_outlined),
-                            title: const Text('Evening Reminder Time'),
+                            title: Text(l10n.evening_reminder_time),
                             subtitle: Text(
-                              '${_settings.eveningReminderTime} (Prayer, Health & Bible Game Streak)',
+                              '${_settings.eveningReminderTime} (${l10n.prayer}, ${l10n.health} & ${l10n.bible_game})',
                               style: subtitleStyle,
                             ),
                             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -411,8 +413,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Daily Verse Reminder
                           SwitchListTile(
                             secondary: const Icon(Icons.book),
-                            title: const Text('Daily Verse Reminder'),
-                            subtitle: Text('Get daily Bible verses', style: subtitleStyle),
+                            title: Text(l10n.daily_verse_reminder),
+                            subtitle: Text(l10n.daily_verse_reminder_subtitle, style: subtitleStyle),
                             value: _settings.dailyVerseReminder,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(dailyVerseReminder: value));
@@ -422,8 +424,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Prayer Reminder
                           SwitchListTile(
                             secondary: const Icon(Icons.favorite),
-                            title: const Text('Prayer Reminder'),
-                            subtitle: Text('Daily prayer reminders', style: subtitleStyle),
+                            title: Text(l10n.prayer_reminder),
+                            subtitle: Text(l10n.prayer_reminder_subtitle, style: subtitleStyle),
                             value: _settings.prayerReminder,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(prayerReminder: value));
@@ -433,8 +435,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Health Tracking Reminder
                           SwitchListTile(
                             secondary: const Icon(Icons.health_and_safety),
-                            title: const Text('Health Tracking'),
-                            subtitle: Text('Health and wellness reminders', style: subtitleStyle),
+                            title: Text(l10n.health_tracking),
+                            subtitle: Text(l10n.health_tracking_subtitle, style: subtitleStyle),
                             value: _settings.healthTrackingReminder,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(healthTrackingReminder: value));
@@ -444,8 +446,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Study Reminder
                           SwitchListTile(
                             secondary: const Icon(Icons.school),
-                            title: const Text('Study Reminder'),
-                            subtitle: Text('Bible study reminders', style: subtitleStyle),
+                            title: Text(l10n.study_reminder),
+                            subtitle: Text(l10n.study_reminder_subtitle, style: subtitleStyle),
                             value: _settings.studyReminder,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(studyReminder: value));
@@ -455,8 +457,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Mission Reminder
                           SwitchListTile(
                             secondary: const Icon(Icons.public),
-                            title: const Text('Mission Reminder'),
-                            subtitle: Text('Mission and outreach reminders', style: subtitleStyle),
+                            title: Text(l10n.mission_reminder),
+                            subtitle: Text(l10n.mission_reminder_subtitle, style: subtitleStyle),
                             value: _settings.missionReminder,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(missionReminder: value));
@@ -466,9 +468,9 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           // Bible Game Streak Reminder
                           SwitchListTile(
                             secondary: const Icon(Icons.local_fire_department_rounded),
-                            title: const Text('Bible Game Streak Reminder'),
+                            title: Text(l10n.streak_reminder_title),
                             subtitle: Text(
-                              'Daily evening nudge to keep your Scripture memory streak alive',
+                              l10n.streak_reminder_subtitle,
                               style: subtitleStyle,
                             ),
                             value: _settings.bibleGameStreakReminder,
@@ -488,15 +490,15 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                               color: _monthlyToggleVisible ? null : Theme.of(context).disabledColor,
                             ),
                             title: Text(
-                              'Monthly Giving Reminder',
+                              l10n.monthly_giving_reminder,
                               style: TextStyle(
                                 color: _monthlyToggleVisible ? null : Theme.of(context).disabledColor,
                               ),
                             ),
                             subtitle: Text(
                               _monthlyToggleVisible
-                                  ? 'Reminder on the 1st of each month — turn off to opt out'
-                                  : 'This reminder is managed by the ministry admin.',
+                                  ? l10n.monthly_giving_opt_out
+                                  : l10n.monthly_giving_admin_managed,
                               style: _monthlyToggleVisible
                                   ? subtitleStyle
                                   : subtitleStyle?.copyWith(
@@ -544,7 +546,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Sound Settings',
+                            l10n.sound_and_alerts,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -552,8 +554,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                           const SizedBox(height: 16),
                           SwitchListTile(
                             secondary: const Icon(Icons.volume_up),
-                            title: const Text('Notification Sound'),
-                            subtitle: Text('Play sound with notifications', style: subtitleStyle),
+                            title: Text(l10n.notification_sound),
+                            subtitle: Text(l10n.notification_sound_subtitle, style: subtitleStyle),
                             value: _settings.soundEnabled,
                             onChanged: _isSaving ? null : (value) async {
                               await _updateSetting(_settings.copyWith(soundEnabled: value));
@@ -563,7 +565,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                             const Divider(),
                             ListTile(
                               leading: const Icon(Icons.notifications_active_outlined),
-                              title: const Text('Send Test Notification'),
+                              title: Text(l10n.send_test_notification),
                               subtitle: Text(
                                 'Verify local, reminder, and sound delivery on this device',
                                 style: subtitleStyle,
@@ -616,9 +618,9 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
                                 const Divider(),
                                 ListTile(
                                   leading: const Icon(Icons.widgets_rounded),
-                                  title: const Text('Daily Verse Home Screen Widget'),
+                                  title: Text(l10n.home_screen_widget),
                                   subtitle: Text(
-                                    'Add, resize, or see how to remove Today\'s Verse on your Home Screen',
+                                    l10n.home_screen_widget_subtitle,
                                     style: subtitleStyle,
                                   ),
                                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),

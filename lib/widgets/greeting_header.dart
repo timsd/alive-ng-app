@@ -2,12 +2,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../providers/appwrite_auth_provider.dart';
 
+import '../l10n/l10n_extensions.dart';
 import '../providers/auth_provider.dart';
 import '../providers/language_provider.dart';
-import '../utils/text_formatter.dart';
 import '../utils/layout_fix_utils.dart';
 import '../constants/app_constants.dart';
 import 'custom_image.dart';
@@ -37,11 +36,12 @@ class GreetingHeader extends ConsumerWidget {
                     ? currentUser.photoUrl!.trim()
                     : null)));
     final translate = ref.watch(translationProvider);
+    final locale = ref.watch(localeProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     final hour = DateTime.now().hour;
-    final greeting = _getGreeting(hour);
+    final greeting = _getGreeting(hour, translate);
     final timeIcon = _getTimeIcon(hour);
     final userName = (userProfile?.fullName != null &&
             userProfile!.fullName!.trim().isNotEmpty)
@@ -51,7 +51,7 @@ class GreetingHeader extends ConsumerWidget {
     final initialLetter =
         userName.isNotEmpty ? userName[0].toUpperCase() : 'M';
     final formattedDate =
-        DateFormat('EEEE, MMMM d').format(DateTime.now());
+        formatLocalizedDate(DateTime.now(), locale, includeWeekday: true);
 
     // Authentic ALIVE brand colors
     final cardBg = isDark
@@ -131,7 +131,9 @@ class GreetingHeader extends ConsumerWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            "Sign In",
+                            translate('sign_in'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: theme.colorScheme.primary,
                               fontSize: 11,
@@ -168,7 +170,7 @@ class GreetingHeader extends ConsumerWidget {
                       Text(
                         currentUser != null && userName.isNotEmpty
                             ? userName
-                            : 'Welcome to ALIVE Nigeria',
+                            : '${translate('welcome')} • ALIVE Nigeria',
                         style: TextStyle(
                           color: onCard,
                           fontSize: 22,
@@ -228,13 +230,15 @@ class GreetingHeader extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      LayoutFixUtils.responsiveText(
-                        TextFormatter.formatText('join_us_in_spiritual_growth'),
-                        context: context,
-                        style: const TextStyle(
-                          color: Color(0xFF1B365D),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: LayoutFixUtils.responsiveText(
+                          translate('join_us_spiritual_growth'),
+                          context: context,
+                          style: const TextStyle(
+                            color: Color(0xFF1B365D),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -254,13 +258,13 @@ class GreetingHeader extends ConsumerWidget {
     );
   }
 
-  String _getGreeting(int hour) {
+  String _getGreeting(int hour, String Function(String) translate) {
     if (hour >= 5 && hour < 12) {
-      return TextFormatter.formatText('good_morning');
+      return translate('good_morning');
     } else if (hour >= 12 && hour < 17) {
-      return TextFormatter.formatText('good_afternoon');
+      return translate('good_afternoon');
     } else {
-      return TextFormatter.formatText('good_evening');
+      return translate('good_evening');
     }
   }
 

@@ -1249,4 +1249,255 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get search_members_hint => 'Wá àwọn ọmọ ẹgbẹ́...';
+
+  @override
+  String get forgot_password => 'Ṣé o gbàgbé ọ̀rọ̀ aṣínà?';
+
+  @override
+  String get continue_as_guest => 'Tẹ̀síwájú gẹ́gẹ́ bí Àlejò';
+
+  @override
+  String get reset_password => 'Tún Ọ̀rọ̀ Aṣínà Ṣe';
+
+  @override
+  String get password_reset_email_sent =>
+      'A ti fi ìjápọ̀ ìtúnṣe ọ̀rọ̀ aṣínà ránṣẹ́ sí ímeèlì rẹ.';
+
+  @override
+  String get send_reset_link => 'Fi Ìjápọ̀ Ìtúnṣe Ránṣẹ́';
+
+  @override
+  String get reflection => 'Ìṣàṣàrò';
+
+  @override
+  String get add_daily_verse_widget => 'Fi Wíjẹ́ẹ̀tì Ẹsẹ Ojoojúmọ́ Kún';
+
+  @override
+  String get verify_email_title => 'Ìfìdí Ìmeèlì Múlẹ̀';
+
+  @override
+  String get verifying_your_email => 'Ń Fìdí Ìmeèlì Rẹ Múlẹ̀';
+
+  @override
+  String get verifying_email_desc =>
+      'Jọ̀wọ́ dúró díẹ̀ nígbà tí a ń fìdí àkọọ́lẹ̀ ALIVE Nigeria rẹ múlẹ̀.';
+
+  @override
+  String get email_verified_title => 'A Ti Fìdí Ìmeèlì Múlẹ̀!';
+
+  @override
+  String get email_verified_desc =>
+      'A ti fìdí àdírẹ́ẹ̀sì ímeèlì rẹ múlẹ̀. Káàbọ̀ sí ẹgbẹ́ ALIVE Nigeria!';
+
+  @override
+  String get continue_to_alive => 'Tẹ̀síwájú sí ALIVE';
+
+  @override
+  String get verification_link_expired => 'Ìjápọ̀ Ìfìdímúlẹ̀ Ti Pẹ́ Jù';
+
+  @override
+  String get resend_link => 'Tún Ìjápọ̀ Ránṣẹ́';
+
+  @override
+  String get verify_your_email_address => 'Fìdí àdírẹ́ẹ̀sì ímeèlì rẹ múlẹ̀';
+
+  @override
+  String get send_link => 'Fi Ìjápọ̀ Ránṣẹ́';
+
+  @override
+  String get ive_verified => 'Mo Ti Fìdímúlẹ̀';
+
+  @override
+  String get sending => 'Ń Fìránṣẹ́...';
+
+  @override
+  String get checking => 'Ń Ṣàyẹ̀wò...';
+
+  @override
+  String get personal_ministry_info => 'Àlàyé Ara Ẹni àti Iṣẹ́ Ìránṣẹ́';
+
+  @override
+  String get preferences => 'Àwọn Àṣàyàn';
+
+  @override
+  String get appearance => 'Ìrísí';
+
+  @override
+  String get auto_follow_device => 'Àdáṣe (Tẹ̀lé Ẹ̀rọ)';
+
+  @override
+  String get achievements => 'Àwọn Àṣeyọrí';
+
+  @override
+  String get view_ministry_achievements => 'Wo àwọn àṣeyọrí iṣẹ́ ìránṣẹ́ rẹ';
+
+  @override
+  String get recurring_giving => 'Ìfúnni Déédéé';
+
+  @override
+  String get monthly_donations => 'Ìfúnni Oṣooṣù';
+
+  @override
+  String get view_cancel_recurring => 'Wo tàbí fagi lé ìfúnni oṣooṣù rẹ';
+
+  @override
+  String get account_security => 'Àkọọ́lẹ̀ àti Ààbò';
+
+  @override
+  String get send_password_reset_email => 'Fi ímeèlì ìtúnṣe ọ̀rọ̀ aṣínà ránṣẹ́';
+
+  @override
+  String get sign_out_of_account => 'Jáde kúrò nínú àkọọ́lẹ̀ rẹ';
+
+  @override
+  String get delete_account => 'Pa Àkọọ́lẹ̀ Rẹ́';
+
+  @override
+  String get delete_account_subtitle => 'Pa àkọọ́lẹ̀ àti dátà rẹ rẹ́ títí láé';
+
+  @override
+  String get phone => 'Fóònù';
+
+  @override
+  String get birthday => 'Ọjọ́ Ìbí';
+
+  @override
+  String get occupation => 'Iṣẹ́ Òòjọ́';
+
+  @override
+  String get skills => 'Ọgbọ́n Iṣẹ́';
+
+  @override
+  String get bio => 'Ìtàn Ara Ẹni';
+
+  @override
+  String get commitment => 'Ìfarajìn';
+
+  @override
+  String get not_set => 'Kò tíì sí';
+
+  @override
+  String get active_availability => 'Wíwà Nílẹ̀ fún Iṣẹ́';
+
+  @override
+  String get financial_and_availability => 'Ìfúnni Owó àti Wíwà Nílẹ̀';
+
+  @override
+  String get notification_settings => 'Ètò Ìfitónilétí';
+
+  @override
+  String get push_notifications => 'Ìfitónilétí Lórí Ẹ̀rọ';
+
+  @override
+  String get enable_push_notifications => 'Mú Ìfitónilétí Ṣiṣẹ́';
+
+  @override
+  String get push_notifications_subtitle =>
+      'Gba ìránnilétí àti ìròyìn iṣẹ́ ìránṣẹ́ lórí ẹ̀rọ yìí';
+
+  @override
+  String get daily_reminders => 'Ìránnilétí Ojoojúmọ́';
+
+  @override
+  String get morning_reminder_time => 'Àkókò Ìránnilétí Àárọ̀';
+
+  @override
+  String get evening_reminder_time => 'Àkókò Ìránnilétí Ìrọ̀lẹ́';
+
+  @override
+  String get daily_verse_reminder => 'Ìránnilétí Ẹsẹ Ojoojúmọ́';
+
+  @override
+  String get daily_verse_reminder_subtitle => 'Gba àwọn ẹsẹ Bíbélì ojoojúmọ́';
+
+  @override
+  String get prayer_reminder => 'Ìránnilétí Àdúrà';
+
+  @override
+  String get prayer_reminder_subtitle => 'Ìránnilétí àdúrà ojoojúmọ́';
+
+  @override
+  String get health_tracking_subtitle => 'Ìránnilétí ìlera àti àlàáfíà';
+
+  @override
+  String get study_reminder => 'Ìránnilétí Ìkẹ́kọ̀ọ́';
+
+  @override
+  String get study_reminder_subtitle => 'Ìránnilétí ìkẹ́kọ̀ọ́ Bíbélì';
+
+  @override
+  String get mission_reminder => 'Ìránnilétí Iṣẹ́ Ìránṣẹ́';
+
+  @override
+  String get mission_reminder_subtitle => 'Ìránnilétí ìwàásù àti iṣẹ́ ìránṣẹ́';
+
+  @override
+  String get streak_reminder_title => 'Ìránnilétí Eré Bíbélì';
+
+  @override
+  String get streak_reminder_subtitle =>
+      'Ìránnilétí ìrọ̀lẹ́ láti mú kí ìkọ́kọ̀ọ́ Bíbélì rẹ má ṣe já';
+
+  @override
+  String get monthly_giving_reminder => 'Ìránnilétí Ìfúnni Oṣooṣù';
+
+  @override
+  String get monthly_giving_opt_out =>
+      'Ìránnilétí ní ọjọ́ kìíní oṣù kọ̀ọ̀kan — pa á láti jáde';
+
+  @override
+  String get monthly_giving_admin_managed =>
+      'Olùdarí iṣẹ́ ìránṣẹ́ ló ń ṣàkóso ìránnilétí yìí.';
+
+  @override
+  String get sound_and_alerts => 'Ohùn àti Ìkìlọ̀';
+
+  @override
+  String get notification_sound => 'Ohùn Ìfitónilétí';
+
+  @override
+  String get notification_sound_subtitle =>
+      'Gbọ́ ohùn nígbà tí ìránnilétí bá dé';
+
+  @override
+  String get home_screen_widget => 'Wíjẹ́ẹ̀tì Ẹsẹ Ojoojúmọ́';
+
+  @override
+  String get home_screen_widget_subtitle => 'Gbe ẹsẹ òní sí ojú ìbòjú fóònù rẹ';
+
+  @override
+  String get send_test_notification => 'Fi Ìfitónilétí Ìdánwò Ránṣẹ́';
+
+  @override
+  String get bible_tab_reader => 'Kíkà';
+
+  @override
+  String get bible_tab_search => 'Ṣàwárí';
+
+  @override
+  String get bible_tab_my_study => 'Ìkẹ́kọ̀ọ́ Mi';
+
+  @override
+  String get book_label => 'Ìwé';
+
+  @override
+  String get chapter_label => 'Orí';
+
+  @override
+  String get bible_game_mode_fill => 'Kún Àwọn Àlàfo';
+
+  @override
+  String get bible_game_mode_speak => 'Sọ̀rọ̀ Kí O Kà á';
+
+  @override
+  String get bible_game_mode_ref => 'Ìdánwò Ìtọ́kasí';
+
+  @override
+  String get meditation_preview => 'Àyẹ̀wò Ìṣàṣàrò';
+
+  @override
+  String get curated_bundles => 'Àkójọpọ̀ Ẹsẹ';
+
+  @override
+  String get my_verse_pack => 'Àkójọ Ẹsẹ Mi';
 }
