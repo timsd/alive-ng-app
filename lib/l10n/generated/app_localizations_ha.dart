@@ -1628,4 +1628,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get show_original => 'Nuna ainihi';
+
+  @override
+  String get welcome_to_alive => 'Barka da zuwa ALIVE Nigeria';
 }

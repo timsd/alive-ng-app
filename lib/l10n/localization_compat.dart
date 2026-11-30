@@ -16,6 +16,8 @@ String lookupLegacyMessage(AppLocalizations messages, String key) {
       return messages.profile;
     case 'welcome':
       return messages.welcome;
+    case 'welcome_to_alive':
+      return messages.welcome_to_alive;
     case 'loading':
       return messages.loading;
     case 'save':

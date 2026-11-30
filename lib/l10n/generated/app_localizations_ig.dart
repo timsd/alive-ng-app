@@ -1614,4 +1614,7 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get show_original => 'Gosi nke mbụ';
+
+  @override
+  String get welcome_to_alive => 'Nnọọ na ALIVE Nigeria';
 }

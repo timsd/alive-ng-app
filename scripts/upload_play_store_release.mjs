@@ -175,7 +175,7 @@ async function main() {
         `• Access health tips, medical mission updates, and wellness resources\n\n` +
         `ALIVE Nigeria (ALIVE-NG) is built for every member of the ALIVE Nigeria family — from new converts and disciple makers to chapter coordinators, directors, and trustees. Join us in transforming lives through the Gospel!\n\n` +
         `Website: https://alivenigeria.org\n` +
-        `Portal: https://app.alivenigeria.org`,
+        `App Portal: https://app.alivenigeria.org`,
     };
 
     const putListingRes = await fetch(`${baseUrl}/edits/${editId}/listings/en-US`, {
@@ -381,10 +381,10 @@ async function main() {
               language: 'en-US',
               text:
                 `What's New in v${versionName}:\n` +
-                `• Audio Architecture: Spotify-style Opus/HE-AAC audio optimization for sermons & podcasts.\n` +
-                `• Cleaner Podcast Player: Removed transcript alignment banner for a focused listening experience.\n` +
-                `• Live Voice Activity: Real-time speaking & mic indicators across ALIVE Meet, Chat, and Bible Game.\n` +
-                `• Bug fixes and performance improvements.`,
+                `• Multilingual Support: English, Yoruba, Igbo & Hausa UI, localized content, and on-demand inline translation.\n` +
+                `• Bible Game Enhancements: Separate passages across Voice, Fill-in-Gaps & References modes with answer analysis.\n` +
+                `• Smart Program Reminders: Automatic 1-week, 1-day & commencement reminders for Events and Announcements.\n` +
+                `• One-click email verification & bug fixes.`,
             },
           ],
         },

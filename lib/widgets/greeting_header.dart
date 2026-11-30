@@ -170,8 +170,8 @@ class GreetingHeader extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(
                         currentUser != null && userName.isNotEmpty
-                            ? userName
-                            : '${translate('welcome')} to ALIVE Nigeria',
+                            ? '${translate('welcome')} ${userName.split(RegExp(r'\s+')).first}'
+                            : translate('welcome_to_alive'),
                         style: TextStyle(
                           color: onCard,
                           fontSize: 22,

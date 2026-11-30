@@ -1619,4 +1619,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get show_original => 'Show original';
+
+  @override
+  String get welcome_to_alive => 'Welcome to ALIVE Nigeria';
 }

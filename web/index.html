@@ -68,12 +68,19 @@
   </style>
   <link rel="manifest" href="manifest.json">
   <link rel="preload" as="script" href="flutter_bootstrap.js">
+  <link rel="preload" as="script" href="main.dart.js">
   <!-- Cache-busting: forces browsers to fetch fresh assets after each deploy -->
-  <meta name="version" content="2.0.12+23">
+  <meta name="version" content="2.0.13+24">
   <script>
-    // Clean stale flutter service workers while protecting sqflite SQLite worker for offline Bible
+    // Clean stale flutter service workers & caches ONLY when app version changes,
+    // while always protecting sqflite SQLite worker & offline Bible cache.
     (function () {
       try {
+        var verKey = 'alive_web_ver';
+        var versionMeta = document.querySelector('meta[name="version"]');
+        var currentVer = (versionMeta && versionMeta.getAttribute('content')) || '';
+        var versionChanged = window.localStorage && localStorage.getItem(verKey) !== currentVer;
+
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function (regs) {
             regs.forEach(function (r) {
@@ -86,30 +93,26 @@
             });
           });
         }
-        if (window.caches && window.caches.keys) {
-          caches.keys().then(function (keys) {
-            keys.forEach(function (k) {
-              // Never delete offline SQLite / Bible cache
-              if (k.indexOf('sqflite') !== -1 || k.indexOf('bible') !== -1) return;
-              caches.delete(k);
+
+        if (versionChanged) {
+          if (window.caches && window.caches.keys) {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (k) {
+                // Never delete offline SQLite / Bible cache
+                if (k.indexOf('sqflite') !== -1 || k.indexOf('bible') !== -1) return;
+                caches.delete(k);
+              });
             });
-          });
-        }
-        // Bust browser HTTP disk cache for icon fonts & font manifest so newly added icons never render blank
-        var fontVersionKey = 'alive_icon_font_ver';
-        var versionMeta = document.querySelector('meta[name="version"]');
-        var currentFontVer = (versionMeta && versionMeta.getAttribute('content')) || '';
-        if (window.localStorage && localStorage.getItem(fontVersionKey) !== currentFontVer) {
+          }
           var fontAssets = [
             'assets/FontManifest.json',
             'assets/AssetManifest.bin.json',
-            'assets/fonts/MaterialIcons-Regular.otf',
-            'assets/packages/font_awesome_flutter/lib/fonts/fa-solid-900.ttf'
+            'assets/fonts/MaterialIcons-Regular.otf'
           ];
           Promise.all(fontAssets.map(function (p) {
             return fetch(p, { cache: 'reload' }).catch(function () { });
           })).then(function () {
-            try { localStorage.setItem(fontVersionKey, currentFontVer); } catch (_) { }
+            try { localStorage.setItem(verKey, currentVer); } catch (_) { }
           });
         }
       } catch (_) { }
@@ -1379,15 +1382,23 @@
       window._isAdmin = false;
 
       var _bootAttempts = 0;
+      var _currentLoadingPct = 0;
       function setLoadingProgress(value, message) {
         var percentage = Math.max(0, Math.min(100, Math.round(value)));
+        if (percentage !== 0 && percentage < _currentLoadingPct && percentage < 100) {
+          percentage = _currentLoadingPct;
+        }
+        _currentLoadingPct = percentage;
         try {
           document.getElementById('loading-progress').style.width = percentage + '%';
           document.getElementById('loading-percent').textContent = percentage + '%';
           document.getElementById('loading-progress-track').setAttribute('aria-valuenow', String(percentage));
-          if (message) document.getElementById('loading-text').textContent = message;
+          if (message) {
+            document.getElementById('loading-text').textContent = message;
+          }
         } catch (_) { }
       }
+      window.setLoadingProgress = setLoadingProgress;
 
       // ALIVE Nigeria animated splash sequence
       (function () {
@@ -1507,21 +1518,16 @@
         }, 200);
         if (!window._flutterLoading && !window._flutterBootstrapped && !document.getElementById('flutter-bootstrap-script')) {
           window._flutterLoading = true;
-          try {
-            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-            var type = conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '';
-            if (type.includes('2g') || type.includes('slow-2g')) {
-              window.flutterConfiguration = { renderer: 'html' };
-            }
-          } catch (_) { }
+          var versionMeta = document.querySelector('meta[name="version"]');
+          var verParam = (versionMeta && versionMeta.getAttribute('content')) || '';
           var script = document.createElement('script');
           script.id = 'flutter-bootstrap-script';
-          script.src = 'flutter_bootstrap.js';
+          script.src = verParam ? ('flutter_bootstrap.js?v=' + encodeURIComponent(verParam)) : 'flutter_bootstrap.js';
           script.async = true;
           script.addEventListener('load', function () {
             try { console.log('flutter_bootstrap.js loaded'); } catch (_) { }
             try {
-              setLoadingProgress(65, 'Starting app');
+              setLoadingProgress(55, 'Downloading app');
             } catch (_) { }
             window._flutterBootstrapped = true;
             window._flutterLoading = false;
@@ -1535,15 +1541,30 @@
           document.body.appendChild(script);
           _bootAttempts++;
         }
-        // Removed auto-retry to avoid reloading bootstrap script and redeclaration errors
-        setTimeout(function () {
+        // Smooth progress ticker while main.dart.js & CanvasKit stream in, plus
+        // a 30s safety fallback showing Retry if the user's network stalled.
+        var _bootStartMs = Date.now();
+        var _progressTick = setInterval(function () {
           try {
-            var notReady = !(document.querySelector('flt-glass-pane') || document.getElementById('flutter'));
-            if (notReady) {
-              setLoadingProgress(82, 'Almost ready');
+            if (window._flutterReady || document.querySelector('flt-glass-pane') || document.querySelector('flutter-view')) {
+              clearInterval(_progressTick);
+              return;
+            }
+            var elapsed = Date.now() - _bootStartMs;
+            if (_currentLoadingPct < 80) {
+              setLoadingProgress(Math.min(80, 30 + Math.floor(elapsed / 250)), 'Downloading app');
+            } else if (_currentLoadingPct < 92 && elapsed > 4000) {
+              setLoadingProgress(Math.min(92, _currentLoadingPct + 1), 'Almost ready');
+            }
+            if (elapsed > 30000) {
+              clearInterval(_progressTick);
+              var actionsEl = document.getElementById('loading-actions');
+              var textEl = document.getElementById('loading-text');
+              if (textEl) textEl.textContent = 'Taking longer than usual on this connection. Tap Retry or wait a moment.';
+              if (actionsEl) actionsEl.style.display = 'flex';
             }
           } catch (_) { }
-        }, 1500);
+        }, 700);
       }
       (function () {
         function formatUserFriendlyError(raw) {

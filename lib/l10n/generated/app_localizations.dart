@@ -3215,6 +3215,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show original'**
   String get show_original;
+
+  /// No description provided for @welcome_to_alive.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to ALIVE Nigeria'**
+  String get welcome_to_alive;
 }
 
 class _AppLocalizationsDelegate
