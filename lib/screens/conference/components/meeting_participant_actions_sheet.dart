@@ -4,6 +4,7 @@ import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
 import '../../../utils/display_name_utils.dart';
 import '../../../widgets/user_avatar.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 /// Bottom sheet widget for moderating a specific conference participant
 /// (promoting to host/co-host, muting, lowering hand, granting screen share, removing).
@@ -310,7 +311,7 @@ class MeetingParticipantActionsSheet extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),

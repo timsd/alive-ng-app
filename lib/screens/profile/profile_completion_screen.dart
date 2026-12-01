@@ -15,6 +15,7 @@ import '../../services/role_access_service.dart';
 import '../../utils/web_launch_params.dart';
 import '../../widgets/profile_page_cues.dart';
 import '../../widgets/custom_app_bar.dart';
+import '../../l10n/l10n_extensions.dart';
 
 /// Shown after Google / social sign-in when the user profile is missing key
 /// fields (phone, church, location, occupation).  Follows Material 3 stepper
@@ -109,7 +110,7 @@ class _ProfileCompletionScreenState
       ),
       // ── Step 4: Commitment ───────────────────────────────────────────────
       Step(
-        title: Text('Commitment',
+        title: Text(context.l10n.commitment,
             style: theme.textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w600)),
         isActive: _currentStep >= 3,
@@ -121,12 +122,12 @@ class _ProfileCompletionScreenState
               initialValue: _commitmentType,
               decoration: _decoration('Commitment Type',
                   Icons.volunteer_activism_outlined),
-              items: const [
-                DropdownMenuItem(value: 'financial', child: Text('Financial')),
+              items: [
+                const DropdownMenuItem(value: 'financial', child: Text('Financial')),
                 DropdownMenuItem(
                     value: 'active_availability',
-                    child: Text('Active Availability')),
-                DropdownMenuItem(value: 'both', child: Text('Both')),
+                    child: Text(context.l10n.active_availability)),
+                const DropdownMenuItem(value: 'both', child: Text('Both')),
               ],
               onChanged: (v) => setState(() => _commitmentType = v ?? 'both'),
             ),

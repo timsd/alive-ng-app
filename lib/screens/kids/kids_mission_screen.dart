@@ -18,6 +18,7 @@ import '../../utils/mission_scoring.dart';
 import '../../services/kids_mission_progress_service.dart';
 import '../../services/role_access_service.dart';
 import '../../widgets/voice_activity_bars.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class KidsMissionScreen extends ConsumerStatefulWidget {
   const KidsMissionScreen({super.key});
@@ -825,7 +826,7 @@ class _KidsMissionScreenState extends ConsumerState<KidsMissionScreen> {
                   if (_selectedCategory != null)
                     TextButton(
                       onPressed: () => setState(() => _selectedCategory = null),
-                      child: const Text('Show All'),
+                      child: Text(context.l10n.show_all),
                     ),
                 ],
               ),
@@ -1434,7 +1435,7 @@ class _MissionActivitySheetState extends State<_MissionActivitySheet> {
           children: [
             Icon(Icons.emoji_events, color: Colors.amber.shade700, size: 44),
             const SizedBox(height: 8),
-            Text('Mission completed!',
+            Text(context.l10n.mission_completed,
                 style: theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
             if (best > 0) ...[
@@ -1572,7 +1573,7 @@ class _MissionActivitySheetState extends State<_MissionActivitySheet> {
           width: double.infinity,
           child: FilledButton.icon(
             icon: const Icon(Icons.check),
-            label: const Text('Submit Answer'),
+            label: Text(context.l10n.submit_answer),
             onPressed: _submitQuizAnswer,
           ),
         ),

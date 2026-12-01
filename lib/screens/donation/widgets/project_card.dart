@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../models/project_model.dart';
 import '../../../services/exchange_rate_service.dart';
 import 'project_fund_update.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
@@ -164,7 +165,7 @@ class ProjectCard extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.view_in_ar_rounded, size: 18),
-                    label: const Text('Explore the project in 3D'),
+                    label: Text(context.l10n.explore_project_3d),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 44),
                     ),

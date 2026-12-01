@@ -15,6 +15,7 @@ import 'dart:io' as io;
 import '../../config/chat_config.dart';
 import '../../utils/image_compression_utils.dart';
 import '../../widgets/voice_activity_bars.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class ChatInputWidget extends StatefulWidget {
   final TextEditingController controller;
@@ -395,7 +396,7 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
               if (!kIsWeb) // Hide camera on web where ImageSource.camera is not supported
                 ListTile(
                   leading: const Icon(Icons.photo_camera),
-                  title: const Text('Camera'),
+                  title: Text(context.l10n.camera_label),
                   onTap: () async {
                     Navigator.pop(context);
                     final XFile? image = await _imagePicker.pickImage(
@@ -409,7 +410,7 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
                 ),
               ListTile(
                 leading: const Icon(Icons.photo_library),
-                title: const Text('Photo Library'),
+                title: Text(context.l10n.photo_library_label),
                 onTap: () async {
                   Navigator.pop(context);
                   final XFile? image = await _imagePicker.pickImage(
@@ -423,7 +424,7 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
               ),
               ListTile(
                 leading: const Icon(Icons.attach_file),
-                title: const Text('File'),
+                title: Text(context.l10n.file_label),
                 onTap: () async {
                   Navigator.pop(context);
                   final FilePickerResult? result =
@@ -675,7 +676,7 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
               onPressed: () {
                 context.go('/auth');
               },
-              child: const Text('Sign In'),
+              child: Text(context.l10n.signIn),
             ),
           ],
         ),

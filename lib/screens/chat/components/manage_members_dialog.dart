@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/chat_models.dart';
 import '../../../services/chat_service.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 class ManageMembersDialog extends StatefulWidget {
   final ChatChannel channel;
@@ -129,13 +130,13 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove Member'),
+        title: Text(context.l10n.remove_member),
         content: Text(
             'Are you sure you want to remove "${user.name}" from #${widget.channel.name}?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -479,7 +480,7 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
                                             icon: const Icon(
                                                 Icons.person_add_rounded,
                                                 size: 16),
-                                            label: const Text('Add'),
+                                            label: Text(context.l10n.add),
                                             style: ElevatedButton.styleFrom(
                                               padding:
                                                   const EdgeInsets.symmetric(

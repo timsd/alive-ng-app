@@ -11,6 +11,7 @@ import '../../services/user_statistics_service.dart';
 import '../../services/bible_source.dart';
 import '../../constants/bible_verses.dart';
 import '../../models/bible_game_models.dart';
+import '../../utils/game_sound_effects.dart';
 import '../../utils/verse_diff_analyzer.dart';
 import '../../widgets/flying_star_score_overlay.dart';
 import '../../widgets/star_animation_widget.dart';
@@ -20,6 +21,7 @@ import 'components/game_settings_sheet.dart';
 import 'components/meditation_preview_card.dart';
 import 'components/reference_game_stage.dart';
 import 'components/verse_analysis_card.dart';
+import '../../l10n/l10n_extensions.dart';
 
 // Game State Provider
 final bibleGameProvider =
@@ -1155,12 +1157,12 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
               borderRadius: BorderRadius.circular(20),
             ),
             titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.warning_amber_rounded,
+                const Icon(Icons.warning_amber_rounded,
                     color: Colors.orange, size: 26),
-                SizedBox(width: 8),
-                Expanded(child: Text('Game Over')),
+                const SizedBox(width: 8),
+                Expanded(child: Text(context.l10n.game_over)),
               ],
             ),
             content: const Text(
@@ -1187,7 +1189,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                           Navigator.of(ctx).pop();
                           ref.read(bibleGameProvider.notifier).restartGame();
                         },
-                        child: const Text('Restart Game'),
+                        child: Text(context.l10n.restart_game),
                       ),
                     ),
                   ],
@@ -1809,25 +1811,15 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
         _ttsReady = true;
       }
       await _tts.stop();
+      await _tts.setSpeechRate(0.58);
       await _tts.speak(text);
     } catch (e) {
       debugPrint('TTS speak error: $e');
     }
   }
 
-  void _playSuccessSound() async {
-    try {
-      if (!_ttsReady) {
-        _tts = FlutterTts();
-        _ttsReady = true;
-      }
-      await _tts.stop();
-      // Fast, snappy speech rate so sound is immediate and concludes in ~500ms
-      await _tts.setSpeechRate(0.85);
-      await _tts.speak('Word Perfect!');
-    } catch (e) {
-      debugPrint('TTS success sound error: $e');
-    }
+  void _playSuccessSound() {
+    unawaited(GameSoundEffects.instance.playWordPerfectChime());
   }
 
   @override
@@ -3780,7 +3772,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
               ElevatedButton(
                 onPressed: () =>
                     ref.read(bibleGameProvider.notifier).loadNewVerse(),
-                child: const Text('Next'),
+                child: Text(context.l10n.next_label),
               ),
           ],
         ),

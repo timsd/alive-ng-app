@@ -8,6 +8,7 @@ import '../../services/appwrite_library_service.dart';
 import '../../widgets/in_app_pdf_viewer.dart';
 import '../../widgets/standard_video_player_modal.dart';
 import '../../widgets/custom_image.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -158,7 +159,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                               FilledButton.icon(
                                 onPressed: _loadLibraryContent,
                                 icon: const Icon(Icons.refresh),
-                                label: const Text('Retry'),
+                                label: Text(context.l10n.retry),
                               ),
                             ],
                           ),
@@ -601,7 +602,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('Filter Library'),
+          title: Text(context.l10n.filter_library),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -612,13 +613,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   labelText: 'Category',
                   border: OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('All Categories')),
-                  DropdownMenuItem(value: 'bible', child: Text('Bible Study')),
-                  DropdownMenuItem(
+                items: [
+                  DropdownMenuItem(value: 'all', child: Text(context.l10n.all_categories)),
+                  DropdownMenuItem(value: 'bible', child: Text(context.l10n.bibleStudy)),
+                  const DropdownMenuItem(
                       value: 'devotional', child: Text('Devotional')),
-                  DropdownMenuItem(value: 'health', child: Text('Health')),
-                  DropdownMenuItem(value: 'youth', child: Text('Youth')),
+                  DropdownMenuItem(value: 'health', child: Text(context.l10n.health)),
+                  DropdownMenuItem(value: 'youth', child: Text(context.l10n.category_youth)),
                 ],
                 onChanged: (value) {
                   if (value != null) {
@@ -637,12 +638,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   labelText: 'Language',
                   border: OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('All Languages')),
-                  DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'yo', child: Text('Yoruba')),
-                  DropdownMenuItem(value: 'ig', child: Text('Igbo')),
-                  DropdownMenuItem(value: 'ha', child: Text('Hausa')),
+                items: [
+                  DropdownMenuItem(value: 'all', child: Text(context.l10n.all_languages)),
+                  const DropdownMenuItem(value: 'en', child: Text('English')),
+                  const DropdownMenuItem(value: 'yo', child: Text('Yoruba')),
+                  const DropdownMenuItem(value: 'ig', child: Text('Igbo')),
+                  const DropdownMenuItem(value: 'ha', child: Text('Hausa')),
                 ],
                 onChanged: (value) {
                   if (value != null) {

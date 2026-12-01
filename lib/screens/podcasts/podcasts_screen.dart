@@ -14,6 +14,7 @@ import '../../models/podcast_models.dart';
 import '../../widgets/custom_image.dart';
 import '../../widgets/modern_podcast_player_sheet.dart';
 import '../../utils/podcast_share_helper.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class PodcastsScreen extends ConsumerStatefulWidget {
   final String? initialEpisodeId;
@@ -811,23 +812,23 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'download',
           child: Row(
             children: [
-              Icon(Icons.download_rounded),
-              SizedBox(width: 8),
-              Text('Download Episode'),
+              const Icon(Icons.download_rounded),
+              const SizedBox(width: 8),
+              Text(context.l10n.download_episode),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'share',
           child: Row(
             children: [
-              Icon(Icons.share_rounded),
-              SizedBox(width: 8),
-              Text('Share Episode'),
+              const Icon(Icons.share_rounded),
+              const SizedBox(width: 8),
+              Text(context.l10n.share_episode),
             ],
           ),
         ),
@@ -1061,9 +1062,9 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
                           if (audioUrl.isEmpty) {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content:
-                                    Text('No audio available for this episode'),
+                                    Text(context.l10n.no_audio_available),
                               ),
                             );
                             return;

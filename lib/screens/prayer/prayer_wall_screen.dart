@@ -15,6 +15,7 @@ import '../../widgets/add_prayer_request_dialog.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/reusable_prayer_card.dart';
 import '../../widgets/shimmer_loading.dart';
+import '../../l10n/l10n_extensions.dart';
 
 final publicPrayerWallProvider =
     FutureProvider.autoDispose<List<PrayerRequest>>((ref) {
@@ -154,7 +155,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
         foregroundColor: theme.colorScheme.onPrimary,
         tooltip: 'Add Prayer Request',
         icon: const FaIcon(FontAwesomeIcons.plus, size: 16),
-        label: const Text('New Prayer'),
+        label: Text(context.l10n.new_prayer),
       ),
     );
   }
@@ -230,7 +231,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
                           FilledButton.icon(
                             onPressed: _showAddPrayerDialog,
                             icon: const Icon(Icons.add),
-                            label: const Text('Add Prayer Request'),
+                            label: Text(context.l10n.add_prayer_request),
                           ),
                         ],
                       ],
@@ -346,7 +347,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
                   OutlinedButton.icon(
                     onPressed: onRetry,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
+                    label: Text(context.l10n.retry),
                   ),
                 ],
               ),
@@ -465,7 +466,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
                     CheckboxListTile(
                       value: isAnonymous,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Post anonymously'),
+                      title: Text(context.l10n.post_anonymously),
                       onChanged: (val) {
                         setDialogState(() => isAnonymous = val ?? false);
                       },
@@ -477,7 +478,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
             actions: [
               TextButton(
                 onPressed: isSaving ? null : () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.cancel),
               ),
               FilledButton(
                 onPressed: isSaving
@@ -523,7 +524,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Save Changes'),
+                    : Text(context.l10n.save_changes),
               ),
             ],
           );
@@ -544,17 +545,17 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete prayer request?'),
+        title: Text(context.l10n.delete_prayer_request),
         content:
             Text('This will remove "${request.title}" from the prayer wall.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -612,7 +613,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
           if (!screenContext.mounted) return;
           ScaffoldMessenger.of(screenContext).showSnackBar(
             SnackBar(
-              content: const Text('Prayer request posted successfully'),
+              content: Text(context.l10n.prayer_posted_success),
               backgroundColor: Theme.of(screenContext).colorScheme.tertiary,
             ),
           );

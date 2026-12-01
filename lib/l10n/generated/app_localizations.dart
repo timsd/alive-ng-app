@@ -3221,6 +3221,558 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Welcome to ALIVE Nigeria'**
   String get welcome_to_alive;
+
+  /// No description provided for @continue_btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continue_btn;
+
+  /// No description provided for @submit_btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get submit_btn;
+
+  /// No description provided for @apply_btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get apply_btn;
+
+  /// No description provided for @clear_btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear_btn;
+
+  /// No description provided for @reset_btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get reset_btn;
+
+  /// No description provided for @send_btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send_btn;
+
+  /// No description provided for @save_changes.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get save_changes;
+
+  /// No description provided for @show_all.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All'**
+  String get show_all;
+
+  /// No description provided for @pending_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get pending_label;
+
+  /// No description provided for @anonymous_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous'**
+  String get anonymous_label;
+
+  /// No description provided for @notes_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notes_label;
+
+  /// No description provided for @bible_game_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Bible Game'**
+  String get bible_game_title;
+
+  /// No description provided for @game_over.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Over'**
+  String get game_over;
+
+  /// No description provided for @restart_game.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Game'**
+  String get restart_game;
+
+  /// No description provided for @fill_missing_words.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in the missing words:'**
+  String get fill_missing_words;
+
+  /// No description provided for @recite_from_memory.
+  ///
+  /// In en, this message translates to:
+  /// **'RECITE FROM MEMORY (WORD-FOR-WORD)'**
+  String get recite_from_memory;
+
+  /// No description provided for @tap_mic_recite.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the microphone and recite aloud'**
+  String get tap_mic_recite;
+
+  /// No description provided for @tap_mic_retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap microphone to retry recitation'**
+  String get tap_mic_retry;
+
+  /// No description provided for @listening_speak_clearly.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening... Speak clearly, tap mic to finish'**
+  String get listening_speak_clearly;
+
+  /// No description provided for @new_verse.
+  ///
+  /// In en, this message translates to:
+  /// **'New Verse'**
+  String get new_verse;
+
+  /// No description provided for @listen_to_verse.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to verse'**
+  String get listen_to_verse;
+
+  /// No description provided for @use_hint_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Hint?'**
+  String get use_hint_title;
+
+  /// No description provided for @flip_card_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip Card?'**
+  String get flip_card_title;
+
+  /// No description provided for @reveal_reference_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal Reference?'**
+  String get reveal_reference_title;
+
+  /// No description provided for @where_should_this_go.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should this go?'**
+  String get where_should_this_go;
+
+  /// No description provided for @choose_one_or_split.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one, or several to split your gift across them.'**
+  String get choose_one_or_split;
+
+  /// No description provided for @custom_purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom purpose'**
+  String get custom_purpose;
+
+  /// No description provided for @custom_gift_purpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Gift Purpose'**
+  String get custom_gift_purpose;
+
+  /// No description provided for @save_designation.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Designation'**
+  String get save_designation;
+
+  /// No description provided for @other_ways_to_give.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Ways to Give'**
+  String get other_ways_to_give;
+
+  /// No description provided for @donor_details.
+  ///
+  /// In en, this message translates to:
+  /// **'Donor Details'**
+  String get donor_details;
+
+  /// No description provided for @continue_to_payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to Payment'**
+  String get continue_to_payment;
+
+  /// No description provided for @opening_secure_checkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Secure Checkout...'**
+  String get opening_secure_checkout;
+
+  /// No description provided for @ministry_projects.
+  ///
+  /// In en, this message translates to:
+  /// **'Ministry Projects'**
+  String get ministry_projects;
+
+  /// No description provided for @no_projects_available.
+  ///
+  /// In en, this message translates to:
+  /// **'No projects available at this time'**
+  String get no_projects_available;
+
+  /// No description provided for @checkout_started.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkout Started'**
+  String get checkout_started;
+
+  /// No description provided for @receipt_emailed_note.
+  ///
+  /// In en, this message translates to:
+  /// **'A receipt will be emailed to you for your records.'**
+  String get receipt_emailed_note;
+
+  /// No description provided for @my_prayer_wall.
+  ///
+  /// In en, this message translates to:
+  /// **'My Prayer Wall'**
+  String get my_prayer_wall;
+
+  /// No description provided for @private_rooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Private Rooms'**
+  String get private_rooms;
+
+  /// No description provided for @new_prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'New Prayer'**
+  String get new_prayer;
+
+  /// No description provided for @edit_prayer_request.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Prayer Request'**
+  String get edit_prayer_request;
+
+  /// No description provided for @post_anonymously.
+  ///
+  /// In en, this message translates to:
+  /// **'Post anonymously'**
+  String get post_anonymously;
+
+  /// No description provided for @delete_prayer_request.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete prayer request?'**
+  String get delete_prayer_request;
+
+  /// No description provided for @prayer_posted_success.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer request posted successfully'**
+  String get prayer_posted_success;
+
+  /// No description provided for @new_request.
+  ///
+  /// In en, this message translates to:
+  /// **'New Request'**
+  String get new_request;
+
+  /// No description provided for @active_requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Requests'**
+  String get active_requests;
+
+  /// No description provided for @pray_action.
+  ///
+  /// In en, this message translates to:
+  /// **'Pray'**
+  String get pray_action;
+
+  /// No description provided for @sign_in_to_pray.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to pray for requests'**
+  String get sign_in_to_pray;
+
+  /// No description provided for @no_podcast_episodes_yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No podcast episodes yet'**
+  String get no_podcast_episodes_yet;
+
+  /// No description provided for @no_podcasts_found.
+  ///
+  /// In en, this message translates to:
+  /// **'No podcasts found'**
+  String get no_podcasts_found;
+
+  /// No description provided for @try_adjusting_filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Try adjusting your search or filters'**
+  String get try_adjusting_filters;
+
+  /// No description provided for @no_subscribed_podcasts.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscribed podcasts found'**
+  String get no_subscribed_podcasts;
+
+  /// No description provided for @download_episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Episode'**
+  String get download_episode;
+
+  /// No description provided for @share_episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Episode'**
+  String get share_episode;
+
+  /// No description provided for @no_audio_available.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio available for this episode'**
+  String get no_audio_available;
+
+  /// No description provided for @filter_library.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter Library'**
+  String get filter_library;
+
+  /// No description provided for @all_languages.
+  ///
+  /// In en, this message translates to:
+  /// **'All Languages'**
+  String get all_languages;
+
+  /// No description provided for @no_books_found.
+  ///
+  /// In en, this message translates to:
+  /// **'No books found matching your search criteria'**
+  String get no_books_found;
+
+  /// No description provided for @no_articles_found.
+  ///
+  /// In en, this message translates to:
+  /// **'No articles found matching your search criteria'**
+  String get no_articles_found;
+
+  /// No description provided for @no_videos_found.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos found matching your search criteria'**
+  String get no_videos_found;
+
+  /// No description provided for @failed_to_load_tracts.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load tracts'**
+  String get failed_to_load_tracts;
+
+  /// No description provided for @my_chapter_statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'My Chapter Statistics'**
+  String get my_chapter_statistics;
+
+  /// No description provided for @recent_activities.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Activities'**
+  String get recent_activities;
+
+  /// No description provided for @no_recent_activities.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent activities'**
+  String get no_recent_activities;
+
+  /// No description provided for @upcoming_tasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming Tasks'**
+  String get upcoming_tasks;
+
+  /// No description provided for @no_upcoming_tasks.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming tasks'**
+  String get no_upcoming_tasks;
+
+  /// No description provided for @no_chapters_found.
+  ///
+  /// In en, this message translates to:
+  /// **'No chapters found'**
+  String get no_chapters_found;
+
+  /// No description provided for @submit_report.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Report'**
+  String get submit_report;
+
+  /// No description provided for @awaiting_leadership_approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting Leadership Approval'**
+  String get awaiting_leadership_approval;
+
+  /// No description provided for @channels_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get channels_title;
+
+  /// No description provided for @camera_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get camera_label;
+
+  /// No description provided for @photo_library_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo Library'**
+  String get photo_library_label;
+
+  /// No description provided for @file_label.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get file_label;
+
+  /// No description provided for @uploading_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading...'**
+  String get uploading_label;
+
+  /// No description provided for @delete_message.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Message'**
+  String get delete_message;
+
+  /// No description provided for @edit_message.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Message'**
+  String get edit_message;
+
+  /// No description provided for @message_directly.
+  ///
+  /// In en, this message translates to:
+  /// **'Message Directly'**
+  String get message_directly;
+
+  /// No description provided for @activity_overview.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity Overview'**
+  String get activity_overview;
+
+  /// No description provided for @sequential_steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequential Steps'**
+  String get sequential_steps;
+
+  /// No description provided for @mission_completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission completed!'**
+  String get mission_completed;
+
+  /// No description provided for @submit_answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit Answer'**
+  String get submit_answer;
+
+  /// No description provided for @add_disciple.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Disciple'**
+  String get add_disciple;
+
+  /// No description provided for @view_details.
+  ///
+  /// In en, this message translates to:
+  /// **'View Details'**
+  String get view_details;
+
+  /// No description provided for @add_interaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Interaction'**
+  String get add_interaction;
+
+  /// No description provided for @add_study_session.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Study Session'**
+  String get add_study_session;
+
+  /// No description provided for @update_level.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Level'**
+  String get update_level;
+
+  /// No description provided for @ask_host_for_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Host for Help'**
+  String get ask_host_for_help;
+
+  /// No description provided for @return_to_main_room.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to Main Room'**
+  String get return_to_main_room;
+
+  /// No description provided for @create_breakout_rooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Breakout Rooms'**
+  String get create_breakout_rooms;
+
+  /// No description provided for @close_breakout_rooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Close All Breakout Rooms'**
+  String get close_breakout_rooms;
+
+  /// No description provided for @assigned_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned'**
+  String get assigned_label;
+
+  /// No description provided for @joined_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get joined_label;
 }
 
 class _AppLocalizationsDelegate

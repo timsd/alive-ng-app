@@ -8,6 +8,7 @@ import '../../../utils/error_handler.dart';
 import '../../../utils/text_formatter.dart';
 import 'discipleship_helpers.dart';
 import 'discipleship_officer_inbox.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 /// The Discipleship Reports tab widget showing dispatched reports and interactive feedback threads.
 class DiscipleshipReportsTab extends StatefulWidget {
@@ -410,7 +411,7 @@ void showGenerateReportDialog(
           actions: [
             TextButton(
               onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             ElevatedButton.icon(
               icon: isSubmitting

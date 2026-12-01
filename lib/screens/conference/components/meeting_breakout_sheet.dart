@@ -4,6 +4,7 @@ import '../../../widgets/modern_dropdown.dart';
 import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
 import '../../../utils/display_name_utils.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 /// Bottom sheet widget for viewing, managing, creating, and joining Breakout Rooms.
 class MeetingBreakoutSheet extends StatefulWidget {
@@ -190,7 +191,7 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                           widget.showMessage('Announcement broadcast to all breakout rooms.');
                           setState(() {});
                         },
-                        child: const Text('Send'),
+                        child: Text(context.l10n.send_btn),
                       ),
                     ],
                   ),
@@ -269,8 +270,8 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                               ),
                               const SizedBox(width: 8),
                               if (isCurrent)
-                                const Chip(
-                                  label: Text('Joined'),
+                                Chip(
+                                  label: Text(context.l10n.joined_label),
                                   visualDensity: VisualDensity.compact,
                                 )
                               else if (canJoin)
@@ -280,7 +281,7 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                                     await gateway.joinBreakoutRoom(room);
                                     widget.showMessage('Joined ${room.name}');
                                   },
-                                  child: const Text('Join'),
+                                  child: Text(context.l10n.join),
                                 ),
                             ],
                           ),
@@ -302,7 +303,7 @@ class _MeetingBreakoutSheetState extends State<MeetingBreakoutSheet> {
                       foregroundColor: Colors.white,
                     ),
                     icon: const Icon(Icons.meeting_room_rounded),
-                    label: const Text('Close All Breakout Rooms'),
+                    label: Text(context.l10n.close_breakout_rooms),
                   ),
                 ],
               ],

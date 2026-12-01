@@ -1617,4 +1617,285 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get welcome_to_alive => 'Nnọọ na ALIVE Nigeria';
+
+  @override
+  String get continue_btn => 'Gaa n\'ihu';
+
+  @override
+  String get submit_btn => 'Ziga';
+
+  @override
+  String get apply_btn => 'Tinye';
+
+  @override
+  String get clear_btn => 'Hichapụ';
+
+  @override
+  String get reset_btn => 'Tọgharịa';
+
+  @override
+  String get send_btn => 'Ziga';
+
+  @override
+  String get save_changes => 'Chekwaa Mgbanwe';
+
+  @override
+  String get show_all => 'Gosi Niile';
+
+  @override
+  String get pending_label => 'Na-eche';
+
+  @override
+  String get anonymous_label => 'A maghị aha';
+
+  @override
+  String get notes_label => 'Ihe ndetu';
+
+  @override
+  String get bible_game_title => 'Egwuregwu Baịbụl';
+
+  @override
+  String get game_over => 'Egwuregwu Agwụla';
+
+  @override
+  String get restart_game => 'Maliteghachi Egwuregwu';
+
+  @override
+  String get fill_missing_words => 'Dejupụta okwu ndị na-efu:';
+
+  @override
+  String get recite_from_memory => 'GỤỌ N\'ISI (OKWU N\'OKWU)';
+
+  @override
+  String get tap_mic_recite => 'Pịa igwe okwu ma gụọ ya n\'olu dara ụda';
+
+  @override
+  String get tap_mic_retry => 'Pịa igwe okwu iji nwaa ọzọ';
+
+  @override
+  String get listening_speak_clearly =>
+      'Na-ege ntị... Kwuo nke ọma, pịa igwe okwu iji mechaa';
+
+  @override
+  String get new_verse => 'Amaokwu Ọhụrụ';
+
+  @override
+  String get listen_to_verse => 'Gee ntị n\'amaokwu';
+
+  @override
+  String get use_hint_title => 'Jiri Ihe Ngosi?';
+
+  @override
+  String get flip_card_title => 'Tụgharịa Kaadị?';
+
+  @override
+  String get reveal_reference_title => 'Gosi Ntụaka?';
+
+  @override
+  String get where_should_this_go => 'Ebee ka nke a ga-aga?';
+
+  @override
+  String get choose_one_or_split =>
+      'Họrọ otu ma ọ bụ ọtụtụ iji kesaa onyinye gị.';
+
+  @override
+  String get custom_purpose => 'Ebumnuche Pụrụ Iche';
+
+  @override
+  String get custom_gift_purpose => 'Ebumnuche Onyinye Pụrụ Iche';
+
+  @override
+  String get save_designation => 'Chekwaa Nhọrọ';
+
+  @override
+  String get other_ways_to_give => 'Ụzọ Ndị Ọzọ E Si Enye Onyinye';
+
+  @override
+  String get donor_details => 'Nkọwa Onye Onyinye';
+
+  @override
+  String get continue_to_payment => 'Gaa n\'ihu na Ịkwụ Ụgwọ';
+
+  @override
+  String get opening_secure_checkout =>
+      'Na-emepe ụlọ ịkwụ ụgwọ nwere nchebe...';
+
+  @override
+  String get ministry_projects => 'Ọrụ Ozi';
+
+  @override
+  String get no_projects_available => 'Enweghị ọrụ dị ugbu a';
+
+  @override
+  String get checkout_started => 'Ịkwụ Ụgwọ Amalitela';
+
+  @override
+  String get receipt_emailed_note =>
+      'A ga-ezitere gị akwụkwọ nnata na email gị.';
+
+  @override
+  String get my_prayer_wall => 'Mgbidi Ekpere M';
+
+  @override
+  String get private_rooms => 'Ụlọ Nzuzo';
+
+  @override
+  String get new_prayer => 'Ekpere Ọhụrụ';
+
+  @override
+  String get edit_prayer_request => 'Dezie Arịrịọ Ekpere';
+
+  @override
+  String get post_anonymously => 'Zipụ n\'amaghị aha';
+
+  @override
+  String get delete_prayer_request => 'Hichapụ arịrịọ ekpere?';
+
+  @override
+  String get prayer_posted_success => 'E zipụla arịrịọ ekpere nke ọma';
+
+  @override
+  String get new_request => 'Arịrịọ Ọhụrụ';
+
+  @override
+  String get active_requests => 'Arịrịọ Na-arụ Ọrụ';
+
+  @override
+  String get pray_action => 'Kpee Ekpere';
+
+  @override
+  String get sign_in_to_pray => 'Biko banye ka i kpee ekpere maka arịrịọ';
+
+  @override
+  String get no_podcast_episodes_yet => 'Enwebeghị akụkụ pọdkastị';
+
+  @override
+  String get no_podcasts_found => 'Ahụghị pọdkastị ọ bụla';
+
+  @override
+  String get try_adjusting_filters => 'Gbalịa gbanwee nchọta ma ọ bụ nzacha gị';
+
+  @override
+  String get no_subscribed_podcasts =>
+      'Ahụghị pọdkastị ndị ị debanyere aha na ha';
+
+  @override
+  String get download_episode => 'Budata Akụkụ A';
+
+  @override
+  String get share_episode => 'Kekọrịta Akụkụ A';
+
+  @override
+  String get no_audio_available => 'Enweghị ọdịyo dị maka akụkụ a';
+
+  @override
+  String get filter_library => 'Zaa Ọbá Akwụkwọ';
+
+  @override
+  String get all_languages => 'Asụsụ Niile';
+
+  @override
+  String get no_books_found => 'Ahụghị akwụkwọ ọ bụla kwekọrọ na nchọta gị';
+
+  @override
+  String get no_articles_found => 'Ahụghị edemede ọ bụla kwekọrọ na nchọta gị';
+
+  @override
+  String get no_videos_found => 'Ahụghị vidiyo ọ bụla kwekọrọ na nchọta gị';
+
+  @override
+  String get failed_to_load_tracts => 'Enweghị ike ibudata traktị';
+
+  @override
+  String get my_chapter_statistics => 'Ndekọ Ọnụọgụgụ Òtù M';
+
+  @override
+  String get recent_activities => 'Ihe Omume Na-adịbeghị Anya';
+
+  @override
+  String get no_recent_activities => 'Enweghị ihe omume na-adịbeghị anya';
+
+  @override
+  String get upcoming_tasks => 'Ọrụ Na-abịa';
+
+  @override
+  String get no_upcoming_tasks => 'Enweghị ọrụ na-abịa';
+
+  @override
+  String get no_chapters_found => 'Ahụghị òtù ọ bụla';
+
+  @override
+  String get submit_report => 'Ziga Akụkọ';
+
+  @override
+  String get awaiting_leadership_approval => 'Na-eche Nkwado Ndị Ndu';
+
+  @override
+  String get channels_title => 'Ọwa';
+
+  @override
+  String get camera_label => 'Igwefoto';
+
+  @override
+  String get photo_library_label => 'Ọbá Foto';
+
+  @override
+  String get file_label => 'Faịlụ';
+
+  @override
+  String get uploading_label => 'Na-ebugo...';
+
+  @override
+  String get delete_message => 'Hichapụ Ozi';
+
+  @override
+  String get edit_message => 'Dezie Ozi';
+
+  @override
+  String get message_directly => 'Ziga Ozi Ozugbo';
+
+  @override
+  String get activity_overview => 'Nchịkọta Ihe Omume';
+
+  @override
+  String get sequential_steps => 'Nzọụkwụ N\'usoro';
+
+  @override
+  String get mission_completed => 'Ozi agwụla nke ọma!';
+
+  @override
+  String get submit_answer => 'Ziga Azịza';
+
+  @override
+  String get add_disciple => 'Tinye Onye Na-eso Ụzọ';
+
+  @override
+  String get view_details => 'Lee Nkọwa';
+
+  @override
+  String get add_interaction => 'Tinye Mmekọrịta';
+
+  @override
+  String get add_study_session => 'Tinye Oge Ọmụmụ';
+
+  @override
+  String get update_level => 'Melite Ọkwa';
+
+  @override
+  String get ask_host_for_help => 'Rịọ Onye Nnabata Maka Enyemaka';
+
+  @override
+  String get return_to_main_room => 'Laghachi n\'Ụlọ Isi';
+
+  @override
+  String get create_breakout_rooms => 'Mepụta Ụlọ Nkeji';
+
+  @override
+  String get close_breakout_rooms => 'Mechie Ụlọ Nkeji Niile';
+
+  @override
+  String get assigned_label => 'E kenyere';
+
+  @override
+  String get joined_label => 'Sonyere';
 }

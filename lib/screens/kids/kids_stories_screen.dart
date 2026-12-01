@@ -13,6 +13,7 @@ import '../../models/kids_models.dart';
 import '../../services/role_access_service.dart';
 import '../../utils/error_handler.dart';
 import '../../utils/search_utils.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class KidsStoriesScreen extends ConsumerStatefulWidget {
   const KidsStoriesScreen({super.key});
@@ -109,7 +110,7 @@ class _KidsStoriesScreenState extends ConsumerState<KidsStoriesScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
         ],
       ),

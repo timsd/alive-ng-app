@@ -14,6 +14,7 @@ import '../../../services/role_access_service.dart';
 import '../../../utils/display_name_utils.dart';
 import '../../../utils/docx_report_generator.dart';
 import '../../../utils/error_handler.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 /// Parses raw feedback text containing threaded officer feedback and disciple maker responses.
 List<DiscipleshipThreadMessage> parseDiscipleshipFeedbackThread(
@@ -446,7 +447,7 @@ void showSendOfficerFeedbackDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton.icon(
             icon: const Icon(Icons.send_rounded, size: 16),
@@ -479,7 +480,7 @@ void showSendOfficerFeedbackDialog(
                 }
               }
             },
-            label: const Text('Send'),
+            label: Text(context.l10n.send_btn),
           ),
         ],
       );
@@ -553,7 +554,7 @@ void showDiscipleMakerReplyDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton.icon(
             onPressed: () async {
@@ -583,7 +584,7 @@ void showDiscipleMakerReplyDialog(
               }
             },
             icon: const Icon(Icons.send_rounded, size: 16),
-            label: const Text('Send'),
+            label: Text(context.l10n.send_btn),
           ),
         ],
       );

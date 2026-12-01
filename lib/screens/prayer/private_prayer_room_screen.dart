@@ -9,6 +9,7 @@ import '../../services/role_access_service.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/reusable_prayer_card.dart';
 import '../../utils/error_handler.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class PrivatePrayerRoomScreen extends ConsumerStatefulWidget {
   const PrivatePrayerRoomScreen({super.key});
@@ -134,7 +135,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
           ? FloatingActionButton.extended(
               onPressed: _showAddPrayerDialog,
               icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('New Request'),
+              label: Text(context.l10n.new_request),
               backgroundColor: theme.colorScheme.primary,
               foregroundColor: theme.colorScheme.onPrimary,
             )
@@ -155,7 +156,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text('Active Requests'),
+                                Text(context.l10n.active_requests),
                                 const SizedBox(width: 6),
                                 _buildBadge(
                                   _roomRequests.where((r) => !r.isAnswered).length,
@@ -525,7 +526,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Edit Prayer Request'),
+          title: Text(context.l10n.edit_prayer_request),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -571,7 +572,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
           actions: [
             TextButton(
               onPressed: isSaving ? null : () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: isSaving
@@ -613,7 +614,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Save Changes'),
+                  : Text(context.l10n.save_changes),
             ),
           ],
         ),
@@ -637,12 +638,12 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -738,7 +739,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
           actions: [
             TextButton(
               onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: isSubmitting
@@ -847,7 +848,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () async {
@@ -953,7 +954,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () async {
@@ -1071,12 +1072,12 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(delCtx, false),
-                            child: const Text('Cancel'),
+                            child: Text(context.l10n.cancel),
                           ),
                           FilledButton(
                             onPressed: () => Navigator.pop(delCtx, true),
                             style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                            child: const Text('Delete'),
+                            child: Text(context.l10n.delete),
                           ),
                         ],
                       ),
@@ -1109,7 +1110,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () async {
@@ -1141,7 +1142,7 @@ class _PrivatePrayerRoomScreenState extends ConsumerState<PrivatePrayerRoomScree
                   _showSnack('Failed to update room: $e', isError: true);
                 }
               },
-              child: const Text('Save Changes'),
+              child: Text(context.l10n.save_changes),
             ),
           ],
         ),

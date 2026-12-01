@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/meeting_models.dart';
 import '../../../services/ports/meeting_gateway.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 /// Banner shown when breakout sessions or sub-rooms are active in a meeting.
 class MeetingBreakoutBanner extends StatelessWidget {
@@ -125,7 +126,7 @@ class MeetingBreakoutBanner extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onAskHostHelp,
                   icon: const Icon(Icons.support_agent_rounded, size: 16),
-                  label: const Text('Ask Host for Help'),
+                  label: Text(context.l10n.ask_host_for_help),
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),
@@ -134,7 +135,7 @@ class MeetingBreakoutBanner extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onReturnToMainRoom,
                   icon: const Icon(Icons.keyboard_return_rounded, size: 16),
-                  label: const Text('Return to Main Room'),
+                  label: Text(context.l10n.return_to_main_room),
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                   ),

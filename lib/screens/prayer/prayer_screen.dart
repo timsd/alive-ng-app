@@ -16,6 +16,7 @@ import '../../widgets/add_prayer_request_dialog.dart';
 import '../../services/prayer_requests_service.dart';
 import '../../services/role_access_service.dart';
 import '../../utils/app_exception.dart';
+import '../../l10n/l10n_extensions.dart';
 
 // Provider for prayer requests
 final prayerRequestsProvider = FutureProvider<List<PrayerRequest>>((ref) async {
@@ -566,7 +567,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                 if (_selectedCategory != null)
                   ActionChip(
                     avatar: const Icon(Icons.clear, size: 18),
-                    label: const Text('Clear'),
+                    label: Text(context.l10n.clear_btn),
                     onPressed: () {
                       setState(() {
                         _selectedCategory = null;
@@ -666,7 +667,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
     if (currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please sign in to pray for requests'),
+          content: Text(context.l10n.sign_in_to_pray),
           backgroundColor: Theme.of(context).colorScheme.secondary,
           action: SnackBarAction(
             label: 'Sign In',
@@ -692,7 +693,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                 Navigator.of(context).pop();
               }
             },
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -701,7 +702,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                 _recordPrayer(context, request);
               }
             },
-            child: const Text('Pray'),
+            child: Text(context.l10n.pray_action),
           ),
         ],
       ),

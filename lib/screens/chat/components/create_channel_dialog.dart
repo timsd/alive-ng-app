@@ -7,6 +7,7 @@ import '../../../services/auth_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/role_access_service.dart';
 import '../../../utils/text_formatter.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 class CreateChannelDialog extends StatefulWidget {
   final Function(ChatChannel) onChannelCreated;
@@ -108,7 +109,7 @@ class _CreateChannelDialogState extends State<CreateChannelDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Create Channel'),
+      title: Text(context.l10n.create_channel),
       content: Form(
         key: _formKey,
         child: Column(
@@ -181,7 +182,7 @@ class _CreateChannelDialogState extends State<CreateChannelDialog> {
       actions: [
         TextButton(
           onPressed: _isCreating ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         ElevatedButton(
           onPressed: _isCreating ? null : _createChannel,
@@ -191,7 +192,7 @@ class _CreateChannelDialogState extends State<CreateChannelDialog> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Create'),
+              : Text(context.l10n.create),
         ),
       ],
     );

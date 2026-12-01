@@ -562,7 +562,7 @@ class _GameSettingsSheetState extends State<GameSettingsSheet>
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add',
+                label: Text(context.l10n.add,
                     style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],

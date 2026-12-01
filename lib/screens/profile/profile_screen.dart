@@ -34,6 +34,7 @@ import '../../widgets/custom_image.dart';
 import '../../widgets/email_verification_banner.dart';
 import '../../widgets/shimmer_loading.dart';
 import 'subscriptions_sheet.dart';
+import '../../l10n/l10n_extensions.dart';
 
 // Unified provider for user profile — aliases currentUserProfileProvider so
 // Home (GreetingHeader), ProfileScreen, and EditProfileScreen share one source of truth.
@@ -300,7 +301,7 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () => ref.invalidate(currentUserProfileProvider),
-                child: const Text('Retry'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),
@@ -531,14 +532,14 @@ class ProfileScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reset Password'),
+        title: Text(context.l10n.reset_password),
         content: Text(
           'A password reset link will be sent to ${profile.email}.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () async {
@@ -550,7 +551,7 @@ class ProfileScreen extends ConsumerWidget {
                 ToastUtils.showError(e, 'Failed to send reset email');
               }
             },
-            child: const Text('Send Reset Link'),
+            child: Text(context.l10n.send_reset_link),
           ),
         ],
       ),
@@ -592,7 +593,7 @@ class ProfileScreen extends ConsumerWidget {
                       minimumSize: const Size(0, 44),
                     ),
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
+                    child: Text(context.l10n.cancel),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -636,7 +637,7 @@ class ProfileScreen extends ConsumerWidget {
                       foregroundColor: Theme.of(context).colorScheme.onError,
                       minimumSize: const Size(0, 44),
                     ),
-                    child: const Text('Sign Out'),
+                    child: Text(context.l10n.signOut),
                   ),
                 ),
               ],
@@ -709,7 +710,7 @@ class ProfileScreen extends ConsumerWidget {
                       minimumSize: const Size(0, 44),
                     ),
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
+                    child: Text(context.l10n.cancel),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -777,7 +778,7 @@ class ProfileScreen extends ConsumerWidget {
                                         ),
                                         onPressed: () =>
                                             Navigator.pop(ctx2, false),
-                                        child: const Text('Cancel'),
+                                        child: Text(context.l10n.cancel),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -1233,7 +1234,7 @@ class _ProfileHeaderCardState extends ConsumerState<_ProfileHeaderCard> {
             child: OutlinedButton.icon(
               onPressed: widget.onEditProfile,
               icon: const Icon(Icons.edit_rounded, size: 18),
-              label: const Text('Edit Profile'),
+              label: Text(context.l10n.edit_profile),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -1440,11 +1441,11 @@ class _BiometricToggleState extends State<_BiometricToggle> {
         builder: (ctx, setDialogState) => AlertDialog(
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.fingerprint_rounded, color: Color(0xFF10B981)),
-              SizedBox(width: 10),
-              Expanded(child: Text('Enable Biometric Sign-In')),
+              const Icon(Icons.fingerprint_rounded, color: Color(0xFF10B981)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(context.l10n.enable_biometric_auth)),
             ],
           ),
           content: TextField(
@@ -1472,12 +1473,12 @@ class _BiometricToggleState extends State<_BiometricToggle> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton.icon(
               icon: const Icon(Icons.fingerprint_rounded, size: 18),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              label: const Text('Enable'),
+              label: Text(context.l10n.enable),
             ),
           ],
         ),

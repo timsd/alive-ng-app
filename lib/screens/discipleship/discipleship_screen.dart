@@ -17,6 +17,7 @@ import 'components/discipleship_officer_inbox.dart';
 import 'components/discipleship_prayer_sheet.dart';
 import 'components/discipleship_report_dialog.dart';
 import 'components/discipleship_stages_card.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class DiscipleshipScreen extends StatefulWidget {
   const DiscipleshipScreen({super.key});
@@ -642,7 +643,7 @@ class _DiscipleshipScreenState extends State<DiscipleshipScreen>
                       onSuccess: _loadData,
                     ),
                     icon: const Icon(Icons.add),
-                    label: const Text('Add Prayer'),
+                    label: Text(context.l10n.addPrayer),
                   ),
                 ],
               ),

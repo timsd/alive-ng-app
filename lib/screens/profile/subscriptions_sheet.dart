@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../models/payment_models.dart';
 import '../../services/payment_service.dart';
+import '../../l10n/l10n_extensions.dart';
 
 /// Lists the signed-in donor's active Paystack subscriptions and lets them
 /// cancel individual ones. All work goes through the server function so the
@@ -193,7 +194,7 @@ class _SubscriptionsSheetState extends State<SubscriptionsSheet> {
                   const SizedBox(height: 12),
                   FilledButton.tonal(
                     onPressed: () => setState(() => _future = _load()),
-                    child: const Text('Retry'),
+                    child: Text(context.l10n.retry),
                   ),
                 ],
               ),
@@ -245,7 +246,7 @@ class _SubscriptionsSheetState extends State<SubscriptionsSheet> {
                       context.push('/donation');
                     },
                     icon: const Icon(Icons.favorite_rounded, size: 18),
-                    label: const Text('Start Monthly Giving'),
+                    label: Text(context.l10n.start_monthly_giving),
                   ),
                 ],
               ),

@@ -13,6 +13,7 @@ import '../../services/role_access_service.dart';
 import '../../utils/logger.dart';
 import '../../utils/responsive_utils.dart';
 import '../../widgets/custom_image.dart';
+import '../../l10n/l10n_extensions.dart';
 
 /// A Discord-accurate chat message item featuring:
 /// - Left circular avatar (or blank spacing for consecutive messages)
@@ -926,9 +927,9 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
   void _copyMessage() {
     Clipboard.setData(ClipboardData(text: widget.message.content));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Message copied to clipboard'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(context.l10n.message_copied_to_clipboard),
+        duration: const Duration(seconds: 2),
       ),
     );
   }

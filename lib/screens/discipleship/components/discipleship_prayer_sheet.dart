@@ -8,6 +8,7 @@ import '../../../services/discipleship_service.dart';
 import '../../../services/prayer_requests_service.dart';
 import '../../../utils/error_handler.dart';
 import '../../../utils/text_formatter.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 /// A card widget displaying an individual discipleship prayer request with status
 /// chips and action popups.
@@ -388,7 +389,7 @@ void showMarkAnsweredDialog(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.cancel),
               ),
               const SizedBox(width: 10),
               ElevatedButton.icon(
@@ -574,7 +575,7 @@ void showUpdatePrayerStatusDialog(
         actions: [
           TextButton(
             onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: isSaving
@@ -685,7 +686,7 @@ void showPrayerHistoryDialog(BuildContext context, PrayerRequest prayer) {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Close'),
+          child: Text(context.l10n.close),
         ),
       ],
     ),
@@ -840,7 +841,7 @@ void showAddPrayerRequestDialog(
         actions: [
           TextButton(
             onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: isSaving

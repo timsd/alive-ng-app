@@ -19,6 +19,7 @@ import '../../services/channel_membership_sync_service.dart';
 import '../../services/org_structure_service.dart';
 import 'components/create_channel_dialog.dart';
 import 'components/manage_members_dialog.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String? channelId;
@@ -56,21 +57,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Message'),
+        title: Text(context.l10n.delete_message),
         content: const Text(
           'Are you sure you want to delete this message? This action cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -98,7 +99,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final newText = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Edit Message'),
+        title: Text(context.l10n.edit_message),
         content: TextField(
           controller: editController,
           autofocus: true,
@@ -111,12 +112,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(null),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(context).pop(editController.text.trim()),
-            child: const Text('Save'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),
@@ -902,7 +903,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             icon: const Icon(
                                                 Icons.play_arrow_rounded,
                                                 size: 18),
-                                            label: const Text('Join'),
+                                            label: Text(context.l10n.join),
                                             style: FilledButton.styleFrom(
                                               padding: const EdgeInsets
                                                   .symmetric(
@@ -1257,7 +1258,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
         ],
       ),

@@ -24,6 +24,7 @@ import '../../services/exchange_rate_service.dart';
 import '../../services/channel_membership_sync_service.dart';
 import '../../services/donation_service.dart';
 import '../../utils/error_handler.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class DonationScreen extends ConsumerStatefulWidget {
   const DonationScreen({super.key});
@@ -271,7 +272,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
                                       minimumSize: Size.zero,
                                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                    child: const Text('Change', style: TextStyle(fontSize: 12)),
+                                    child: Text(context.l10n.change, style: TextStyle(fontSize: 12)),
                                   ),
                                 ],
                               ),
@@ -322,7 +323,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
                                           minimumSize: Size.zero,
                                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                         ),
-                                        child: const Text('Reset', style: TextStyle(fontSize: 12)),
+                                        child: Text(context.l10n.reset_btn, style: TextStyle(fontSize: 12)),
                                       ),
                                     ],
                                   ),
@@ -783,7 +784,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
             // identical-looking chip next to this one.
             ActionChip(
               avatar: const Icon(Icons.edit_note, size: 18),
-              label: const Text('Custom purpose'),
+              label: Text(context.l10n.custom_purpose),
               onPressed: _showCustomDesignationDialog,
             ),
             for (final purpose in kAdministrativePurposes)
@@ -1210,7 +1211,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Custom Gift Purpose'),
+        title: Text(context.l10n.custom_gift_purpose),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1233,7 +1234,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -1253,7 +1254,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
                 );
               }
             },
-            child: const Text('Save Designation'),
+            child: Text(context.l10n.save_designation),
           ),
         ],
       ),
@@ -1329,7 +1330,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
         final formKey = GlobalKey<FormState>();
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Donor Details'),
+          title: Text(context.l10n.donor_details),
           content: Form(
             key: formKey,
             child: Column(
@@ -1368,7 +1369,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             ElevatedButton(
               onPressed: () {
@@ -1377,7 +1378,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
                   _processDonation();
                 }
               },
-              child: const Text('Continue to Payment'),
+              child: Text(context.l10n.continue_to_payment),
             ),
           ],
         );
@@ -1626,7 +1627,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Close'),
+                    child: Text(context.l10n.close),
                   ),
                 ),
               ],
@@ -1642,7 +1643,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
             final donationLabel =
                 _selectedProjectTitle ?? 'your selected support';
             return AlertDialog(
-              title: const Text('Checkout Started'),
+              title: Text(context.l10n.checkout_started),
               content: Text(
                 'Your donation for $donationLabel has been initialized. Complete the payment to receive your confirmation email and recorded receipt.',
                 style: dialogTheme.textTheme.bodyMedium,
@@ -1833,7 +1834,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
                                 color: theme.colorScheme.onSurface
                                     .withValues(alpha: 0.4)),
                             const SizedBox(height: 12),
-                            Text('No projects available at this time',
+                            Text(context.l10n.no_projects_available,
                                 style: theme.textTheme.bodyLarge),
                           ],
                         ),

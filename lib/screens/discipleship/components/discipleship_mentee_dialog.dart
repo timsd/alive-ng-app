@@ -10,6 +10,7 @@ import '../../../utils/responsive_utils.dart';
 import '../../../utils/text_formatter.dart';
 import 'discipleship_helpers.dart';
 import 'discipleship_stages_card.dart';
+import '../../../l10n/l10n_extensions.dart';
 
 Future<void> _makePhoneCall(String phone) async {
   final Uri launchUri = Uri(scheme: 'tel', path: phone.trim());
@@ -86,11 +87,11 @@ class DiscipleshipContactCard extends StatelessWidget {
         ),
         trailing: PopupMenuButton<String>(
           itemBuilder: (context) => [
-            const PopupMenuItem(value: 'view', child: Text('View Details')),
-            const PopupMenuItem(value: 'interaction', child: Text('Add Interaction')),
-            const PopupMenuItem(value: 'study', child: Text('Add Study Session')),
-            const PopupMenuItem(value: 'prayer', child: Text('Add Prayer Request')),
-            const PopupMenuItem(value: 'level', child: Text('Update Level')),
+            PopupMenuItem(value: 'view', child: Text(context.l10n.view_details)),
+            PopupMenuItem(value: 'interaction', child: Text(context.l10n.add_interaction)),
+            PopupMenuItem(value: 'study', child: Text(context.l10n.add_study_session)),
+            PopupMenuItem(value: 'prayer', child: Text(context.l10n.add_prayer_request)),
+            PopupMenuItem(value: 'level', child: Text(context.l10n.update_level)),
             const PopupMenuItem(
               value: 'request_deletion',
               child: Text('Request Deletion', style: TextStyle(color: Colors.red)),
@@ -116,7 +117,7 @@ void showAddContactDialog(BuildContext context, VoidCallback onSuccess) {
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) => AlertDialog(
-        title: const Text('Add Disciple'),
+        title: Text(context.l10n.add_disciple),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -169,7 +170,7 @@ void showAddContactDialog(BuildContext context, VoidCallback onSuccess) {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -228,7 +229,7 @@ void showAddContactDialog(BuildContext context, VoidCallback onSuccess) {
                 }
               }
             },
-            child: const Text('Add Disciple'),
+            child: Text(context.l10n.add_disciple),
           ),
         ],
       ),
@@ -602,12 +603,12 @@ void showContactDetailsDialog(
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Close'),
+                    child: Text(context.l10n.close),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Add Interaction'),
+                    label: Text(context.l10n.add_interaction),
                     onPressed: () {
                       Navigator.pop(dialogContext);
                       onAddInteraction(contact);
@@ -689,7 +690,7 @@ void showUpdateLevelDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -791,7 +792,7 @@ void showRequestDeletionDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
@@ -871,7 +872,7 @@ void showAddInteractionDialog(
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.l10n.cancel)),
           ElevatedButton(
             onPressed: () async {
               if (titleController.text.trim().isEmpty) return;
@@ -898,7 +899,7 @@ void showAddInteractionDialog(
                 }
               }
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),
@@ -942,7 +943,7 @@ void showAddStudySessionDialog(
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.l10n.cancel)),
           ElevatedButton(
             onPressed: () async {
               if (titleController.text.trim().isEmpty) return;
@@ -969,7 +970,7 @@ void showAddStudySessionDialog(
                 }
               }
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),

@@ -23,6 +23,7 @@ import 'package:intl/intl.dart';
 import '../../constants/app_constants.dart';
 import 'package:go_router/go_router.dart';
 import '../admin/chapter_reports_screen.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class ChapterScreen extends ConsumerStatefulWidget {
   const ChapterScreen({super.key});
@@ -410,7 +411,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
                   ElevatedButton.icon(
                     onPressed: () => context.go(AppConstants.authRoute),
                     icon: const Icon(Icons.login),
-                    label: const Text('Sign In'),
+                    label: Text(context.l10n.signIn),
                   ),
                 ],
               ),
@@ -536,7 +537,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
                   );
                 },
                 icon: const Icon(Icons.play_arrow),
-                label: const Text('Join'),
+                label: Text(context.l10n.join),
               ),
             ],
           ),
@@ -621,10 +622,10 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
         ),
         const SizedBox(height: 12),
         if (recentActivities.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No recent activities'),
+              padding: const EdgeInsets.all(16),
+              child: Text(context.l10n.no_recent_activities),
             ),
           )
         else
@@ -650,10 +651,10 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
         ),
         const SizedBox(height: 12),
         if (upcomingTasks.isEmpty)
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No upcoming tasks'),
+              padding: const EdgeInsets.all(16),
+              child: Text(context.l10n.no_upcoming_tasks),
             ),
           )
         else
@@ -802,7 +803,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
               ),
               onPressed: _openSubmitReport,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Submit Report'),
+              label: Text(context.l10n.submit_report),
             ),
           ),
         ],
@@ -1224,7 +1225,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
           actions: [
             TextButton(
               onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: isSaving
@@ -1287,7 +1288,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Create'),
+                  : Text(context.l10n.create),
             ),
           ],
         ),
@@ -1455,7 +1456,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
           actions: [
             TextButton(
               onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: isSaving
@@ -1669,7 +1670,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
           if (targetChapter != null)
             _userMemberships
@@ -1762,7 +1763,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
         ],
       ),
@@ -1779,14 +1780,14 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 context.go(AppConstants.authRoute);
               },
-              child: const Text('Sign In'),
+              child: Text(context.l10n.signIn),
             ),
           ],
         ),
@@ -1938,7 +1939,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.orange.shade800),
@@ -1986,7 +1987,7 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton.icon(
             icon: const Icon(Icons.check, size: 18),

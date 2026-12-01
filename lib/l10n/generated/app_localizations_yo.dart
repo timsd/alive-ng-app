@@ -1622,4 +1622,281 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get welcome_to_alive => 'Káàbọ̀ sí ALIVE Nigeria';
+
+  @override
+  String get continue_btn => 'Tẹ̀síwájú';
+
+  @override
+  String get submit_btn => 'Firánṣẹ́';
+
+  @override
+  String get apply_btn => 'Mú ṣẹ';
+
+  @override
+  String get clear_btn => 'Pa rẹ́';
+
+  @override
+  String get reset_btn => 'Tún ṣètò';
+
+  @override
+  String get send_btn => 'Firánṣẹ́';
+
+  @override
+  String get save_changes => 'Fi Àyípadà Pamọ́';
+
+  @override
+  String get show_all => 'Fi Gbogbo Rẹ̀ Hàn';
+
+  @override
+  String get pending_label => 'Ń dúró';
+
+  @override
+  String get anonymous_label => 'Aláìlórúkọ';
+
+  @override
+  String get notes_label => 'Àkọsílẹ̀';
+
+  @override
+  String get bible_game_title => 'Eré Bíbélì';
+
+  @override
+  String get game_over => 'Eré Parí';
+
+  @override
+  String get restart_game => 'Bẹ̀rẹ̀ Eré Lẹ́ẹ̀kan Si';
+
+  @override
+  String get fill_missing_words => 'Fi àwọn ọ̀rọ̀ tí ó sọnù kún un:';
+
+  @override
+  String get recite_from_memory => 'KA SÓKÈ LÁTI INÚ ÌRÁNTÍ';
+
+  @override
+  String get tap_mic_recite => 'Tẹ máìkì kí o sì kà á sókè';
+
+  @override
+  String get tap_mic_retry => 'Tẹ máìkì láti tún gbìyànjú';
+
+  @override
+  String get listening_speak_clearly =>
+      'Ń gbọ́... Sọ̀rọ̀ kedere, tẹ máìkì láti parí';
+
+  @override
+  String get new_verse => 'Ẹsẹ Tuntun';
+
+  @override
+  String get listen_to_verse => 'Gbọ́ ẹsẹ yìí';
+
+  @override
+  String get use_hint_title => 'Lo Ìtọ́kasí?';
+
+  @override
+  String get flip_card_title => 'Yí Káàdì?';
+
+  @override
+  String get reveal_reference_title => 'Fi Ìtọ́kasí Hàn?';
+
+  @override
+  String get where_should_this_go => 'Níbo ni kí èyí lọ?';
+
+  @override
+  String get choose_one_or_split => 'Yan ọ̀kan tàbí púpọ̀ láti pín ẹ̀bùn rẹ.';
+
+  @override
+  String get custom_purpose => 'Ète Àkànṣe';
+
+  @override
+  String get custom_gift_purpose => 'Ète Ẹ̀bùn Àkànṣe';
+
+  @override
+  String get save_designation => 'Fi Ìpinnu Pamọ́';
+
+  @override
+  String get other_ways_to_give => 'Àwọn Ọ̀nà Mìíràn Láti Fúnni';
+
+  @override
+  String get donor_details => 'Àlàyé Olùfúnni';
+
+  @override
+  String get continue_to_payment => 'Tẹ̀síwájú sí Ìsanwó';
+
+  @override
+  String get opening_secure_checkout => 'Ń ṣí ojú-ìsanwó ààbò...';
+
+  @override
+  String get ministry_projects => 'Àwọn Iṣẹ́ Ìránṣẹ́';
+
+  @override
+  String get no_projects_available => 'Kò sí iṣẹ́ kankan lọ́wọ́lọ́wọ́';
+
+  @override
+  String get checkout_started => 'Ìsanwó Ti Bẹ̀rẹ̀';
+
+  @override
+  String get receipt_emailed_note => 'A ó fi ìwé ẹ̀rí ránṣẹ́ sí ìmeèlì rẹ.';
+
+  @override
+  String get my_prayer_wall => 'Ògiri Àdúrà Mi';
+
+  @override
+  String get private_rooms => 'Àwọn Yàrá Àdáni';
+
+  @override
+  String get new_prayer => 'Àdúrà Tuntun';
+
+  @override
+  String get edit_prayer_request => 'Ṣàtúnṣe Ìbéèrè Àdúrà';
+
+  @override
+  String get post_anonymously => 'Firánṣẹ́ láìsí orúkọ';
+
+  @override
+  String get delete_prayer_request => 'Pa ìbéèrè àdúrà rẹ́?';
+
+  @override
+  String get prayer_posted_success => 'A ti fi ìbéèrè àdúrà ránṣẹ́';
+
+  @override
+  String get new_request => 'Ìbéèrè Tuntun';
+
+  @override
+  String get active_requests => 'Àwọn Ìbéèrè Tó Ń Lọ';
+
+  @override
+  String get pray_action => 'Gbàdúrà';
+
+  @override
+  String get sign_in_to_pray => 'Jọ̀wọ́ wọlé láti gbàdúrà fún àwọn ìbéèrè';
+
+  @override
+  String get no_podcast_episodes_yet => 'Kò sí ìpín pọ́ọ̀dkáàsì síbẹ̀';
+
+  @override
+  String get no_podcasts_found => 'A kò rí pọ́ọ̀dkáàsì kankan';
+
+  @override
+  String get try_adjusting_filters => 'Gbìyànjú láti ṣàtúnṣe ìwárí rẹ';
+
+  @override
+  String get no_subscribed_podcasts => 'Kò sí pọ́ọ̀dkáàsì tí o forúkọsílẹ̀ sí';
+
+  @override
+  String get download_episode => 'Ṣe Ìgbàsílẹ̀ Ìpín';
+
+  @override
+  String get share_episode => 'Pín Ìpín Yìí';
+
+  @override
+  String get no_audio_available => 'Kò sí ohùn fún ìpín yìí';
+
+  @override
+  String get filter_library => 'Ṣẹ́ Ilé-Ìkàwé';
+
+  @override
+  String get all_languages => 'Gbogbo Èdè';
+
+  @override
+  String get no_books_found => 'A kò rí ìwé kankan tí ó bá ìwárí rẹ mu';
+
+  @override
+  String get no_articles_found => 'A kò rí àpilẹ̀kọ kankan tí ó bá ìwárí rẹ mu';
+
+  @override
+  String get no_videos_found => 'A kò rí fídíò kankan tí ó bá ìwárí rẹ mu';
+
+  @override
+  String get failed_to_load_tracts => 'Kò lè gbé àwọn ìwé ìhìnrere jáde';
+
+  @override
+  String get my_chapter_statistics => 'Àwọn Ìṣirò Ẹ̀ka Mi';
+
+  @override
+  String get recent_activities => 'Àwọn Ìṣẹ̀lẹ̀ Lọ́wọ́lọ́wọ́';
+
+  @override
+  String get no_recent_activities => 'Kò sí ìṣẹ̀lẹ̀ lọ́wọ́lọ́wọ́';
+
+  @override
+  String get upcoming_tasks => 'Àwọn Iṣẹ́ Tó Ń Bọ̀';
+
+  @override
+  String get no_upcoming_tasks => 'Kò sí iṣẹ́ tó ń bọ̀';
+
+  @override
+  String get no_chapters_found => 'A kò rí ẹ̀ka kankan';
+
+  @override
+  String get submit_report => 'Fi Ìròyìn Ránṣẹ́';
+
+  @override
+  String get awaiting_leadership_approval => 'Ń dúró de Ìfọwọ́sí Olórí';
+
+  @override
+  String get channels_title => 'Àwọn Ìkànnì';
+
+  @override
+  String get camera_label => 'Kámẹ́rà';
+
+  @override
+  String get photo_library_label => 'Àwòrán';
+
+  @override
+  String get file_label => 'Fáìlì';
+
+  @override
+  String get uploading_label => 'Ń gbé sókè...';
+
+  @override
+  String get delete_message => 'Pa Ìfiranṣẹ́ Rẹ́';
+
+  @override
+  String get edit_message => 'Ṣàtúnṣe Ìfiranṣẹ́';
+
+  @override
+  String get message_directly => 'Firanṣẹ́ Tààrà';
+
+  @override
+  String get activity_overview => 'Àkópọ̀ Ìṣẹ̀lẹ̀';
+
+  @override
+  String get sequential_steps => 'Àwọn Ìgbésẹ̀';
+
+  @override
+  String get mission_completed => 'Iṣẹ́ Ìránṣẹ́ ti parí!';
+
+  @override
+  String get submit_answer => 'Fi Ìdáhùn Ránṣẹ́';
+
+  @override
+  String get add_disciple => 'Fi Ọmọ-ẹ̀yìn Kún un';
+
+  @override
+  String get view_details => 'Wo Àlàyé';
+
+  @override
+  String get add_interaction => 'Fi Ìbáṣepọ̀ Kún un';
+
+  @override
+  String get add_study_session => 'Fi Ìkẹ́kọ̀ọ́ Kún un';
+
+  @override
+  String get update_level => 'Ṣàtúnṣe Ìpele';
+
+  @override
+  String get ask_host_for_help => 'Bèèrè Ìrànlọ́wọ́ Olùgbàlejò';
+
+  @override
+  String get return_to_main_room => 'Padà sí Yàrá Àkọ́kọ́';
+
+  @override
+  String get create_breakout_rooms => 'Ṣẹ̀dá Àwọn Yàrá Ẹgbẹ́';
+
+  @override
+  String get close_breakout_rooms => 'Ti Gbogbo Yàrá Ẹgbẹ́';
+
+  @override
+  String get assigned_label => 'A ti yàn';
+
+  @override
+  String get joined_label => 'Ti darapọ̀';
 }

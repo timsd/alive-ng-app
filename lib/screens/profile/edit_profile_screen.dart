@@ -23,6 +23,7 @@ import '../../widgets/custom_image.dart';
 import '../../widgets/profile_page_cues.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../services/channel_membership_sync_service.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   final UserProfile userProfile;
@@ -263,11 +264,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
+            child: Text(context.l10n.leave_meeting),
           ),
         ],
       ),
@@ -418,7 +419,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           foregroundColor:
                               Theme.of(context).colorScheme.onPrimary,
                         ),
-                        child: const Text('Next'),
+                        child: Text(context.l10n.next_label),
                       )
                     else
                       ElevatedButton(
@@ -439,7 +440,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                       Theme.of(context).colorScheme.onPrimary),
                                 ),
                               )
-                            : const Text('Save Changes'),
+                            : Text(context.l10n.save_changes),
                       ),
                   ],
                 ),

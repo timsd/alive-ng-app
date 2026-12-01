@@ -1622,4 +1622,284 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcome_to_alive => 'Welcome to ALIVE Nigeria';
+
+  @override
+  String get continue_btn => 'Continue';
+
+  @override
+  String get submit_btn => 'Submit';
+
+  @override
+  String get apply_btn => 'Apply';
+
+  @override
+  String get clear_btn => 'Clear';
+
+  @override
+  String get reset_btn => 'Reset';
+
+  @override
+  String get send_btn => 'Send';
+
+  @override
+  String get save_changes => 'Save Changes';
+
+  @override
+  String get show_all => 'Show All';
+
+  @override
+  String get pending_label => 'Pending';
+
+  @override
+  String get anonymous_label => 'Anonymous';
+
+  @override
+  String get notes_label => 'Notes';
+
+  @override
+  String get bible_game_title => 'Bible Game';
+
+  @override
+  String get game_over => 'Game Over';
+
+  @override
+  String get restart_game => 'Restart Game';
+
+  @override
+  String get fill_missing_words => 'Fill in the missing words:';
+
+  @override
+  String get recite_from_memory => 'RECITE FROM MEMORY (WORD-FOR-WORD)';
+
+  @override
+  String get tap_mic_recite => 'Tap the microphone and recite aloud';
+
+  @override
+  String get tap_mic_retry => 'Tap microphone to retry recitation';
+
+  @override
+  String get listening_speak_clearly =>
+      'Listening... Speak clearly, tap mic to finish';
+
+  @override
+  String get new_verse => 'New Verse';
+
+  @override
+  String get listen_to_verse => 'Listen to verse';
+
+  @override
+  String get use_hint_title => 'Use Hint?';
+
+  @override
+  String get flip_card_title => 'Flip Card?';
+
+  @override
+  String get reveal_reference_title => 'Reveal Reference?';
+
+  @override
+  String get where_should_this_go => 'Where should this go?';
+
+  @override
+  String get choose_one_or_split =>
+      'Choose one, or several to split your gift across them.';
+
+  @override
+  String get custom_purpose => 'Custom purpose';
+
+  @override
+  String get custom_gift_purpose => 'Custom Gift Purpose';
+
+  @override
+  String get save_designation => 'Save Designation';
+
+  @override
+  String get other_ways_to_give => 'Other Ways to Give';
+
+  @override
+  String get donor_details => 'Donor Details';
+
+  @override
+  String get continue_to_payment => 'Continue to Payment';
+
+  @override
+  String get opening_secure_checkout => 'Opening Secure Checkout...';
+
+  @override
+  String get ministry_projects => 'Ministry Projects';
+
+  @override
+  String get no_projects_available => 'No projects available at this time';
+
+  @override
+  String get checkout_started => 'Checkout Started';
+
+  @override
+  String get receipt_emailed_note =>
+      'A receipt will be emailed to you for your records.';
+
+  @override
+  String get my_prayer_wall => 'My Prayer Wall';
+
+  @override
+  String get private_rooms => 'Private Rooms';
+
+  @override
+  String get new_prayer => 'New Prayer';
+
+  @override
+  String get edit_prayer_request => 'Edit Prayer Request';
+
+  @override
+  String get post_anonymously => 'Post anonymously';
+
+  @override
+  String get delete_prayer_request => 'Delete prayer request?';
+
+  @override
+  String get prayer_posted_success => 'Prayer request posted successfully';
+
+  @override
+  String get new_request => 'New Request';
+
+  @override
+  String get active_requests => 'Active Requests';
+
+  @override
+  String get pray_action => 'Pray';
+
+  @override
+  String get sign_in_to_pray => 'Please sign in to pray for requests';
+
+  @override
+  String get no_podcast_episodes_yet => 'No podcast episodes yet';
+
+  @override
+  String get no_podcasts_found => 'No podcasts found';
+
+  @override
+  String get try_adjusting_filters => 'Try adjusting your search or filters';
+
+  @override
+  String get no_subscribed_podcasts => 'No subscribed podcasts found';
+
+  @override
+  String get download_episode => 'Download Episode';
+
+  @override
+  String get share_episode => 'Share Episode';
+
+  @override
+  String get no_audio_available => 'No audio available for this episode';
+
+  @override
+  String get filter_library => 'Filter Library';
+
+  @override
+  String get all_languages => 'All Languages';
+
+  @override
+  String get no_books_found => 'No books found matching your search criteria';
+
+  @override
+  String get no_articles_found =>
+      'No articles found matching your search criteria';
+
+  @override
+  String get no_videos_found => 'No videos found matching your search criteria';
+
+  @override
+  String get failed_to_load_tracts => 'Failed to load tracts';
+
+  @override
+  String get my_chapter_statistics => 'My Chapter Statistics';
+
+  @override
+  String get recent_activities => 'Recent Activities';
+
+  @override
+  String get no_recent_activities => 'No recent activities';
+
+  @override
+  String get upcoming_tasks => 'Upcoming Tasks';
+
+  @override
+  String get no_upcoming_tasks => 'No upcoming tasks';
+
+  @override
+  String get no_chapters_found => 'No chapters found';
+
+  @override
+  String get submit_report => 'Submit Report';
+
+  @override
+  String get awaiting_leadership_approval => 'Awaiting Leadership Approval';
+
+  @override
+  String get channels_title => 'Channels';
+
+  @override
+  String get camera_label => 'Camera';
+
+  @override
+  String get photo_library_label => 'Photo Library';
+
+  @override
+  String get file_label => 'File';
+
+  @override
+  String get uploading_label => 'Uploading...';
+
+  @override
+  String get delete_message => 'Delete Message';
+
+  @override
+  String get edit_message => 'Edit Message';
+
+  @override
+  String get message_directly => 'Message Directly';
+
+  @override
+  String get activity_overview => 'Activity Overview';
+
+  @override
+  String get sequential_steps => 'Sequential Steps';
+
+  @override
+  String get mission_completed => 'Mission completed!';
+
+  @override
+  String get submit_answer => 'Submit Answer';
+
+  @override
+  String get add_disciple => 'Add Disciple';
+
+  @override
+  String get view_details => 'View Details';
+
+  @override
+  String get add_interaction => 'Add Interaction';
+
+  @override
+  String get add_study_session => 'Add Study Session';
+
+  @override
+  String get update_level => 'Update Level';
+
+  @override
+  String get ask_host_for_help => 'Ask Host for Help';
+
+  @override
+  String get return_to_main_room => 'Return to Main Room';
+
+  @override
+  String get create_breakout_rooms => 'Create Breakout Rooms';
+
+  @override
+  String get close_breakout_rooms => 'Close All Breakout Rooms';
+
+  @override
+  String get assigned_label => 'Assigned';
+
+  @override
+  String get joined_label => 'Joined';
 }

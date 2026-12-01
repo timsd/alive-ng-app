@@ -13,6 +13,7 @@ import '../../providers/meeting_provider.dart';
 import '../../services/role_access_service.dart';
 import '../../widgets/custom_app_bar.dart';
 import 'livekit_meeting_screen.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class _OngoingRoomInfo {
   final String roomName;
@@ -439,7 +440,7 @@ class _ConferencePlatformScreenState
                                       Icons.login_rounded,
                                       size: 16,
                                     ),
-                                    label: const Text('Join'),
+                                    label: Text(context.l10n.join),
                                     style: FilledButton.styleFrom(
                                       backgroundColor: const Color(0xFF10B981),
                                       foregroundColor: Colors.white,

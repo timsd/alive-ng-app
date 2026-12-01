@@ -2140,7 +2140,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child:
-                Text('Cancel', style: TextStyle(color: colorScheme.onSurface)),
+                Text(context.l10n.cancel, style: TextStyle(color: colorScheme.onSurface)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -2165,7 +2165,7 @@ class _BibleReaderScreenState extends ConsumerState<BibleReaderScreen>
                 );
               }
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),

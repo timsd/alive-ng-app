@@ -42,6 +42,7 @@ import 'components/meeting_participants_list.dart';
 import 'components/meeting_prejoin_lobby.dart';
 import 'components/meeting_projector_view.dart';
 import 'components/meeting_stage_view.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class LiveKitMeetingScreen extends ConsumerStatefulWidget {
   final MeetingType? meetingType;
@@ -690,7 +691,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
           OutlinedButton.icon(
             icon: const Icon(Icons.share_rounded, size: 16),
@@ -1489,7 +1490,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
                                             if (id != null) gateway.admitParticipant(id);
                                           }
                                         },
-                                        child: const Text('Admit All'),
+                                        child: Text(context.l10n.admit_all),
                                       ),
                                     ],
                                   ),
@@ -1523,7 +1524,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
                                               visualDensity: VisualDensity.compact,
                                               backgroundColor: Colors.green.shade700,
                                             ),
-                                            child: const Text('Admit'),
+                                            child: Text(context.l10n.admit_participant),
                                           ),
                                           const SizedBox(width: 8),
                                           OutlinedButton(
@@ -2048,7 +2049,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Dismiss'),
+            child: Text(context.l10n.dismiss),
           ),
           if (roomId.isNotEmpty)
             FilledButton.icon(

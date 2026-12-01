@@ -18,6 +18,7 @@ import '../../services/donation_service.dart';
 import '../../models/donation_models.dart';
 import '../../screens/materials/donation_dialog.dart';
 import '../../providers/language_provider.dart';
+import '../../l10n/l10n_extensions.dart';
 
 class TractsScreen extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -330,7 +331,7 @@ class _TractsScreenState extends ConsumerState<TractsScreen>
                       _tractsFuture = TractService().getAllTracts();
                     });
                   },
-                  child: const Text('Retry'),
+                  child: Text(context.l10n.retry),
                 ),
               ],
             ),

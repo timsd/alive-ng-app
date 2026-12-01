@@ -1631,4 +1631,286 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get welcome_to_alive => 'Barka da zuwa ALIVE Nigeria';
+
+  @override
+  String get continue_btn => 'Ci gaba';
+
+  @override
+  String get submit_btn => 'Aika';
+
+  @override
+  String get apply_btn => 'Aiwatar';
+
+  @override
+  String get clear_btn => 'Share';
+
+  @override
+  String get reset_btn => 'Sake saiti';
+
+  @override
+  String get send_btn => 'Aika';
+
+  @override
+  String get save_changes => 'Ajiye Canje-canje';
+
+  @override
+  String get show_all => 'Nuna Duka';
+
+  @override
+  String get pending_label => 'Ana jira';
+
+  @override
+  String get anonymous_label => 'Ba a san suna ba';
+
+  @override
+  String get notes_label => 'Bayanan kula';
+
+  @override
+  String get bible_game_title => 'Wasan Littafi Mai Tsarki';
+
+  @override
+  String get game_over => 'Wasa Ya Ƙare';
+
+  @override
+  String get restart_game => 'Sake Fara Wasa';
+
+  @override
+  String get fill_missing_words => 'Cika kalmomin da suka ɓace:';
+
+  @override
+  String get recite_from_memory => 'KARANTA DAGA ZUCIYA';
+
+  @override
+  String get tap_mic_recite => 'Taɓa makirufo ka karanta da ƙarfi';
+
+  @override
+  String get tap_mic_retry => 'Taɓa makirufo don sake gwadawa';
+
+  @override
+  String get listening_speak_clearly =>
+      'Ana saurare... Yi magana a fili, taɓa makirufo don gamawa';
+
+  @override
+  String get new_verse => 'Sabuwar Aya';
+
+  @override
+  String get listen_to_verse => 'Saurari ayar';
+
+  @override
+  String get use_hint_title => 'Yi Amfani da Alama?';
+
+  @override
+  String get flip_card_title => 'Juya Kati?';
+
+  @override
+  String get reveal_reference_title => 'Nuna Nassin?';
+
+  @override
+  String get where_should_this_go => 'Ina za a kai wannan?';
+
+  @override
+  String get choose_one_or_split => 'Zaɓi ɗaya ko fiye don raba kyautarka.';
+
+  @override
+  String get custom_purpose => 'Manufa Ta Musamman';
+
+  @override
+  String get custom_gift_purpose => 'Manufar Kyauta Ta Musamman';
+
+  @override
+  String get save_designation => 'Ajiye Zaɓi';
+
+  @override
+  String get other_ways_to_give => 'Sauran Hanyoyin Bayarwa';
+
+  @override
+  String get donor_details => 'Bayanin Mai Bayarwa';
+
+  @override
+  String get continue_to_payment => 'Ci gaba zuwa Biyan Kuɗi';
+
+  @override
+  String get opening_secure_checkout =>
+      'Ana buɗe amintaccen wurin biyan kuɗi...';
+
+  @override
+  String get ministry_projects => 'Ayyukan Hidima';
+
+  @override
+  String get no_projects_available => 'Babu ayyuka a wannan lokacin';
+
+  @override
+  String get checkout_started => 'An Fara Biyan Kuɗi';
+
+  @override
+  String get receipt_emailed_note => 'Za a aika maka rasit ta imel don ajiya.';
+
+  @override
+  String get my_prayer_wall => 'Bangon Addu\'ata';
+
+  @override
+  String get private_rooms => 'Ɗakuna Masu Zaman Kansu';
+
+  @override
+  String get new_prayer => 'Sabuwar Addu\'a';
+
+  @override
+  String get edit_prayer_request => 'Gyara Bukatar Addu\'a';
+
+  @override
+  String get post_anonymously => 'Aika ba tare da suna ba';
+
+  @override
+  String get delete_prayer_request => 'A goge bukatar addu\'a?';
+
+  @override
+  String get prayer_posted_success => 'An aika bukatar addu\'a cikin nasara';
+
+  @override
+  String get new_request => 'Sabuwar Bukata';
+
+  @override
+  String get active_requests => 'Bukatun Da Ke Gudana';
+
+  @override
+  String get pray_action => 'Yi Addu\'a';
+
+  @override
+  String get sign_in_to_pray => 'Da fatan a shiga don yi wa bukatu addu\'a';
+
+  @override
+  String get no_podcast_episodes_yet =>
+      'Babu shirye-shiryen kwasfan fayiloli tukuna';
+
+  @override
+  String get no_podcasts_found => 'Ba a sami kwasfan fayiloli ba';
+
+  @override
+  String get try_adjusting_filters => 'Gwada gyara bincikenka ko matattararka';
+
+  @override
+  String get no_subscribed_podcasts =>
+      'Ba a sami kwasfan fayilolin da aka yi rajista ba';
+
+  @override
+  String get download_episode => 'Sauke Shiri';
+
+  @override
+  String get share_episode => 'Raba Shiri';
+
+  @override
+  String get no_audio_available => 'Babu sauti ga wannan shirin';
+
+  @override
+  String get filter_library => 'Tace Ɗakin Karatu';
+
+  @override
+  String get all_languages => 'Dukkan Harsuna';
+
+  @override
+  String get no_books_found =>
+      'Ba a sami littattafan da suka dace da bincikenka ba';
+
+  @override
+  String get no_articles_found =>
+      'Ba a sami labaran da suka dace da bincikenka ba';
+
+  @override
+  String get no_videos_found => 'Ba a sami bidiyon da ya dace da bincikenka ba';
+
+  @override
+  String get failed_to_load_tracts => 'An kasa loda ƙasidu';
+
+  @override
+  String get my_chapter_statistics => 'Ƙididdigar Reshena';
+
+  @override
+  String get recent_activities => 'Ayyukan Kwanan Nan';
+
+  @override
+  String get no_recent_activities => 'Babu ayyukan kwanan nan';
+
+  @override
+  String get upcoming_tasks => 'Ayyuka Masu Zuwa';
+
+  @override
+  String get no_upcoming_tasks => 'Babu ayyuka masu zuwa';
+
+  @override
+  String get no_chapters_found => 'Ba a sami rassan ba';
+
+  @override
+  String get submit_report => 'Aika Rahoto';
+
+  @override
+  String get awaiting_leadership_approval => 'Ana Jiran Amincewar Shugabanni';
+
+  @override
+  String get channels_title => 'Tashoshi';
+
+  @override
+  String get camera_label => 'Kamara';
+
+  @override
+  String get photo_library_label => 'Hotuna';
+
+  @override
+  String get file_label => 'Fayil';
+
+  @override
+  String get uploading_label => 'Ana loda...';
+
+  @override
+  String get delete_message => 'Goge Saƙo';
+
+  @override
+  String get edit_message => 'Gyara Saƙo';
+
+  @override
+  String get message_directly => 'Aika Saƙo Kai Tsaye';
+
+  @override
+  String get activity_overview => 'Taƙaitaccen Aiki';
+
+  @override
+  String get sequential_steps => 'Matakai Cikin Tsari';
+
+  @override
+  String get mission_completed => 'An kammala manufa!';
+
+  @override
+  String get submit_answer => 'Aika Amsa';
+
+  @override
+  String get add_disciple => 'Ƙara Almajiri';
+
+  @override
+  String get view_details => 'Duba Cikakken Bayani';
+
+  @override
+  String get add_interaction => 'Ƙara Hulɗa';
+
+  @override
+  String get add_study_session => 'Ƙara Zaman Nazari';
+
+  @override
+  String get update_level => 'Sabunta Matsayi';
+
+  @override
+  String get ask_host_for_help => 'Nemi Taimako Daga Mai Masauki';
+
+  @override
+  String get return_to_main_room => 'Koma Babban Ɗaki';
+
+  @override
+  String get create_breakout_rooms => 'Ƙirƙiri Ƙananan Ɗakuna';
+
+  @override
+  String get close_breakout_rooms => 'Rufe Dukkan Ƙananan Ɗakuna';
+
+  @override
+  String get assigned_label => 'An sanya';
+
+  @override
+  String get joined_label => 'Ya shiga';
 }
