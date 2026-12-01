@@ -18,7 +18,8 @@ if (fs.existsSync('.env')) {
 }
 
 const bucketId = 'app_releases';
-const fileId = 'alive_ng_android_latest';
+const defaultFileId = 'alive_ng_android_latest';
+let activeFileId = defaultFileId;
 const localArtifact = path.resolve('build/app/outputs/flutter-apk/app-release.apk');
 const artifactPath = process.env.ANDROID_RELEASE_ARTIFACT ?? localArtifact;
 
@@ -99,16 +100,26 @@ async function ensureReleaseBucket() {
 }
 
 async function deleteExistingRelease() {
-  console.log(`Checking and deleting previous release ${fileId}...`);
-  const delRes = await appwriteRequest(`/storage/buckets/${bucketId}/files/${fileId}`, {
+  console.log(`Checking and deleting previous release ${defaultFileId}...`);
+  const delRes = await appwriteRequest(`/storage/buckets/${bucketId}/files/${defaultFileId}`, {
     method: 'DELETE',
   });
   if (delRes.ok) {
-    console.log(`PREVIOUS_UPLOAD_DELETED: Existing release ${fileId} deleted successfully.`);
+    console.log(`PREVIOUS_UPLOAD_DELETED: Existing release ${defaultFileId} deleted successfully.`);
+    activeFileId = defaultFileId;
   } else if (delRes.status === 404) {
-    console.log(`No existing release ${fileId} found (already deleted).`);
+    console.log(`No existing release ${defaultFileId} found (already deleted).`);
+    activeFileId = defaultFileId;
   } else {
     console.warn(`Delete returned status ${delRes.status}: ${await delRes.text()}`);
+    const safeVersion = getAppVersion().replace(/[^a-zA-Z0-9._-]/g, '_');
+    const buildNum = getBuildNumber();
+    activeFileId = `alive_ng_v${safeVersion}_${buildNum}`.slice(0, 36);
+    console.log(`Falling back to versioned Appwrite fileId: ${activeFileId}`);
+    // Ensure idempotency if a partial/previous versioned upload with the same ID exists
+    await appwriteRequest(`/storage/buckets/${bucketId}/files/${activeFileId}`, {
+      method: 'DELETE',
+    }).catch(() => null);
   }
 }
 
@@ -223,7 +234,7 @@ async function uploadRelease() {
       const blob = new Blob([buffer], { type: 'application/vnd.android.package-archive' });
 
       const formData = new FormData();
-      formData.append('fileId', fileId);
+      formData.append('fileId', activeFileId);
       formData.append('file', blob, releaseFileName);
       if (chunkIndex === 0) {
         formData.append('permissions[]', 'read("any")');
