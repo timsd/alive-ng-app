@@ -381,10 +381,10 @@ async function main() {
               language: 'en-US',
               text:
                 `What's New in v${versionName}:\n` +
-                `• Multilingual Support: English, Yoruba, Igbo & Hausa UI, localized content, and on-demand inline translation.\n` +
-                `• Bible Game Enhancements: Separate passages across Voice, Fill-in-Gaps & References modes with answer analysis.\n` +
-                `• Smart Program Reminders: Automatic 1-week, 1-day & commencement reminders for Events and Announcements.\n` +
-                `• One-click email verification & bug fixes.`,
+                `• Full Multilingual Support: English, Yoruba, Igbo & Hausa UI and localized greetings.\n` +
+                `• Synced Podcast Transcripts: Automatic accurate transcripts.\n` +
+                `• Bible Game Upgrades: Crisp celebration chime & separate verses across all modes.\n` +
+                `• Reliability & performance fixes.`,
             },
           ],
         },
