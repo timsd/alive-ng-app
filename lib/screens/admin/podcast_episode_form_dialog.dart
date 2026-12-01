@@ -7,7 +7,9 @@ import '../../services/file_picker_facade.dart';
 import '../../models/podcast_models.dart';
 import '../../services/appwrite_admin_content_service.dart';
 import '../../services/appwrite_storage_compat_service.dart';
+import '../../services/podcast_transcription_service.dart';
 import '../../utils/responsive_utils.dart';
+import '../../widgets/podcast_transcript_field.dart';
 
 const int maxPodcastAudioBytes = 200000000;
 
@@ -94,19 +96,32 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
   DateTime _publishDate = DateTime.now();
   Uint8List? _audioBytes;
   String? _audioFileName;
+  String? _pendingEpisodeId;
+  String? _uploadedAudioUrl;
   bool _isUploading = false;
+  bool _isTranscribing = false;
+  bool _autoTranscribeOnSave = true;
+  String _busyStatusText = 'Uploading audio... please keep this dialog open.';
+  String? _transcribeStatus;
+  bool _transcribeStatusIsError = false;
 
   @override
   void initState() {
     super.initState();
+    _pendingEpisodeId = widget.episode?.id ??
+        DateTime.now().millisecondsSinceEpoch.toString();
     if (widget.episode != null) {
       _titleController.text = widget.episode!.title;
       _descriptionController.text = widget.episode!.description;
       _durationController.text = widget.episode!.duration;
       _publishDate = widget.episode!.publishDate;
       _audioContentController.text = widget.episode!.audioUrl;
+      _uploadedAudioUrl = widget.episode!.audioUrl.trim().isNotEmpty
+          ? widget.episode!.audioUrl.trim()
+          : null;
       _notesController.text = widget.episode!.notes ?? '';
       _transcriptController.text = widget.episode!.transcript ?? '';
+      _autoTranscribeOnSave = _transcriptController.text.trim().isEmpty;
     }
   }
 
@@ -141,13 +156,113 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
       _audioBytes = file.bytes;
       _audioFileName = file.name;
       _audioContentController.text = file.name;
+      _uploadedAudioUrl = null;
+      _transcribeStatus = null;
+      _transcribeStatusIsError = false;
     });
+  }
+
+  Future<String> _ensureAudioUploaded({
+    required String episodeId,
+    required AppwriteStorageCompatService storageService,
+  }) async {
+    if (_uploadedAudioUrl != null && _uploadedAudioUrl!.trim().isNotEmpty) {
+      return _uploadedAudioUrl!.trim();
+    }
+    if (_audioBytes != null && _audioFileName != null) {
+      if (_audioBytes!.length > maxPodcastAudioBytes) {
+        throw StateError(
+          'Audio file is too large. Maximum allowed is ${formatFileSize(maxPodcastAudioBytes)}.',
+        );
+      }
+      final safeFileName = _audioFileName!.replaceAll(
+        RegExp(r'[^a-zA-Z0-9._-]'),
+        '_',
+      );
+      final storagePath =
+          'podcast_media/${widget.podcast.id}/episodes/$episodeId/$safeFileName';
+      final url = await storageService.uploadFile(
+        storagePath,
+        _audioBytes!,
+        contentType: audioContentType(safeFileName),
+      );
+      _uploadedAudioUrl = url;
+      return url;
+    }
+    if (widget.episode != null && widget.episode!.audioUrl.trim().isNotEmpty) {
+      return widget.episode!.audioUrl.trim();
+    }
+    throw StateError('No audio file selected for episode.');
+  }
+
+  Future<void> _autoGenerateTranscript() async {
+    final hasAudio = (_audioBytes != null && _audioFileName != null) ||
+        (_uploadedAudioUrl != null && _uploadedAudioUrl!.isNotEmpty);
+    if (!hasAudio) return;
+
+    setState(() {
+      _isTranscribing = true;
+      _transcribeStatus = 'Generating millisecond-synced WebVTT transcript...';
+      _transcribeStatusIsError = false;
+    });
+
+    try {
+      final episodeId = _pendingEpisodeId ??
+          DateTime.now().millisecondsSinceEpoch.toString();
+      _pendingEpisodeId = episodeId;
+      final audioUrl = await _ensureAudioUploaded(
+        episodeId: episodeId,
+        storageService: AppwriteStorageCompatService(),
+      );
+      final result = await PodcastTranscriptionService.instance
+          .transcribeAudioToWebVtt(
+        audioUrl: audioUrl,
+        episodeId: widget.episode?.id,
+        podcastId: widget.podcast.id,
+        collection: 'podcast_episodes',
+        title: _titleController.text.trim(),
+        speaker: widget.podcast.host,
+        saveToAppwrite: false,
+      );
+      if (!mounted) return;
+      if (result.ok) {
+        setState(() {
+          _transcriptController.text = result.webvtt;
+          _autoTranscribeOnSave = false;
+          if (_durationController.text.trim().isEmpty &&
+              result.durationFormatted.isNotEmpty) {
+            _durationController.text = result.durationFormatted;
+          }
+          _transcribeStatus =
+              'Generated ${result.segmentsCount} synced WebVTT cues'
+              '${result.provider.isNotEmpty ? ' via ${result.provider}' : ''}'
+              '${result.durationFormatted.isNotEmpty ? ' (${result.durationFormatted})' : ''}.';
+          _transcribeStatusIsError = false;
+        });
+      } else {
+        setState(() {
+          _transcribeStatus = result.errorMessage ?? 'Unable to transcribe audio.';
+          _transcribeStatusIsError = true;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _transcribeStatus = ErrorHandler.getUserFriendlyMessage(e);
+        _transcribeStatusIsError = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isTranscribing = false);
+      }
+    }
   }
 
   Future<void> _saveEpisode() async {
     if (!_formKey.currentState!.validate()) return;
     final isExistingEdit = widget.episode != null;
     if ((_audioBytes == null || _audioFileName == null) &&
+        (_uploadedAudioUrl == null || _uploadedAudioUrl!.isEmpty) &&
         (!isExistingEdit || widget.episode!.audioUrl.isEmpty)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -159,6 +274,7 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
 
     setState(() {
       _isUploading = true;
+      _busyStatusText = 'Uploading audio... please keep this dialog open.';
     });
 
     final messenger = ScaffoldMessenger.of(context);
@@ -167,44 +283,17 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
     final storageService = AppwriteStorageCompatService();
 
     try {
-      final episodeId = widget.episode?.id ??
+      final episodeId = _pendingEpisodeId ??
+          widget.episode?.id ??
           DateTime.now().millisecondsSinceEpoch.toString();
+      _pendingEpisodeId = episodeId;
 
-      String audioUrl;
-      if (_audioBytes != null && _audioFileName != null) {
-        if (_audioBytes!.length > maxPodcastAudioBytes) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Audio file is too large. Maximum allowed is ${formatFileSize(maxPodcastAudioBytes)}.',
-                ),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-          return;
-        }
+      final audioUrl = await _ensureAudioUploaded(
+        episodeId: episodeId,
+        storageService: storageService,
+      );
 
-        final safeFileName = _audioFileName!.replaceAll(
-          RegExp(r'[^a-zA-Z0-9._-]'),
-          '_',
-        );
-        final storagePath =
-            'podcast_media/${widget.podcast.id}/episodes/$episodeId/$safeFileName';
-
-        // Upload audio to Appwrite Storage (podcast_media bucket).
-        audioUrl = await storageService.uploadFile(
-          storagePath,
-          _audioBytes!,
-          contentType: audioContentType(safeFileName),
-        );
-      } else if (isExistingEdit) {
-        audioUrl = widget.episode!.audioUrl;
-      } else {
-        throw StateError('No audio file selected for new episode.');
-      }
-
+      final manualTranscript = _transcriptController.text.trim();
       final episode = PodcastEpisode(
         id: episodeId,
         title: _titleController.text.trim(),
@@ -216,7 +305,7 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
         publishDate: _publishDate,
         isDownloaded: false,
         localPath: null,
-        transcript: _transcriptController.text.trim().isEmpty ? null : _transcriptController.text.trim(),
+        transcript: manualTranscript.isEmpty ? null : manualTranscript,
         notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
       );
 
@@ -238,19 +327,61 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
         );
       }
 
+      PodcastTranscriptionResult? autoResult;
+      if (manualTranscript.isEmpty && _autoTranscribeOnSave) {
+        if (mounted) {
+          setState(() {
+            _busyStatusText =
+                'Episode saved! Generating synced WebVTT transcript...';
+          });
+        }
+        autoResult = await PodcastTranscriptionService.instance
+            .transcribeAudioToWebVtt(
+          audioUrl: audioUrl,
+          episodeId: episode.id,
+          podcastId: widget.podcast.id,
+          collection: 'podcast_episodes',
+          title: episode.title,
+          speaker: widget.podcast.host,
+          saveToAppwrite: true,
+        );
+      }
+
       if (!mounted) return;
       widget.onEpisodeSaved?.call();
       navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.episode == null
-                ? 'Episode uploaded successfully!'
-                : 'Episode updated successfully!',
+      final baseMsg = widget.episode == null
+          ? 'Episode uploaded successfully!'
+          : 'Episode updated successfully!';
+      if (autoResult != null) {
+        if (autoResult.ok) {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                '$baseMsg WebVTT synced (${autoResult.segmentsCount} cues).',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } else {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                '$baseMsg Auto-WebVTT note: ${autoResult.errorMessage ?? "unavailable"}',
+              ),
+              backgroundColor: Colors.orange,
+              duration: const Duration(seconds: 6),
+            ),
+          );
+        }
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(baseMsg),
+            backgroundColor: Colors.green,
           ),
-          backgroundColor: Colors.green,
-        ),
-      );
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
@@ -408,15 +539,20 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
                       ),
                       const SizedBox(height: 16),
 
-                      TextFormField(
+                      PodcastTranscriptField(
                         controller: _transcriptController,
-                        decoration: const InputDecoration(
-                          labelText: 'Full Audio Transcript (Optional)',
-                          hintText: 'Paste audio transcription with speaker tags and timestamps...',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.subtitles_outlined),
-                        ),
-                        maxLines: 4,
+                        hasAudioSource:
+                            (_audioBytes != null && _audioFileName != null) ||
+                                (_uploadedAudioUrl != null &&
+                                    _uploadedAudioUrl!.isNotEmpty),
+                        isBusy: _isUploading,
+                        isTranscribing: _isTranscribing,
+                        autoTranscribeOnSave: _autoTranscribeOnSave,
+                        onAutoTranscribeOnSaveChanged: (val) =>
+                            setState(() => _autoTranscribeOnSave = val),
+                        onAutoGeneratePressed: _autoGenerateTranscript,
+                        statusMessage: _transcribeStatus,
+                        statusIsError: _transcribeStatusIsError,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -427,7 +563,8 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
                           prefixIcon: const Icon(Icons.audio_file),
                           suffixIcon: IconButton(
                             icon: const Icon(Icons.folder_open),
-                            onPressed: _isUploading ? null : _pickAudioFile,
+                            onPressed:
+                                (_isUploading || _isTranscribing) ? null : _pickAudioFile,
                           ),
                         ),
                         readOnly: true,
@@ -454,7 +591,7 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
                         const LinearProgressIndicator(),
                         const SizedBox(height: 8),
                         Text(
-                          'Uploading audio... please keep this dialog open.',
+                          _busyStatusText,
                           style: TextStyle(
                             fontSize: 12,
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -480,14 +617,16 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
-                      onPressed: _isUploading
+                      onPressed: (_isUploading || _isTranscribing)
                           ? null
                           : () => Navigator.pop(context),
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 12),
                     ElevatedButton(
-                      onPressed: _isUploading ? null : _saveEpisode,
+                      onPressed: (_isUploading || _isTranscribing)
+                          ? null
+                          : _saveEpisode,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blue,
                         foregroundColor: Colors.white,

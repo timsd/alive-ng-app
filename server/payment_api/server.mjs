@@ -53,6 +53,7 @@ import googleNativeAuthHandler from '../../appwrite_functions/googleNativeAuth/s
 import deleteAccountHandler from '../../appwrite_functions/deleteAccount/src/main.js';
 import sendPushHandler from '../../appwrite_functions/sendPush/src/main.js';
 import sendEmailHandler from '../../appwrite_functions/sendEmail/src/main.js';
+import { handlePodcastTranscribeRequest } from './podcast_transcription.mjs';
 
 const PORT = Number(process.env.PORT || 4040);
 const APPWRITE_ENDPOINT = (
@@ -175,6 +176,7 @@ const ROUTES = [
   '/api/push',
   '/api/email',
   '/api/translate',
+  '/api/podcasts/transcribe',
 ];
 
 // ---------------------------------------------------------------------------
@@ -450,6 +452,18 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
     delete reqHeaders['x-appwrite-event'];
     delete reqHeaders['x-appwrite-events'];
     delete reqHeaders['x-appwrite-key'];
+    delete reqHeaders['x-alive-internal-admin'];
+
+    const suppliedAdminKey = String(reqHeaders['x-alive-admin-key'] || '').trim();
+    delete reqHeaders['x-alive-admin-key'];
+    const serverApiKey = String(process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY || '').trim();
+    if (suppliedAdminKey && serverApiKey && suppliedAdminKey.length === serverApiKey.length) {
+      try {
+        if (crypto.timingSafeEqual(Buffer.from(suppliedAdminKey), Buffer.from(serverApiKey))) {
+          reqHeaders['x-alive-internal-admin'] = '1';
+        }
+      } catch (_) {}
+    }
 
     const jwt = reqHeaders['x-appwrite-jwt'];
     if (jwt) {
@@ -504,6 +518,13 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
         resAdapter.json(result, result.ok ? 200 : 400);
         break;
       }
+      case '/api/podcasts/transcribe':
+        if (nodeReq.method !== 'POST') {
+          resAdapter.json({ error: 'Method not allowed' }, 405);
+          break;
+        }
+        await handlePodcastTranscribeRequest({ req: reqAdapter, res: resAdapter, log, error });
+        break;
       case '/':
       case '/api/paystack':
       case '/paystack':
@@ -526,6 +547,7 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
 
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
+server.requestTimeout = 300000; // Allow long sermon audio transcription passes (5 min)
 
 server.listen(PORT, () => {
   console.log(`[alive-api] Always-on Unified API listening on :${PORT} (${ROUTES.length} routes)`);

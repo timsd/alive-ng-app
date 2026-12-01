@@ -123,7 +123,7 @@ class AlwaysOnApiClient {
           }
         }
 
-        if (response.statusCode < 500) {
+        if (response.statusCode < 500 || fallbackFunctionId.trim().isEmpty) {
           return AlwaysOnResponse(
             statusCode: response.statusCode,
             rawBody: response.body,
@@ -135,6 +135,9 @@ class AlwaysOnApiClient {
           '[AlwaysOnApi] $normalizedPath returned ${response.statusCode}; falling back to Appwrite function $fallbackFunctionId',
         );
       } catch (e) {
+        if (fallbackFunctionId.trim().isEmpty) {
+          rethrow;
+        }
         debugPrint(
           '[AlwaysOnApi] $normalizedPath unreachable ($e); falling back to Appwrite function $fallbackFunctionId',
         );

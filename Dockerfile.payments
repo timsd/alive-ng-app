@@ -2,6 +2,9 @@ FROM node:20-alpine
 
 WORKDIR /app
 
+# Install ffmpeg/ffprobe for long podcast audio compression & chunked WebVTT transcription
+RUN apk add --no-cache ffmpeg
+
 # Install lightweight dependencies for all always-on interactive backend routes
 COPY appwrite_functions/paystackPayments/package.json ./appwrite_functions/paystackPayments/
 COPY appwrite_functions/paystackWebhook/package.json ./appwrite_functions/paystackWebhook/
@@ -26,7 +29,7 @@ COPY appwrite_functions/googleNativeAuth/src ./appwrite_functions/googleNativeAu
 COPY appwrite_functions/deleteAccount/src ./appwrite_functions/deleteAccount/src
 COPY appwrite_functions/sendPush/src ./appwrite_functions/sendPush/src
 COPY appwrite_functions/sendEmail/src ./appwrite_functions/sendEmail/src
-COPY server/payment_api/server.mjs ./server/payment_api/server.mjs
+COPY server/payment_api/*.mjs ./server/payment_api/
 
 ENV NODE_ENV=production
 ENV PORT=4040

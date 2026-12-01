@@ -7,7 +7,9 @@ import '../../../utils/error_handler.dart';
 import '../../../utils/responsive_utils.dart';
 import '../../../services/appwrite_admin_content_service.dart';
 import '../../../services/appwrite_storage_compat_service.dart';
+import '../../../services/podcast_transcription_service.dart';
 import '../../../widgets/custom_image.dart';
+import '../../../widgets/podcast_transcript_field.dart';
 import '../podcast_episode_form_dialog.dart' show PodcastEpisodeFormDialog;
 import 'tract_podcast_shared.dart';
 
@@ -341,11 +343,19 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
   String? _selectedCoverImageName;
   Uint8List? _selectedAudioBytes;
   String? _selectedAudioName;
+  String? _uploadedAudioUrl;
+  String? _pendingPodcastId;
   bool _isUploading = false;
+  bool _isTranscribing = false;
+  bool _autoTranscribeOnSave = true;
+  String? _transcribeStatus;
+  bool _transcribeStatusIsError = false;
 
   @override
   void initState() {
     super.initState();
+    _pendingPodcastId = widget.podcast?.id ??
+        DateTime.now().millisecondsSinceEpoch.toString();
     if (widget.podcast != null) {
       _titleController.text = widget.podcast!.title;
       _hostController.text = widget.podcast!.host;
@@ -353,6 +363,10 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
       _tagsController.text = widget.podcast!.tags.join(', ');
       _notesController.text = widget.podcast!.notes ?? '';
       _transcriptController.text = widget.podcast!.transcript ?? '';
+      _uploadedAudioUrl = (widget.podcast!.audioUrl ?? '').trim().isNotEmpty
+          ? widget.podcast!.audioUrl!.trim()
+          : null;
+      _autoTranscribeOnSave = _transcriptController.text.trim().isEmpty;
       _selectedCategory = widget.podcast!.category;
       _selectedPodcastCategoryName = widget.podcast!.categoryDisplayName;
     } else {
@@ -606,15 +620,20 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
                       const SizedBox(height: 16),
 
                       // Audio Transcript
-                      TextFormField(
+                      PodcastTranscriptField(
                         controller: _transcriptController,
-                        decoration: const InputDecoration(
-                          labelText: 'Audio Transcript (Timestamped)',
-                          hintText: 'Paste audio transcription with speaker tags and timestamps...',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.subtitles_outlined),
-                        ),
-                        maxLines: 4,
+                        hasAudioSource: _selectedAudioBytes != null ||
+                            (_uploadedAudioUrl != null &&
+                                _uploadedAudioUrl!.isNotEmpty),
+                        isBusy: _isUploading,
+                        isTranscribing: _isTranscribing,
+                        autoTranscribeOnSave: _autoTranscribeOnSave,
+                        onAutoTranscribeOnSaveChanged: (val) =>
+                            setState(() => _autoTranscribeOnSave = val),
+                        onAutoGeneratePressed: _autoGenerateTranscript,
+                        labelText: 'Audio Transcript (WebVTT .vtt)',
+                        statusMessage: _transcribeStatus,
+                        statusIsError: _transcribeStatusIsError,
                       ),
                       const SizedBox(height: 16),
 
@@ -767,12 +786,16 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: (_isUploading || _isTranscribing)
+                        ? null
+                        : () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
-                    onPressed: _isUploading ? null : _savePodcast,
+                    onPressed: (_isUploading || _isTranscribing)
+                        ? null
+                        : _savePodcast,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
                       foregroundColor: Colors.white,
@@ -840,7 +863,85 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
       setState(() {
         _selectedAudioBytes = bytes;
         _selectedAudioName = result.files.single.name;
+        _uploadedAudioUrl = null;
+        _transcribeStatus = null;
+        _transcribeStatusIsError = false;
       });
+    }
+  }
+
+  Future<String?> _ensureShowAudioUploaded(
+    AppwriteStorageCompatService storageService,
+  ) async {
+    if (_uploadedAudioUrl != null && _uploadedAudioUrl!.trim().isNotEmpty) {
+      return _uploadedAudioUrl!.trim();
+    }
+    if (_selectedAudioBytes != null && _selectedAudioName != null) {
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = '${timestamp}_${_selectedAudioName!}';
+      final url = await storageService.uploadFile(
+        'audio-files/podcasts/$fileName',
+        _selectedAudioBytes!,
+        contentType: _audioContentType(_selectedAudioName!),
+      );
+      _uploadedAudioUrl = url;
+      return url;
+    }
+    return widget.podcast?.audioUrl;
+  }
+
+  Future<void> _autoGenerateTranscript() async {
+    final hasAudio = _selectedAudioBytes != null ||
+        (_uploadedAudioUrl != null && _uploadedAudioUrl!.isNotEmpty);
+    if (!hasAudio) return;
+
+    setState(() {
+      _isTranscribing = true;
+      _transcribeStatus = 'Generating millisecond-synced WebVTT transcript...';
+      _transcribeStatusIsError = false;
+    });
+
+    try {
+      final audioUrl =
+          await _ensureShowAudioUploaded(AppwriteStorageCompatService());
+      if (audioUrl == null || audioUrl.trim().isEmpty) {
+        throw StateError('No audio URL available.');
+      }
+      final result = await PodcastTranscriptionService.instance
+          .transcribeAudioToWebVtt(
+        audioUrl: audioUrl,
+        podcastId: _pendingPodcastId,
+        collection: 'podcasts',
+        title: _titleController.text.trim(),
+        speaker: _hostController.text.trim(),
+        saveToAppwrite: false,
+      );
+      if (!mounted) return;
+      if (result.ok) {
+        setState(() {
+          _transcriptController.text = result.webvtt;
+          _autoTranscribeOnSave = false;
+          _transcribeStatus =
+              'Generated ${result.segmentsCount} synced WebVTT cues'
+              '${result.provider.isNotEmpty ? ' via ${result.provider}' : ''}.';
+          _transcribeStatusIsError = false;
+        });
+      } else {
+        setState(() {
+          _transcribeStatus = result.errorMessage ?? 'Unable to transcribe audio.';
+          _transcribeStatusIsError = true;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _transcribeStatus = ErrorHandler.getUserFriendlyMessage(e);
+        _transcribeStatusIsError = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isTranscribing = false);
+      }
     }
   }
 
@@ -886,20 +987,12 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
         }
 
         // Upload trailer / intro audio (show-level audio)
-        String? audioUrl;
-        if (_selectedAudioBytes != null && _selectedAudioName != null) {
-          final timestamp = DateTime.now().millisecondsSinceEpoch;
-          final fileName = '${timestamp}_${_selectedAudioName!}';
-          audioUrl = await storageService.uploadFile(
-            'audio-files/podcasts/$fileName',
-            _selectedAudioBytes!,
-            contentType: _audioContentType(_selectedAudioName!),
-          );
-        }
+        final audioUrl = await _ensureShowAudioUploaded(storageService);
 
         // Create podcast object with uploaded URL
         final podcast = Podcast(
-          id: widget.podcast?.id ??
+          id: _pendingPodcastId ??
+              widget.podcast?.id ??
               DateTime.now().millisecondsSinceEpoch.toString(),
           title: _titleController.text,
           description: _descriptionController.text,
@@ -938,6 +1031,22 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
           payload,
         );
 
+        PodcastTranscriptionResult? autoResult;
+        if (audioUrl != null &&
+            audioUrl.trim().isNotEmpty &&
+            _transcriptController.text.trim().isEmpty &&
+            _autoTranscribeOnSave) {
+          autoResult = await PodcastTranscriptionService.instance
+              .transcribeAudioToWebVtt(
+            audioUrl: audioUrl,
+            podcastId: podcast.id,
+            collection: 'podcasts',
+            title: podcast.title,
+            speaker: podcast.host,
+            saveToAppwrite: true,
+          );
+        }
+
         try {
           if (_isFeatured) {
             await contentService.upsertDocument(
@@ -964,14 +1073,20 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
 
         if (!mounted) return;
         navigator.pop(podcast);
+        final baseMsg = widget.podcast == null
+            ? 'Podcast created successfully!'
+            : 'Podcast updated successfully!';
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              widget.podcast == null
-                  ? 'Podcast created successfully!'
-                  : 'Podcast updated successfully!',
+              autoResult != null
+                  ? (autoResult.ok
+                      ? '$baseMsg WebVTT synced (${autoResult.segmentsCount} cues).'
+                      : '$baseMsg Auto-WebVTT note: ${autoResult.errorMessage ?? "unavailable"}')
+                  : baseMsg,
             ),
-            backgroundColor: Colors.green,
+            backgroundColor:
+                autoResult != null && !autoResult.ok ? Colors.orange : Colors.green,
           ),
         );
         // Second notification removed to avoid duplication
@@ -1006,6 +1121,7 @@ class _EpisodeManagementDialog extends StatefulWidget {
 
 class _EpisodeManagementDialogState extends State<_EpisodeManagementDialog> {
   Future<List<PodcastEpisode>>? _episodesFuture;
+  final Set<String> _syncingEpisodeIds = <String>{};
 
   @override
   void initState() {
@@ -1185,6 +1301,32 @@ class _EpisodeManagementDialogState extends State<_EpisodeManagementDialog> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                if (episode.audioUrl.trim().isNotEmpty)
+                                  _syncingEpisodeIds.contains(episode.id)
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(10),
+                                          child: SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                        )
+                                      : IconButton(
+                                          tooltip:
+                                              'Auto-generate synced WebVTT (.vtt)',
+                                          icon: Icon(
+                                            Icons.subtitles_outlined,
+                                            color: (episode.transcript ?? '')
+                                                    .trimLeft()
+                                                    .startsWith('WEBVTT')
+                                                ? Colors.green
+                                                : Colors.deepPurple,
+                                          ),
+                                          onPressed: () =>
+                                              _syncEpisodeWebVtt(episode),
+                                        ),
                                 IconButton(
                                   icon: const Icon(Icons.edit,
                                       color: Colors.blue),
@@ -1211,6 +1353,46 @@ class _EpisodeManagementDialogState extends State<_EpisodeManagementDialog> {
         ),
       ),
     );
+  }
+
+  Future<void> _syncEpisodeWebVtt(PodcastEpisode episode) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _syncingEpisodeIds.add(episode.id));
+    try {
+      final result = await PodcastTranscriptionService.instance
+          .transcribeAudioToWebVtt(
+        audioUrl: episode.audioUrl,
+        episodeId: episode.id,
+        podcastId: widget.podcast.id,
+        collection: 'podcast_episodes',
+        title: episode.title,
+        speaker: widget.podcast.host,
+        saveToAppwrite: true,
+      );
+      if (!mounted) return;
+      if (result.ok) {
+        _refresh();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Synced WebVTT for "${episode.title}" (${result.segmentsCount} cues).',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(result.errorMessage ?? 'Unable to transcribe audio.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _syncingEpisodeIds.remove(episode.id));
+      }
+    }
   }
 
   void _showAddEpisodeDialog() {
