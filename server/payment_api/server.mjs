@@ -177,7 +177,49 @@ const ROUTES = [
   '/api/email',
   '/api/translate',
   '/api/podcasts/transcribe',
+  '/downloads/alive-ng-app.apk',
+  '/api/app/latest-apk',
 ];
+
+const FALLBACK_APK_URL =
+  `https://api.alivenigeria.org/v1/storage/buckets/app_releases/files/alive_ng_v2.0.14_25/download?project=${encodeURIComponent(APPWRITE_PROJECT_ID)}`;
+let _cachedApkMeta = { url: FALLBACK_APK_URL, version: '2.0.14', expiresAt: 0 };
+
+async function resolveLatestApkMetadata() {
+  if (_cachedApkMeta.expiresAt > Date.now()) {
+    return _cachedApkMeta;
+  }
+  try {
+    const r = await fetch(
+      `${APPWRITE_ENDPOINT}/databases/${APPWRITE_DATABASE_ID}/collections/app_settings/documents/app_version`,
+      {
+        headers: {
+          'X-Appwrite-Project': APPWRITE_PROJECT_ID,
+          ...(process.env.APPWRITE_API_KEY
+            ? { 'X-Appwrite-Key': process.env.APPWRITE_API_KEY }
+            : {}),
+        },
+        signal: AbortSignal.timeout(4000),
+      },
+    );
+    if (r.ok) {
+      const doc = await r.json();
+      const rawVal = doc?.value ?? doc?.setting_value;
+      const parsed = typeof rawVal === 'string' ? JSON.parse(rawVal) : rawVal;
+      const candidate = String(parsed?.update_url || '').trim();
+      const ver = String(parsed?.latest_version || '2.0.14').trim();
+      if (candidate.startsWith('https://')) {
+        _cachedApkMeta = {
+          url: candidate,
+          version: ver,
+          expiresAt: Date.now() + 60_000,
+        };
+        return _cachedApkMeta;
+      }
+    }
+  } catch (_) {}
+  return { ..._cachedApkMeta, expiresAt: Date.now() + 15_000 };
+}
 
 // ---------------------------------------------------------------------------
 // Layer 3 On-Demand Dynamic Translation (`POST /api/translate`) with LRU cache
@@ -435,6 +477,33 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
         ts: Date.now(),
       }),
     );
+    return;
+  }
+
+  if (
+    (nodeReq.method === 'GET' || nodeReq.method === 'HEAD') &&
+    (pathname === '/downloads/alive-ng-app.apk' || pathname === '/api/app/latest-apk')
+  ) {
+    const apk = await resolveLatestApkMetadata();
+    if (pathname === '/api/app/latest-apk') {
+      nodeRes.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        ...headers,
+      });
+      nodeRes.end(
+        nodeReq.method === 'HEAD'
+          ? ''
+          : JSON.stringify({ ok: true, version: apk.version, downloadUrl: apk.url }),
+      );
+      return;
+    }
+    nodeRes.writeHead(302, {
+      Location: apk.url,
+      'Cache-Control': 'no-store',
+      ...headers,
+    });
+    nodeRes.end();
     return;
   }
 
