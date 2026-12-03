@@ -271,6 +271,20 @@ class MainActivity: AudioServiceFragmentActivity() {
                         result.error("INVALID_ARGUMENT", "Email is required", null)
                     }
                 }
+                "getInstallSource" -> {
+                    val installer = try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            packageManager.getInstallSourceInfo(packageName).installingPackageName
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageManager.getInstallerPackageName(packageName)
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "Failed to read install source", e)
+                        null
+                    }
+                    result.success(installer ?: "")
+                }
                 else -> {
                     result.notImplemented()
                 }

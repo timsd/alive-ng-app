@@ -147,16 +147,16 @@ async function run() {
   console.log(`\n🚀 Starting Android build with Coolify production environment (${target.toUpperCase()})...`);
 
   if (target === 'apk' || target === 'all') {
-    console.log('\n📦 Building Release APK with --dart-define-from-file=config/production_env.json...');
-    execSync('flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation --dart-define-from-file=config/production_env.json', {
+    console.log('\n📦 Building Release APK (DISTRIBUTION_CHANNEL=direct) with --dart-define-from-file=config/production_env.json...');
+    execSync('flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation --dart-define-from-file=config/production_env.json --dart-define=DISTRIBUTION_CHANNEL=direct', {
       stdio: 'inherit',
     });
     console.log('✅ APK build completed successfully!');
   }
 
   if (target === 'aab' || target === 'all') {
-    console.log('\n📦 Building Release App Bundle (AAB) with --dart-define-from-file=config/production_env.json...');
-    execSync('flutter build appbundle --release --no-tree-shake-icons --android-skip-build-dependency-validation --dart-define-from-file=config/production_env.json', {
+    console.log('\n📦 Building Release App Bundle (AAB, DISTRIBUTION_CHANNEL=play_store) with --dart-define-from-file=config/production_env.json...');
+    execSync('flutter build appbundle --release --no-tree-shake-icons --android-skip-build-dependency-validation --dart-define-from-file=config/production_env.json --dart-define=DISTRIBUTION_CHANNEL=play_store', {
       stdio: 'inherit',
     });
     console.log('✅ AAB build completed successfully!');

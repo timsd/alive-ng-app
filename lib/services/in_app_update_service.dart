@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:appwrite/appwrite.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,12 +14,82 @@ import '../utils/navigation_keys.dart';
 class InAppUpdateService {
   static bool _updateDialogShown = false;
   static bool _isChecking = false;
+  static String? _cachedInstallerPackage;
+  static bool _installerLookedUp = false;
+
+  static const MethodChannel _nativeChannel =
+      MethodChannel('com.alive.alivengandroidapp/native');
+  static const String _distributionChannel =
+      String.fromEnvironment('DISTRIBUTION_CHANNEL', defaultValue: '');
 
   static const String playStorePackageName = 'com.alive.alivengandroidapp';
   static const String playStoreMarketUri =
       'market://details?id=$playStorePackageName';
   static const String playStoreWebUri =
       'https://play.google.com/store/apps/details?id=$playStorePackageName';
+  static const String webApkDownloadUri =
+      'https://app.alivenigeria.org/downloads/alive-ng-app.apk';
+
+  /// Returns true only when Android reports Google Play Store as the installer.
+  @visibleForTesting
+  static bool isPlayStoreInstaller(String? installerPackage) =>
+      installerPackage?.trim() == 'com.android.vending';
+
+  /// Only invoke Play Core InAppUpdate on genuine Play Store installs.
+  /// Sideloaded APKs (website download, Xender/Sender, WhatsApp, Files) skip
+  /// Play Core so Google Play never intercepts launch with a sideload block.
+  @visibleForTesting
+  static bool shouldUsePlayInAppUpdate({
+    required String? installerPackage,
+    required String distributionChannel,
+  }) =>
+      distributionChannel.trim().toLowerCase() != 'direct' &&
+      isPlayStoreInstaller(installerPackage);
+
+  /// Shows the direct APK update action whenever the user installed outside
+  /// Google Play or the build was packaged as a direct APK.
+  @visibleForTesting
+  static bool shouldOfferDirectApk({
+    required bool isPlayStoreInstall,
+    required String distributionChannel,
+    required String updateUrl,
+  }) =>
+      updateUrl.trim().isNotEmpty &&
+      (!isPlayStoreInstall ||
+          distributionChannel.trim().toLowerCase() != 'play_store');
+
+  static Future<String?> _getInstallSource() async {
+    if (_installerLookedUp) return _cachedInstallerPackage;
+    _installerLookedUp = true;
+    try {
+      final source = await _nativeChannel.invokeMethod<String>('getInstallSource');
+      _cachedInstallerPackage = source?.trim();
+    } catch (e) {
+      debugPrint('Could not query Android install source: $e');
+      _cachedInstallerPackage = null;
+    }
+    return _cachedInstallerPackage;
+  }
+
+  static Future<void> _launchExternalApkDownload(String primaryUrl) async {
+    final candidates = <String>[
+      if (primaryUrl.trim().isNotEmpty) primaryUrl.trim(),
+      webApkDownloadUri,
+    ];
+    for (final raw in candidates) {
+      final uri = Uri.tryParse(raw);
+      if (uri == null) continue;
+      try {
+        final launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (launched) return;
+      } catch (e) {
+        debugPrint('Failed launching APK update URL ($raw): $e');
+      }
+    }
+  }
 
   /// Launches Google Play Store directly to the app listing page.
   static Future<bool> openPlayStore() async {
@@ -53,80 +124,85 @@ class InAppUpdateService {
     _isChecking = true;
     try {
       var googlePlayHandled = false;
+      final installer = await _getInstallSource();
+      final isPlayInstall = isPlayStoreInstaller(installer);
 
-      // 1. Google Play In-App Updates API (official Play Store mechanism)
-      try {
-        final info = await InAppUpdate.checkForUpdate();
-        debugPrint(
-          'InAppUpdate info: availability=${info.updateAvailability}, '
-          'immediateAllowed=${info.immediateUpdateAllowed}, '
-          'flexibleAllowed=${info.flexibleUpdateAllowed}, '
-          'installStatus=${info.installStatus}',
-        );
+      // 1. Google Play In-App Updates API — ONLY for authentic Play Store installs.
+      // Calling Play Core on APKs shared via Xender/Sender or downloaded from the
+      // website triggers Google Play's unrecognised-app/redirect dialog.
+      if (shouldUsePlayInAppUpdate(
+        installerPackage: installer,
+        distributionChannel: _distributionChannel,
+      )) {
+        try {
+          final info = await InAppUpdate.checkForUpdate();
+          debugPrint(
+            'InAppUpdate info: availability=${info.updateAvailability}, '
+            'immediateAllowed=${info.immediateUpdateAllowed}, '
+            'flexibleAllowed=${info.flexibleUpdateAllowed}, '
+            'installStatus=${info.installStatus}',
+          );
 
-        // A. If an update was previously downloaded via flexible mode, complete it
-        if (info.installStatus == InstallStatus.downloaded) {
-          await InAppUpdate.completeFlexibleUpdate();
-          googlePlayHandled = true;
-          return;
-        }
+          // A. If an update was previously downloaded via flexible mode, complete it
+          if (info.installStatus == InstallStatus.downloaded) {
+            await InAppUpdate.completeFlexibleUpdate();
+            googlePlayHandled = true;
+            return;
+          }
 
-        // B. If an immediate update is already in progress, resume it
-        if (info.updateAvailability ==
-            UpdateAvailability.developerTriggeredUpdateInProgress) {
-          await InAppUpdate.performImmediateUpdate();
-          googlePlayHandled = true;
-          return;
-        }
-
-        // C. An update is available on Google Play
-        if (info.updateAvailability == UpdateAvailability.updateAvailable) {
-          if (info.immediateUpdateAllowed == true) {
-            // Full-screen native Google Play immediate update dialog
+          // B. If an immediate update is already in progress, resume it
+          if (info.updateAvailability ==
+              UpdateAvailability.developerTriggeredUpdateInProgress) {
             await InAppUpdate.performImmediateUpdate();
             googlePlayHandled = true;
             return;
-          } else if (info.flexibleUpdateAllowed == true) {
-            // Flexible update in background
-            final result = await InAppUpdate.startFlexibleUpdate();
-            if (result == AppUpdateResult.success) {
-              await InAppUpdate.completeFlexibleUpdate();
+          }
+
+          // C. An update is available on Google Play
+          if (info.updateAvailability == UpdateAvailability.updateAvailable) {
+            if (info.immediateUpdateAllowed == true) {
+              await InAppUpdate.performImmediateUpdate();
               googlePlayHandled = true;
-              final ctx = context ?? rootNavigatorKey.currentContext;
-              if (ctx != null && ctx.mounted) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('App updated successfully')),
-                );
-              }
               return;
-            }
-            googlePlayHandled = true;
-            return;
-          } else {
-            // Update is available on Google Play, but in-app flags weren't set by priority.
-            // Automatically prompt or navigate to Google Play Store listing.
-            final ctx = context ?? rootNavigatorKey.currentContext;
-            if (ctx != null && ctx.mounted && !_updateDialogShown) {
-              _updateDialogShown = true;
-              _showPlayStoreUpdatePrompt(ctx);
+            } else if (info.flexibleUpdateAllowed == true) {
+              final result = await InAppUpdate.startFlexibleUpdate();
+              if (result == AppUpdateResult.success) {
+                await InAppUpdate.completeFlexibleUpdate();
+                googlePlayHandled = true;
+                final ctx = context ?? rootNavigatorKey.currentContext;
+                if (ctx != null && ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('App updated successfully')),
+                  );
+                }
+                return;
+              }
               googlePlayHandled = true;
               return;
             } else {
-              await openPlayStore();
-              googlePlayHandled = true;
-              return;
+              final ctx = context ?? rootNavigatorKey.currentContext;
+              if (ctx != null && ctx.mounted && !_updateDialogShown) {
+                _updateDialogShown = true;
+                _showPlayStoreUpdatePrompt(ctx);
+                googlePlayHandled = true;
+                return;
+              }
             }
           }
+        } catch (e) {
+          debugPrint('Google Play in-app update check skipped/failed: $e');
         }
-      } catch (e) {
-        debugPrint('Google Play in-app update check skipped/failed: $e');
-        // May fail on sideloaded APKs or if Play Core service is unreachable.
       }
 
-      // 2. Fallback: Appwrite-managed remote version check
+      // 2. Appwrite-managed OTA check (primary path for Website & Xender/Sender APKs,
+      // and clean fallback when Play Core is unavailable).
       final resolvedCtx = context ?? rootNavigatorKey.currentContext;
       if (!googlePlayHandled && resolvedCtx != null && resolvedCtx.mounted) {
-        await _checkRemoteAppUpdate(resolvedCtx, manual);
+        await _checkRemoteAppUpdate(
+          resolvedCtx,
+          manual,
+          isPlayInstall,
+        );
       }
     } finally {
       _isChecking = false;
@@ -224,6 +300,7 @@ class InAppUpdateService {
   static Future<void> _checkRemoteAppUpdate([
     BuildContext? context,
     bool manual = false,
+    bool isPlayStoreInstall = false,
   ]) async {
     if (_updateDialogShown) return;
 
@@ -270,6 +347,7 @@ class InAppUpdateService {
             currentVersion: currentVersion,
             updateUrl: updateUrl,
             forceUpdate: forceUpdate,
+            isPlayStoreInstall: isPlayStoreInstall,
           );
         }
       } else if (manual) {
@@ -315,14 +393,18 @@ class InAppUpdateService {
     required String currentVersion,
     required String updateUrl,
     required bool forceUpdate,
+    bool isPlayStoreInstall = false,
   }) {
     showDialog(
       context: context,
       barrierDismissible: !forceUpdate,
       builder: (dialogCtx) {
         final cs = Theme.of(dialogCtx).colorScheme;
-        final showDirectApk =
-            const String.fromEnvironment('DISTRIBUTION_CHANNEL') == 'direct';
+        final showDirectApk = shouldOfferDirectApk(
+          isPlayStoreInstall: isPlayStoreInstall,
+          distributionChannel: _distributionChannel,
+          updateUrl: updateUrl,
+        );
         return PopScope(
           canPop: !forceUpdate,
           child: AlertDialog(
@@ -359,7 +441,7 @@ class InAppUpdateService {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'A new version ($latestVersion) of ALIVE Nigeria is available on Google Play. '
+                  'A new version ($latestVersion) of ALIVE Nigeria is available. '
                   'You are currently using version $currentVersion.',
                   style: Theme.of(dialogCtx).textTheme.bodyMedium,
                 ),
@@ -367,7 +449,7 @@ class InAppUpdateService {
                 Text(
                   forceUpdate
                       ? 'This update is required to continue using the application.'
-                      : 'We recommend updating now to enjoy the latest features and fixes.',
+                      : 'Update via direct download or Google Play to enjoy the latest features and fixes.',
                   style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(
                         color: cs.onSurface.withValues(alpha: 0.7),
                       ),
@@ -382,17 +464,15 @@ class InAppUpdateService {
                   children: [
                     if (showDirectApk) ...[
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: FilledButton.icon(
                           icon: const Icon(Icons.download_rounded, size: 16),
                           label: const Text(
-                            'Direct APK',
+                            'Download APK',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12.5),
                           ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: cs.onSurface,
-                            side: BorderSide(color: cs.outlineVariant),
+                          style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 12,
@@ -406,13 +486,7 @@ class InAppUpdateService {
                               _updateDialogShown = false;
                               Navigator.of(dialogCtx).pop();
                             }
-                            final uri = Uri.parse(updateUrl);
-                            if (await canLaunchUrl(uri)) {
-                              await launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
-                              );
-                            }
+                            await _launchExternalApkDownload(updateUrl);
                           },
                         ),
                       ),
