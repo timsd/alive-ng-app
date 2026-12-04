@@ -516,16 +516,21 @@ class MainNavigationScreen extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(),
       elevation: 0,
-      builder: (context) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         top: true,
         child: Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: 640,
-              maxHeight: MediaQuery.of(context).size.height * 0.88,
+              maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
             ),
-            child: _buildMoreBottomSheet(context, ref),
+            // Use the sheet's own Consumer ref so rebuilding during route
+            // teardown never reads the parent's disposed WidgetRef.
+            child: Consumer(
+              builder: (innerCtx, sheetRef, _) =>
+                  _buildMoreBottomSheet(innerCtx, sheetRef),
+            ),
           ),
         ),
       ),

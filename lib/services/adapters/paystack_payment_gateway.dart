@@ -526,11 +526,13 @@ class PaystackPaymentGateway implements PaymentGateway {
       );
     }
 
-    // Native Mobile (Android / iOS): Use paystack_flutter_sdk if access_code is available
-    final isMobile = defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
+    // Native Mobile: paystack_flutter_sdk 0.0.1-alpha.2 pulls paystack-ui:0.0.8
+    // whose Compose AnimatedContentKt signature crashes on newer AndroidX Compose
+    // builds (NoSuchMethodError). Prefer verified Paystack hosted checkout
+    // (authorization_url) on Android whenever available, leaving native SDK for iOS.
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
 
-    if (isMobile && accessCode != null && accessCode.isNotEmpty) {
+    if (isIos && accessCode != null && accessCode.isNotEmpty) {
       try {
         final paystack = Paystack();
         final effectivePk = (returnedPk != null && returnedPk.trim().isNotEmpty)
