@@ -120,12 +120,6 @@
 @import package_info_plus;
 #endif
 
-#if __has_include(<paystack_flutter_sdk/PaystackSDKPlugin.h>)
-#import <paystack_flutter_sdk/PaystackSDKPlugin.h>
-#else
-@import paystack_flutter_sdk;
-#endif
-
 #if __has_include(<pdfium_flutter/PDFiumFlutterPlugin.h>)
 #import <pdfium_flutter/PDFiumFlutterPlugin.h>
 #else
@@ -202,7 +196,6 @@
   [LiveKitPlugin registerWithRegistrar:[registry registrarForPlugin:@"LiveKitPlugin"]];
   [LocalAuthPlugin registerWithRegistrar:[registry registrarForPlugin:@"LocalAuthPlugin"]];
   [FPPPackageInfoPlusPlugin registerWithRegistrar:[registry registrarForPlugin:@"FPPPackageInfoPlusPlugin"]];
-  [PaystackSDKPlugin registerWithRegistrar:[registry registrarForPlugin:@"PaystackSDKPlugin"]];
   [PDFiumFlutterPlugin registerWithRegistrar:[registry registrarForPlugin:@"PDFiumFlutterPlugin"]];
   [PermissionHandlerPlugin registerWithRegistrar:[registry registrarForPlugin:@"PermissionHandlerPlugin"]];
   [SentryFlutterPlugin registerWithRegistrar:[registry registrarForPlugin:@"SentryFlutterPlugin"]];

@@ -17,8 +17,10 @@ import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import android.util.Rational
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.NonNull
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -38,6 +40,11 @@ class MainActivity: AudioServiceFragmentActivity() {
     private var isAudioMuted: Boolean = false
     private var isRequestingScreenShare: Boolean = false
     private var pipReceiver: BroadcastReceiver? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

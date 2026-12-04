@@ -128,6 +128,9 @@ async function prepareProductionJson() {
   // Always keep APP_VERSION locked to pubspec.yaml
   defineMap.APP_VERSION = pubspecVersion;
   defineMap.GLITCHTIP_RELEASE = `alive-ng-app@${pubspecVersion}`;
+  if (!defineMap.PAYSTACK_WEBHOOK_URL || defineMap.PAYSTACK_WEBHOOK_URL.includes('api.alivenigeria.org')) {
+    defineMap.PAYSTACK_WEBHOOK_URL = 'https://pay.alivenigeria.org/webhooks/paystack';
+  }
 
   writeFileSync(configJsonPath, JSON.stringify(defineMap, null, 2), 'utf8');
   console.log(`✅ Production environment definition written to: ${configJsonPath}`);

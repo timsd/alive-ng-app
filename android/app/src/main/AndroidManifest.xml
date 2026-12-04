@@ -301,5 +301,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/daily_verse_widget_info" />
         </receiver>
+
+        <!-- Strip unused transitive flutter_background_service components (pulled by appwrite):
+             Android 15 prohibits BOOT_COMPLETED broadcast receivers from starting restricted
+             foreground services. -->
+        <receiver
+            android:name="id.flutter.flutter_background_service.BootReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="id.flutter.flutter_background_service.WatchdogReceiver"
+            tools:node="remove" />
+        <service
+            android:name="id.flutter.flutter_background_service.BackgroundService"
+            tools:node="remove" />
     </application>
 </manifest>

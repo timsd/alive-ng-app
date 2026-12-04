@@ -2,10 +2,13 @@
 # The Flutter Gradle plugin injects its own keep rules for the Flutter engine
 # and plugins. These rules cover common third-party SDKs used by this app.
 
-# Firebase / Google Play Services (FCM, Auth) — keep what is reflectively accessed.
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
+# Firebase / Google Play Services use official consumer ProGuard rules shipped in AARs.
+-dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
+
+# Android 14+ media projection FGS: keep dedicated class intact so R8 never
+# outlines its startForeground call into unrelated synthetic classes.
+-keep class com.alive.alivengandroidapp.MediaProjectionForegroundService { *; }
 
 # flutter_local_notifications / workmanager style plugins that use reflection.
 -keep class com.dexterous.** { *; }
@@ -42,13 +45,6 @@
 -dontwarn io.appwrite.**
 -keep class com.linusu.flutter_web_auth_2.** { *; }
 -dontwarn com.linusu.flutter_web_auth_2.**
-
-# Paystack Android PaymentSheet (Jetpack Compose) — prevent R8 from stripping
-# or renaming AnimatedContent / Compose UI methods at runtime.
--keep class com.paystack.** { *; }
--dontwarn com.paystack.**
--keep class androidx.compose.** { *; }
--dontwarn androidx.compose.**
 
 # AudioService / just_audio_background lifecycle
 -keep class com.ryanheise.** { *; }

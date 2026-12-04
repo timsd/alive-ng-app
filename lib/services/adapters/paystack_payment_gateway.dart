@@ -1,8 +1,7 @@
 /// Paystack adapter implementation of [PaymentGateway].
 ///
-/// This is the ONLY file in the entire project permitted to import
-/// `package:paystack_flutter_sdk`. It isolates all Paystack SDK interactions,
-/// web redirect handling, access code execution, and reference formatting.
+/// Isolates all Paystack backend API calls, hosted `authorization_url` checkout
+/// launches, and reference formatting without any third-party native Paystack UI SDK.
 library;
 
 import 'dart:convert';
@@ -11,7 +10,6 @@ import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/enums.dart' as appwrite_enums;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:paystack_flutter_sdk/paystack_flutter_sdk.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/appwrite_backend_config.dart';
@@ -481,8 +479,6 @@ class PaystackPaymentGateway implements PaymentGateway {
   }) async {
     final authUrl = (data['authorization_url'] ??
         (data['data'] != null ? data['data']['authorization_url'] : null)) as String?;
-    final accessCode = (data['access_code'] ??
-        (data['data'] != null ? data['data']['access_code'] : null)) as String?;
     final returnedRef = (data['reference'] ??
         (data['data'] != null ? data['data']['reference'] : null)) as String?;
     final returnedPk = (data['public_key'] ??
@@ -526,43 +522,8 @@ class PaystackPaymentGateway implements PaymentGateway {
       );
     }
 
-    // Native Mobile: paystack_flutter_sdk 0.0.1-alpha.2 pulls paystack-ui:0.0.8
-    // whose Compose AnimatedContentKt signature crashes on newer AndroidX Compose
-    // builds (NoSuchMethodError). Prefer verified Paystack hosted checkout
-    // (authorization_url) on Android whenever available, leaving native SDK for iOS.
-    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
-
-    if (isIos && accessCode != null && accessCode.isNotEmpty) {
-      try {
-        final paystack = Paystack();
-        final effectivePk = (returnedPk != null && returnedPk.trim().isNotEmpty)
-            ? returnedPk.trim()
-            : PaymentConfig.paystackPublicKey;
-        final ok =
-            await paystack.initialize(effectivePk, kDebugMode);
-        if (ok) {
-          final response = await paystack.launch(accessCode);
-          if (response.status == 'success') {
-            return PaymentResponse.success(
-              reference: response.reference,
-              message: response.message,
-            );
-          } else if (response.status == 'cancelled') {
-            return PaymentResponse.cancelled(
-              reference: useRef,
-              message: response.message,
-            );
-          }
-          _logger.warning('Paystack SDK returned non-success (${response.status}: ${response.message}), falling back to authUrl');
-        } else {
-          _logger.warning('Paystack SDK init failed, falling back to authUrl');
-        }
-      } catch (e) {
-        _logger.warning('Paystack SDK launch error ($e), falling back to authUrl');
-      }
-    }
-
-    // Mobile fallback or desktop: Launch external browser with authorization_url
+    // Mobile / Desktop: Launch external browser with verified Paystack hosted
+    // checkout (`authorization_url`), avoiding third-party native Compose SDKs.
     if (authUrl != null && authUrl.isNotEmpty) {
       try {
         final uri = Uri.parse(authUrl);
@@ -581,7 +542,7 @@ class PaystackPaymentGateway implements PaymentGateway {
       }
     }
 
-    _logger.error('Missing access_code and authorization_url from backend response');
+    _logger.error('Missing authorization_url from backend response');
     return PaymentResponse.failed(
       reference: useRef,
       message: 'Failed to initialize payment',
