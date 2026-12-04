@@ -1,5 +1,6 @@
 /* ZavTech Privacy & Terms — Google Privacy & Terms inspired layout */
-:root {
+:root,
+:root[data-theme="dark"] {
   --bg: #131314;
   --surface: #1b1c1d;
   --surface-elevated: #232426;
@@ -7,28 +8,26 @@
   --text: #e8eaed;
   --text-muted: #9aa0a6;
   --accent: #8ab4f8;
-  --accent-soft: rgba(138, 180, 248, 0.12);
-  --badge-bg: #1e2a22;
+  --accent-soft: rgba(138, 180, 248, 0.14);
+  --badge-bg: #1b2820;
   --badge-border: #346240;
   --badge-text: #a8dab5;
   --code-bg: #282a2c;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #ffffff;
-    --surface: #f8f9fa;
-    --surface-elevated: #f1f3f4;
-    --border: #dadce0;
-    --text: #202124;
-    --text-muted: #5f6368;
-    --accent: #1a73e8;
-    --accent-soft: rgba(26, 115, 232, 0.1);
-    --badge-bg: #eef7f0;
-    --badge-border: #b7dfc0;
-    --badge-text: #137333;
-    --code-bg: #f1f3f4;
-  }
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #f8f9fa;
+  --surface-elevated: #f1f3f4;
+  --border: #dadce0;
+  --text: #202124;
+  --text-muted: #5f6368;
+  --accent: #1a73e8;
+  --accent-soft: rgba(26, 115, 232, 0.1);
+  --badge-bg: #eef7f0;
+  --badge-border: #b7dfc0;
+  --badge-text: #137333;
+  --code-bg: #f1f3f4;
 }
 
 * {
@@ -46,6 +45,7 @@ body {
   font-family: "Google Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   font-size: 15px;
   line-height: 1.7;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 a {
@@ -79,7 +79,8 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 28px 6px;
+  gap: 12px;
+  padding: 14px 28px 6px;
 }
 
 .brand-title {
@@ -100,10 +101,31 @@ code {
   color: var(--text-muted);
 }
 
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-elevated);
+  border-color: var(--accent);
+}
+
 .tab-nav {
   display: flex;
   gap: 28px;
-  padding: 8px 28px 0;
+  padding: 6px 28px 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -135,7 +157,7 @@ code {
 /* Two-column Google Policies Layout */
 .layout {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
+  grid-template-columns: 276px minmax(0, 1fr);
   min-height: calc(100vh - 104px);
 }
 
@@ -181,8 +203,15 @@ code {
 }
 
 .content {
-  max-width: 780px;
-  padding: 40px 48px 80px;
+  max-width: 800px;
+  padding: 40px 48px 96px;
+}
+
+/* Accurate anchor offset so section start lands cleanly below sticky header */
+section[id],
+h2[id],
+h3[id] {
+  scroll-margin-top: 124px;
 }
 
 .eyebrow {
@@ -241,10 +270,9 @@ h2 {
   font-size: 22px;
   line-height: 1.35;
   font-weight: 500;
-  margin: 42px 0 14px;
-  padding-top: 12px;
+  margin: 44px 0 14px;
+  padding-top: 6px;
   color: var(--text);
-  scroll-margin-top: 120px;
 }
 
 h3 {
@@ -252,7 +280,6 @@ h3 {
   font-weight: 600;
   margin: 24px 0 10px;
   color: var(--text);
-  scroll-margin-top: 120px;
 }
 
 p {
@@ -355,7 +382,7 @@ li {
   }
 
   .content {
-    padding: 28px 20px 60px;
+    padding: 28px 20px 64px;
   }
 
   .brand-row,
@@ -363,10 +390,18 @@ li {
     padding-left: 20px;
     padding-right: 20px;
   }
+
+  section[id],
+  h2[id],
+  h3[id] {
+    scroll-margin-top: 118px;
+  }
 }
 
 @media print {
-  :root {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
     --bg: #ffffff;
     --surface: #f8f9fa;
     --border: #d0d7de;
