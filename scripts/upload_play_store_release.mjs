@@ -37,6 +37,8 @@ const TRACK = (process.argv[2] && !process.argv[2].startsWith('--'))
 const CHECK_ONLY = process.argv.includes('--check');
 const AUDIT_ONLY = process.argv.includes('--audit');
 const UPDATE_LISTING_ONLY = process.argv.includes('--update-listing');
+const PROMOTE_ARG = process.argv.find((a) => a.startsWith('--promote='));
+const PROMOTE_VERSION_CODE = PROMOTE_ARG ? PROMOTE_ARG.split('=')[1] : null;
 const AAB_PATH = path.resolve(
   process.env.ANDROID_AAB_PATH || 'build/app/outputs/bundle/release/app-release.aab'
 );
@@ -341,23 +343,28 @@ async function main() {
     return;
   }
 
-  // 2. Upload the AAB bundle
-  const aabBuffer = fs.readFileSync(AAB_PATH);
-  console.log(`📦 Uploading ${AAB_PATH} (${(aabBuffer.length / 1024 / 1024).toFixed(2)} MB)...`);
-  const bundleRes = await fetch(`${uploadUrl}/edits/${editId}/bundles?uploadType=media`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/octet-stream',
-    },
-    body: aabBuffer,
-  });
-  if (!bundleRes.ok) {
-    throw new Error(`Failed to upload AAB bundle: ${bundleRes.status} ${await bundleRes.text()}`);
+  // 2. Upload the AAB bundle (unless --promote=<versionCode> reuses an already uploaded bundle)
+  let versionCode = PROMOTE_VERSION_CODE;
+  if (!versionCode) {
+    const aabBuffer = fs.readFileSync(AAB_PATH);
+    console.log(`📦 Uploading ${AAB_PATH} (${(aabBuffer.length / 1024 / 1024).toFixed(2)} MB)...`);
+    const bundleRes = await fetch(`${uploadUrl}/edits/${editId}/bundles?uploadType=media`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/octet-stream',
+      },
+      body: aabBuffer,
+    });
+    if (!bundleRes.ok) {
+      throw new Error(`Failed to upload AAB bundle: ${bundleRes.status} ${await bundleRes.text()}`);
+    }
+    const bundle = await bundleRes.json();
+    versionCode = bundle.versionCode;
+    console.log(`✅ AAB uploaded! Version Code: ${versionCode}`);
+  } else {
+    console.log(`🔁 Reusing already-uploaded bundle Version Code: ${versionCode}`);
   }
-  const bundle = await bundleRes.json();
-  const versionCode = bundle.versionCode;
-  console.log(`✅ AAB uploaded! Version Code: ${versionCode}`);
 
   // 3. Assign the uploaded bundle to the target track
   const versionName = getVersionName();
