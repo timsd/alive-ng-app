@@ -182,7 +182,7 @@ class ChapterService {
         queries: queries,
       );
       final members = response.rows.map(_memberFromDocument).toList();
-      return _hydrateMemberNames(members);
+      return await _hydrateMemberNames(members);
     } catch (e) {
       throw DatabaseException('Failed to get chapter members',
           originalError: e);

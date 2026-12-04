@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../config/payment_config.dart';
 import '../models/payment_models.dart';
 import 'adapters/paystack_payment_gateway.dart';

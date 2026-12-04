@@ -560,6 +560,16 @@ class DonationService {
       );
       return DonationRecord.fromJson(_rowData(row));
     } catch (_) {
+      try {
+        final byRef = await _tables.listRows(
+          databaseId: _databaseId,
+          tableId: _donationsCollectionId,
+          queries: [Query.equal('reference', donationId), Query.limit(1)],
+        );
+        if (byRef.rows.isNotEmpty) {
+          return DonationRecord.fromJson(_rowData(byRef.rows.first));
+        }
+      } catch (_) {}
       return null;
     }
   }
@@ -1018,8 +1028,8 @@ class DonationService {
         'cancelled': paymentResult.cancelled,
         'message': paymentResult.message,
         'donation_id': donationId,
+        'reference': paymentResult.reference ?? donationId,
       };
-
     } catch (e) {
       _logger.error('Error processing Paystack payment', e);
       return {
@@ -1030,6 +1040,102 @@ class DonationService {
         ),
         'donation_id': donationId,
         'initialized': false,
+      };
+    }
+  }
+
+  /// Verifies a Paystack transaction against the backend by [reference].
+  Future<Map<String, dynamic>> verifyPaystackTransaction(
+    String reference,
+  ) async {
+    final cleanRef = reference.trim();
+    if (cleanRef.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Missing payment reference.',
+      };
+    }
+    try {
+      Map<String, dynamic>? payload;
+      try {
+        final resp = await AlwaysOnApiClient.instance.post(
+          path: '/api/paystack',
+          fallbackFunctionId: AppwriteBackendConfig.paystackPaymentsFunctionId,
+          body: {
+            'action': 'verify_transaction',
+            'reference': cleanRef,
+          },
+          timeout: const Duration(seconds: 18),
+        );
+        if (resp.data.isNotEmpty) {
+          payload = resp.data;
+        }
+      } catch (e) {
+        _logger.warning('AlwaysOn verify note: $e; trying direct HTTP...');
+      }
+
+      if (payload == null) {
+        final uri = Uri.parse(
+          '${appwriteClient.endPoint}/functions/${AppwriteBackendConfig.paystackPaymentsFunctionId}/executions',
+        );
+        final client = http.Client();
+        try {
+          final response = await client
+              .post(
+                uri,
+                headers: {
+                  'X-Appwrite-Project': AppwriteBackendConfig.projectId,
+                  'Content-Type': 'application/json',
+                },
+                body: jsonEncode({
+                  'body': jsonEncode({
+                    'action': 'verify_transaction',
+                    'reference': cleanRef,
+                  }),
+                  'async': false,
+                  'method': 'POST',
+                }),
+              )
+              .timeout(const Duration(seconds: 20));
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            final execMap = jsonDecode(response.body);
+            if (execMap is Map<String, dynamic>) {
+              final respBody = execMap['responseBody']?.toString() ??
+                  execMap['response']?.toString() ??
+                  '';
+              if (respBody.trim().isNotEmpty) {
+                final decoded = jsonDecode(respBody);
+                if (decoded is Map<String, dynamic>) {
+                  payload = decoded;
+                }
+              }
+            }
+          }
+        } finally {
+          client.close();
+        }
+      }
+
+      final isSuccess = payload != null &&
+          (payload['status'] == 'success' ||
+              payload['status'] == true ||
+              payload['success'] == true ||
+              payload['data']?['status'] == 'success');
+      return {
+        'success': isSuccess,
+        'message': payload?['message']?.toString() ??
+            (isSuccess
+                ? 'Payment verified successfully.'
+                : 'Payment is not yet confirmed. If you completed checkout, wait a moment and tap Verify again.'),
+        if (payload != null) 'data': payload,
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': ErrorHandler.getUserFriendlyMessage(
+          e,
+          'Could not verify payment right now. Please check your connection and try again.',
+        ),
       };
     }
   }

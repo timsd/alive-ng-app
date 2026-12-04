@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../providers/auth_provider.dart';
 
 /// Provider to track if the user is in guest mode

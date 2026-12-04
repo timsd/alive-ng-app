@@ -22,7 +22,51 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Handled automatically by system notification tray when notification payload exists
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
+  } catch (_) {}
+
+  // When FCM sends a data-only push (no `notification` block), display a
+  // local notification in the system tray so background alerts are never lost.
+  if (message.notification != null) return;
+  final data = message.data;
+  final title = (data['title'] ?? data['heading'] ?? '').toString().trim();
+  final body = (data['body'] ?? data['message'] ?? '').toString().trim();
+  if (title.isEmpty && body.isEmpty) return;
+
+  try {
+    final plugin = FlutterLocalNotificationsPlugin();
+    const initSettings = InitializationSettings(
+      android: AndroidInitializationSettings('ic_notification'),
+      iOS: DarwinInitializationSettings(),
+    );
+    await plugin.initialize(settings: initSettings);
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'alive_ng_notifications',
+        'ALIVE Nigeria Notifications',
+        channelDescription: 'Ministry updates, broadcasts, and ALIVE Meet alerts',
+        icon: 'ic_notification',
+        color: Color(0xFF0F9A07),
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+    await plugin.show(
+      id: message.messageId?.hashCode ?? data.hashCode,
+      title: title.isEmpty ? 'ALIVE Nigeria' : title,
+      body: body,
+      notificationDetails: details,
+      payload: jsonEncode(data),
+    );
+  } catch (_) {}
 }
 
 class NotificationService {
@@ -222,6 +266,32 @@ class NotificationService {
               playSound: false,
             ),
           );
+          for (final ch in const [
+            ('daily_verse', 'Daily Bible Verse', 'Daily scripture verse and devotional reminders'),
+            ('prayer_requests', 'Prayer Reminders', 'Scheduled prayer time and intercession reminders'),
+            ('health_reminders', 'Health & Wellness Reminders', 'Water intake, sleep, and daily health habit reminders'),
+            ('study_reminders', 'Bible Study Reminders', 'Interactive lesson and study guide reminders'),
+            ('missions', 'Mission Reminders', 'Daily mission activity and outreach reminders'),
+          ]) {
+            await androidPlugin.createNotificationChannel(
+              AndroidNotificationChannel(
+                ch.$1,
+                ch.$2,
+                description: ch.$3,
+                importance: Importance.high,
+                playSound: true,
+              ),
+            );
+            await androidPlugin.createNotificationChannel(
+              AndroidNotificationChannel(
+                '${ch.$1}_silent',
+                '${ch.$2} (Silent)',
+                description: ch.$3,
+                importance: Importance.high,
+                playSound: false,
+              ),
+            );
+          }
         }
       }
 
@@ -498,8 +568,19 @@ class NotificationService {
           if (targetId != null) {
             _lastRegisteredKey = registrationKey;
           }
+          bool pushEnabled = true;
           try {
-            await fcm.subscribeToTopic('all_users');
+            final saved = await StorageHelper.getNotificationSettings();
+            if (saved != null && saved['push_notifications_enabled'] is bool) {
+              pushEnabled = saved['push_notifications_enabled'] as bool;
+            }
+          } catch (_) {}
+          try {
+            if (pushEnabled) {
+              await fcm.subscribeToTopic('all_users');
+            } else {
+              await fcm.unsubscribeFromTopic('all_users');
+            }
           } catch (_) {}
         }
 
@@ -879,6 +960,8 @@ class NotificationService {
 
     final resolvedChannelId =
         channelId.trim().isNotEmpty ? channelId.trim() : 'alive_ng_notifications';
+    final effectiveChannelId =
+        playSound ? resolvedChannelId : '${resolvedChannelId}_silent';
     final (channelName, channelDescription) = switch (resolvedChannelId) {
       'daily_verse' => (
           'Daily Bible Verse',
@@ -892,9 +975,13 @@ class NotificationService {
           'Bible Study Reminders',
           'Interactive lesson and study guide reminders',
         ),
-      'prayer_reminders' => (
+      'prayer_reminders' || 'prayer_requests' => (
           'Prayer Reminders',
           'Scheduled prayer time and intercession reminders',
+        ),
+      'missions' => (
+          'Mission Reminders',
+          'Daily mission activity and outreach reminders',
         ),
       _ => (
           'ALIVE Nigeria Notifications',
@@ -904,8 +991,8 @@ class NotificationService {
 
     NotificationDetails buildDetails({required bool includeLargeIcon}) {
       final androidDetails = AndroidNotificationDetails(
-        resolvedChannelId,
-        channelName,
+        effectiveChannelId,
+        playSound ? channelName : '$channelName (Silent)',
         channelDescription: channelDescription,
         icon: 'ic_notification',
         largeIcon: includeLargeIcon
@@ -1178,9 +1265,22 @@ class NotificationService {
   Future<void> scheduleNotificationsFromSettings(
       NotificationSettings settings) async {
     try {
-      await cancelAllNotifications();
+      for (final fixedId in const [1001, 1002, 1003, 1004, 1005, 1006]) {
+        await cancelNotification(fixedId);
+      }
 
-      if (!settings.pushNotificationsEnabled) return;
+      if (!settings.pushNotificationsEnabled) {
+        if (!kIsWeb && await _ensureFirebaseReady()) {
+          try {
+            await FirebaseMessaging.instance.unsubscribeFromTopic('all_users');
+          } catch (_) {}
+        }
+        return;
+      } else if (!kIsWeb && await _ensureFirebaseReady()) {
+        try {
+          await FirebaseMessaging.instance.subscribeToTopic('all_users');
+        } catch (_) {}
+      }
 
       // Supports both single ("07:00") and multi-slot ("07:00, 20:00") reminder strings
       final primarySlot = settings.reminderTime.split(',').first.trim();
@@ -1208,6 +1308,7 @@ class NotificationService {
           body: 'Your daily verse is ready!',
           scheduledDate: scheduledDate,
           channelId: 'daily_verse',
+          repeatDaily: true,
           payload: {'type': 'daily_verse'},
         );
       }
@@ -1219,6 +1320,7 @@ class NotificationService {
           body: 'Time for prayer and reflection',
           scheduledDate: scheduledDate.add(const Duration(minutes: 5)),
           channelId: 'prayer_requests',
+          repeatDaily: true,
           payload: {'type': 'prayer_reminder'},
         );
       }
@@ -1230,6 +1332,7 @@ class NotificationService {
           body: 'Don\'t forget to log your health data',
           scheduledDate: scheduledDate.add(const Duration(minutes: 10)),
           channelId: 'health_reminders',
+          repeatDaily: true,
           payload: {'type': 'health_reminder'},
         );
       }
@@ -1241,6 +1344,7 @@ class NotificationService {
           body: 'Continue your Bible study journey',
           scheduledDate: scheduledDate.add(const Duration(minutes: 15)),
           channelId: 'study_reminders',
+          repeatDaily: true,
           payload: {'type': 'study_reminder'},
         );
       }
@@ -1252,6 +1356,7 @@ class NotificationService {
           body: 'Check out today\'s mission activities',
           scheduledDate: scheduledDate.add(const Duration(minutes: 20)),
           channelId: 'missions',
+          repeatDaily: true,
           payload: {'type': 'mission_reminder'},
         );
       }
@@ -1263,6 +1368,7 @@ class NotificationService {
           body: 'Time to practice your Bible verses!',
           scheduledDate: scheduledDate.add(const Duration(minutes: 25)),
           channelId: 'study_reminders',
+          repeatDaily: true,
           payload: {'type': 'bible_memorization'},
         );
       }

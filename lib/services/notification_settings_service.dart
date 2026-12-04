@@ -175,14 +175,7 @@ class NotificationSettingsService {
       // Native: request OS-level permission first
       final status = await Permission.notification.request();
 
-      if (status.isGranted) {
-        final currentSettings = await fetchSettings();
-        if (currentSettings != null) {
-          await updateSettings(
-            currentSettings.copyWith(pushNotificationsEnabled: true),
-          );
-        }
-
+      if (status.isGranted || status.isProvisional) {
         await NotificationService.instance.ensurePushRegistered(
           requestPermission: true,
           force: true,
@@ -195,6 +188,11 @@ class NotificationSettingsService {
         ToastUtils.showSuccess(
             "You'll receive reminders for your daily activities");
         return true;
+      } else if (status.isPermanentlyDenied) {
+        ToastUtils.showError(
+            'Notification permission is disabled in settings. Opening app settings...');
+        await openAppSettings();
+        return false;
       } else {
         ToastUtils.showError(
             'Please enable notifications in your device settings');
@@ -280,6 +278,7 @@ class NotificationSettingsService {
   }
 
   static Future<PermissionStatus> checkNotificationPermission() async {
+    if (kIsWeb) return PermissionStatus.granted;
     return await Permission.notification.status;
   }
 

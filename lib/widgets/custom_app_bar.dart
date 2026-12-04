@@ -7,7 +7,6 @@ import '../providers/theme_provider.dart';
 import '../providers/language_provider.dart';
 import '../l10n/supported_language.dart';
 import 'donation_button.dart';
-import 'custom_image.dart';
 import 'user_avatar.dart';
 import '../constants/app_constants.dart';
 import '../utils/responsive_utils.dart';
@@ -68,7 +67,7 @@ class CustomAppBar extends ConsumerWidget implements PreferredSizeWidget {
 
   void _showLanguageSelector(BuildContext context, WidgetRef ref) {
     final translate = ref.read(translationProvider);
-    final currentLocale = ref.watch(localeProvider);
+    final currentLocale = ref.read(localeProvider);
 
     showDialog(
       context: context,

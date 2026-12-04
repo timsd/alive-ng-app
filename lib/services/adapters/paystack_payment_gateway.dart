@@ -186,7 +186,12 @@ class PaystackPaymentGateway implements PaymentGateway {
       final payload = {
         'action': 'initialize_subscription',
         'test_mode': PaymentConfig.isTestMode,
-        'currency': request.currency,
+        'currency': (() {
+          final metaCurr = request.metadata?['currency']?.toString().trim();
+          final raw =
+              request.currency.trim().isNotEmpty ? request.currency.trim() : (metaCurr ?? '');
+          return raw.isNotEmpty ? raw.toUpperCase() : 'NGN';
+        })(),
         'amount': request.amountMinor,
         'email': request.email,
         'reference': ref,
@@ -382,17 +387,12 @@ class PaystackPaymentGateway implements PaymentGateway {
     }
 
     if (timedOutOnServer) {
-      // Auto-retry ONCE on cold-start timeout: the first call woke up the
-      // container, so the immediate retry with a fresh reference completes in ~2s.
+      // Auto-retry ONCE on cold-start timeout preserving caller's deterministic
+      // donation reference so `donation_records` never becomes stranded.
       if (attempt == 1) {
         _logger.info(
             'Paystack function cold-start timed out; automatically retrying once...');
-        final retryPayload = Map<String, dynamic>.from(payload);
-        final act = retryPayload['action']?.toString() ?? '';
-        if (act == 'initialize_transaction' || act == 'initialize_subscription') {
-          retryPayload['reference'] = generateReference();
-        }
-        return _executePaystackFunction(retryPayload, attempt: 2);
+        return _executePaystackFunction(Map<String, dynamic>.from(payload), attempt: 2);
       }
       throw Exception(
         'Payment server took too long to wake up. Please tap Donate again to retry.',

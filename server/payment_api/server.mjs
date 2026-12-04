@@ -182,8 +182,8 @@ const ROUTES = [
 ];
 
 const FALLBACK_APK_URL =
-  `https://api.alivenigeria.org/v1/storage/buckets/app_releases/files/alive_ng_v2.0.14_25/download?project=${encodeURIComponent(APPWRITE_PROJECT_ID)}`;
-let _cachedApkMeta = { url: FALLBACK_APK_URL, version: '2.0.14', expiresAt: 0 };
+  `https://api.alivenigeria.org/v1/storage/buckets/app_releases/files/alive_ng_android_latest/download?project=${encodeURIComponent(APPWRITE_PROJECT_ID)}`;
+let _cachedApkMeta = { url: FALLBACK_APK_URL, version: '2.0.17', expiresAt: 0 };
 
 async function resolveLatestApkMetadata() {
   if (_cachedApkMeta.expiresAt > Date.now()) {
@@ -207,7 +207,7 @@ async function resolveLatestApkMetadata() {
       const rawVal = doc?.value ?? doc?.setting_value;
       const parsed = typeof rawVal === 'string' ? JSON.parse(rawVal) : rawVal;
       const candidate = String(parsed?.update_url || '').trim();
-      const ver = String(parsed?.latest_version || '2.0.14').trim();
+      const ver = String(parsed?.latest_version || '2.0.17').trim();
       if (candidate.startsWith('https://')) {
         _cachedApkMeta = {
           url: candidate,

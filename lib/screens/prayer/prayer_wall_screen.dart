@@ -161,7 +161,7 @@ class _PrayerWallScreenState extends ConsumerState<PrayerWallScreen>
   }
 
   Widget _buildPrayerList(
-    AutoDisposeFutureProvider<List<PrayerRequest>> provider, {
+    FutureProvider<List<PrayerRequest>> provider, {
     required String emptyTitle,
     required String emptySubtitle,
     required bool showAddButtonOnEmpty,

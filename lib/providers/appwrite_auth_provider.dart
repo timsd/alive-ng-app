@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
@@ -162,7 +163,7 @@ final currentUserProfileProvider = FutureProvider<UserProfile?>((ref) async {
 });
 
 // Authentication State Provider
-final appwriteAuthStateProvider = StateProvider<AuthState>((ref) {
+final appwriteAuthStateProvider = Provider<AuthState>((ref) {
   final userAsync = ref.watch(appwriteUserStreamProvider);
 
   return userAsync.when(
@@ -219,26 +220,27 @@ class AuthState {
 }
 
 final signInControllerProvider =
-    StateNotifierProvider<SignInController, AsyncValue<void>>((ref) {
-  final gateway = ref.read(authGatewayProvider);
-  return SignInController(gateway);
-});
+    NotifierProvider<SignInController, AsyncValue<void>>(
+  SignInController.new,
+);
 
-class SignInController extends StateNotifier<AsyncValue<void>> {
-  final AuthGateway _gateway;
+class SignInController extends Notifier<AsyncValue<void>> {
+  AuthGateway get _gateway => ref.read(authGatewayProvider);
 
-  SignInController(this._gateway) : super(const AsyncValue.data(null));
+  @override
+  AsyncValue<void> build() => const AsyncValue.data(null);
 
   Future<void> signInOffline(AppUser user) async {
     state = const AsyncValue.loading();
     try {
       final result = await _gateway.signInOffline(user);
+      if (!ref.mounted) return;
       if (!result.isSuccess) {
         throw Exception(result.error ?? 'Offline sign in failed');
       }
       state = const AsyncValue.data(null);
     } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+      if (ref.mounted) state = AsyncValue.error(e, stack);
     }
   }
 
@@ -250,12 +252,13 @@ class SignInController extends StateNotifier<AsyncValue<void>> {
         email: email,
         password: password,
       );
+      if (!ref.mounted) return;
       if (!result.isSuccess) {
         throw Exception(result.error ?? 'Sign in failed');
       }
       state = const AsyncValue.data(null);
     } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+      if (ref.mounted) state = AsyncValue.error(e, stack);
     }
   }
 
@@ -274,12 +277,13 @@ class SignInController extends StateNotifier<AsyncValue<void>> {
         displayName: fullName ?? email.split('@').first,
         profile: profile,
       );
+      if (!ref.mounted) return;
       if (!result.isSuccess) {
         throw Exception(result.error ?? 'Sign up failed');
       }
       state = const AsyncValue.data(null);
     } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+      if (ref.mounted) state = AsyncValue.error(e, stack);
     }
   }
 
@@ -288,6 +292,7 @@ class SignInController extends StateNotifier<AsyncValue<void>> {
 
     try {
       final result = await _gateway.signInWithGoogle();
+      if (!ref.mounted) return;
       if (!result.isSuccess) {
         if (result.error == 'canceled') {
           // User canceled or closed the flow; reset cleanly
@@ -298,6 +303,7 @@ class SignInController extends StateNotifier<AsyncValue<void>> {
       }
       state = const AsyncValue.data(null);
     } catch (e, stack) {
+      if (!ref.mounted) return;
       final err = e.toString().toLowerCase();
       if (err.contains('canceled') || err.contains('cancelled')) {
         state = const AsyncValue.data(null);
@@ -312,10 +318,11 @@ class SignInController extends StateNotifier<AsyncValue<void>> {
 
     try {
       final ok = await _gateway.sendPasswordRecovery(email);
+      if (!ref.mounted) return;
       if (!ok) throw Exception('Password recovery request failed');
       state = const AsyncValue.data(null);
     } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+      if (ref.mounted) state = AsyncValue.error(e, stack);
     }
   }
 
@@ -324,9 +331,9 @@ class SignInController extends StateNotifier<AsyncValue<void>> {
 
     try {
       await _gateway.signOut();
-      state = const AsyncValue.data(null);
+      if (ref.mounted) state = const AsyncValue.data(null);
     } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+      if (ref.mounted) state = AsyncValue.error(e, stack);
     }
   }
 }

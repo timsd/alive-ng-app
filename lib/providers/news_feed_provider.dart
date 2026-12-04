@@ -8,17 +8,25 @@ import '../services/appwrite_events_service.dart';
 /// Tracks how many News Feed items (events + announcements, including
 /// "Live now" meeting posts) were published since the user last opened
 /// the News Feed. Drives the badge on the Home top navigation icon.
-class NewsFeedUnreadNotifier extends StateNotifier<int> {
-  NewsFeedUnreadNotifier() : super(0) {
-    refresh();
-    // Light polling so new drops show up without a manual refresh.
-    _timer = Timer.periodic(const Duration(minutes: 2), (_) => refresh());
-  }
-
+class NewsFeedUnreadNotifier extends Notifier<int> {
   static const String _lastSeenKey = 'news_feed_last_seen_at';
   Timer? _timer;
+  int _refreshGeneration = 0;
+
+  @override
+  int build() {
+    Future.microtask(refresh);
+    // Light polling so new drops show up without a manual refresh.
+    _timer = Timer.periodic(const Duration(minutes: 2), (_) => refresh());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _timer = null;
+    });
+    return 0;
+  }
 
   Future<void> refresh() async {
+    final gen = ++_refreshGeneration;
     try {
       final prefs = await SharedPreferences.getInstance();
       final lastSeenMs = prefs.getInt(_lastSeenKey);
@@ -39,7 +47,7 @@ class NewsFeedUnreadNotifier extends StateNotifier<int> {
 
       final count =
           dates.where((d) => d != null && d.isAfter(since)).length;
-      if (mounted) state = count;
+      if (ref.mounted && gen == _refreshGeneration) state = count;
     } catch (_) {
       // Network/permission issues should never break the home header.
     }
@@ -47,21 +55,15 @@ class NewsFeedUnreadNotifier extends StateNotifier<int> {
 
   /// Called when the user opens the News Feed.
   Future<void> markAllSeen() async {
+    _refreshGeneration++;
+    if (ref.mounted) state = 0;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_lastSeenKey, DateTime.now().millisecondsSinceEpoch);
     } catch (_) {}
-    if (mounted) state = 0;
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 }
 
-final newsFeedUnreadProvider =
-    StateNotifierProvider<NewsFeedUnreadNotifier, int>(
-  (ref) => NewsFeedUnreadNotifier(),
+final newsFeedUnreadProvider = NotifierProvider<NewsFeedUnreadNotifier, int>(
+  NewsFeedUnreadNotifier.new,
 );

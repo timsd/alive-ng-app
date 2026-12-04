@@ -124,6 +124,7 @@ class InAppUpdateService {
     _isChecking = true;
     try {
       var googlePlayHandled = false;
+      var playStoreUpToDate = false;
       final installer = await _getInstallSource();
       final isPlayInstall = isPlayStoreInstaller(installer);
 
@@ -142,6 +143,10 @@ class InAppUpdateService {
             'flexibleAllowed=${info.flexibleUpdateAllowed}, '
             'installStatus=${info.installStatus}',
           );
+
+          if (info.updateAvailability == UpdateAvailability.updateNotAvailable) {
+            playStoreUpToDate = true;
+          }
 
           // A. If an update was previously downloaded via flexible mode, complete it
           if (info.installStatus == InstallStatus.downloaded) {
@@ -195,9 +200,13 @@ class InAppUpdateService {
       }
 
       // 2. Appwrite-managed OTA check (primary path for Website & Xender/Sender APKs,
-      // and clean fallback when Play Core is unavailable).
+      // and fallback when Play Core is unavailable — skip automatic nagging if
+      // Play Core already confirmed no Play update is live for this user yet).
       final resolvedCtx = context ?? rootNavigatorKey.currentContext;
-      if (!googlePlayHandled && resolvedCtx != null && resolvedCtx.mounted) {
+      if (!googlePlayHandled &&
+          !(playStoreUpToDate && !manual) &&
+          resolvedCtx != null &&
+          resolvedCtx.mounted) {
         await _checkRemoteAppUpdate(
           resolvedCtx,
           manual,
@@ -210,7 +219,7 @@ class InAppUpdateService {
   }
 
   static void _showPlayStoreUpdatePrompt(BuildContext context) {
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogCtx) {
@@ -294,7 +303,9 @@ class InAppUpdateService {
           ),
         );
       },
-    );
+    ).whenComplete(() {
+      _updateDialogShown = false;
+    });
   }
 
   static Future<void> _checkRemoteAppUpdate([
@@ -306,11 +317,13 @@ class InAppUpdateService {
 
     try {
       final tables = TablesDB(appwriteClient);
-      final doc = await tables.getRow(
-        databaseId: AppwriteBackendConfig.databaseId,
-        tableId: AppwriteBackendConfig.appSettingsCollectionId,
-        rowId: 'app_version',
-      );
+      final doc = await tables
+          .getRow(
+            databaseId: AppwriteBackendConfig.databaseId,
+            tableId: AppwriteBackendConfig.appSettingsCollectionId,
+            rowId: 'app_version',
+          )
+          .timeout(const Duration(seconds: 10));
 
       final dynamic rawValue = doc.data['value'] ?? doc.data['setting_value'];
       if (rawValue == null) return;
@@ -321,8 +334,10 @@ class InAppUpdateService {
 
       final latestVersion = (data['latest_version'] as String?)?.trim();
       final forceUpdate = data['force_update'] == true;
-      final updateUrl = (data['update_url'] as String?)?.trim() ??
-          'https://pay.alivenigeria.org/downloads/alive-ng-app.apk';
+      final rawUpdateUrl = (data['update_url'] as String?)?.trim() ?? '';
+      final updateUrl = rawUpdateUrl.isNotEmpty
+          ? rawUpdateUrl
+          : 'https://pay.alivenigeria.org/downloads/alive-ng-app.apk';
 
       if (latestVersion == null || latestVersion.isEmpty) return;
 
@@ -364,6 +379,18 @@ class InAppUpdateService {
       }
     } catch (e) {
       debugPrint('Remote app update check failed: $e');
+      if (manual) {
+        final ctx = context ?? rootNavigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          ScaffoldMessenger.of(ctx).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Unable to check for updates right now. Please check your internet connection.',
+              ),
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -395,7 +422,7 @@ class InAppUpdateService {
     required bool forceUpdate,
     bool isPlayStoreInstall = false,
   }) {
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: !forceUpdate,
       builder: (dialogCtx) {
@@ -528,6 +555,8 @@ class InAppUpdateService {
           ),
         );
       },
-    );
+    ).whenComplete(() {
+      _updateDialogShown = false;
+    });
   }
 }

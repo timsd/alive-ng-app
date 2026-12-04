@@ -72,7 +72,7 @@
   <link rel="preload" as="script" href="flutter_bootstrap.js">
   <link rel="preload" as="script" href="main.dart.js">
   <!-- Cache-busting: forces browsers to fetch fresh assets after each deploy -->
-  <meta name="version" content="2.0.13+24">
+  <meta name="version" content="2.0.17+28">
   <script>
     // Clean stale flutter service workers & caches ONLY when app version changes,
     // while always protecting sqflite SQLite worker & offline Bible cache.
@@ -543,7 +543,6 @@
       grid-template-columns: 1fr 1.2fr;
       gap: 0;
       flex: 1;
-      height: 1fr;
       min-height: 0;
       overflow: hidden;
     }
@@ -702,7 +701,7 @@
     /* Mobile adjustments */
     @media (max-width: 640px) {
       .store-buttons {
-        grid-template-columns: repeat(3, minmax(100px, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
       }
 
@@ -808,7 +807,7 @@
 
     @media (max-width: 480px) {
       .store-buttons {
-        grid-template-columns: repeat(3, minmax(100px, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
       }
 
@@ -1483,6 +1482,7 @@
     })();
 
     function loadFlutterApp(startRoute) {
+      window._enableFlutterBootErrorOverlay = true;
       try {
         document.body.classList.add('flutter-active');
         document.getElementById('app-loading-overlay').style.display = 'flex';
@@ -1537,8 +1537,13 @@
         });
         script.addEventListener('error', function () {
           try { console.error('Failed to load flutter_bootstrap.js'); } catch (_) { }
-          try { document.getElementById('app-loading-overlay').style.display = 'none'; alert('Failed to load app. Please refresh and try again.'); } catch (_) { }
+          try {
+            document.body.classList.remove('flutter-active');
+            document.getElementById('app-loading-overlay').style.display = 'none';
+            alert('Failed to load app. Please refresh and try again.');
+          } catch (_) { }
           try { clearInterval(_readyCheckTimer); } catch (_) { }
+          try { if (window._bootProgressTick) clearInterval(window._bootProgressTick); } catch (_) { }
           window._flutterLoading = false;
         });
         document.body.appendChild(script);
@@ -1547,10 +1552,13 @@
       // Smooth progress ticker while main.dart.js & CanvasKit stream in, plus
       // a 30s safety fallback showing Retry if the user's network stalled.
       var _bootStartMs = Date.now();
-      var _progressTick = setInterval(function () {
+      if (window._bootProgressTick) {
+        try { clearInterval(window._bootProgressTick); } catch (_) { }
+      }
+      window._bootProgressTick = setInterval(function () {
         try {
           if (window._flutterReady || document.querySelector('flt-glass-pane') || document.querySelector('flutter-view')) {
-            clearInterval(_progressTick);
+            clearInterval(window._bootProgressTick);
             return;
           }
           var elapsed = Date.now() - _bootStartMs;
@@ -1560,7 +1568,7 @@
             setLoadingProgress(Math.min(92, _currentLoadingPct + 1), 'Almost ready');
           }
           if (elapsed > 30000) {
-            clearInterval(_progressTick);
+            clearInterval(window._bootProgressTick);
             var actionsEl = document.getElementById('loading-actions');
             var textEl = document.getElementById('loading-text');
             if (textEl) textEl.textContent = 'Taking longer than usual on this connection. Tap Retry or wait a moment.';
@@ -1593,6 +1601,9 @@
 
       function showError(msg) {
         try {
+          if (!window._enableFlutterBootErrorOverlay) {
+            return;
+          }
           // Once Flutter has mounted and taken over the viewport, never
           // re-open the boot loading overlay on runtime JS/network errors.
           if (window._flutterReady || document.querySelector('flt-glass-pane') || document.querySelector('flutter-view')) {
@@ -1671,13 +1682,6 @@
         }
       } catch (_) { }
     })();
-    document.getElementById('loading-close')?.addEventListener('click', function () {
-      try {
-        document.body.classList.remove('flutter-active');
-        document.getElementById('app-loading-overlay').style.display = 'none';
-        setLoadingProgress(0, 'Cancelled');
-      } catch (_) { }
-    });
     document.getElementById('open-projects')?.addEventListener('click', function () {
       openProjectsModal();
     });

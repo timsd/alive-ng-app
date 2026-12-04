@@ -21,6 +21,7 @@ import '../appwrite_auth_service.dart';
 import '../appwrite_push_service.dart';
 import '../notification_service.dart';
 import '../ports/auth_gateway.dart';
+import '../role_access_service.dart';
 
 /// Concrete [AuthGateway] backed by Appwrite.
 ///
@@ -121,6 +122,14 @@ class AppwriteAuthGateway implements AuthGateway {
       debugPrint('AppwriteAuthGateway: failed to refresh cached user: $e');
       // If network failed, fall back to persisted offline user
       _cachedUser ??= await _loadPersistedOfflineUser();
+      if (_cachedUser != null) {
+        unawaited(
+          RoleAccessService.instance.restoreCachedProfileForUser(
+            _cachedUser!.uid,
+            email: _cachedUser!.email,
+          ),
+        );
+      }
     }
     _hasResolvedInitialSession = true;
     _emitAuthState(_cachedUser);
@@ -144,6 +153,14 @@ class AppwriteAuthGateway implements AuthGateway {
     } catch (_) {
       // Offline fallback
       _cachedUser ??= await _loadPersistedOfflineUser();
+      if (_cachedUser != null) {
+        unawaited(
+          RoleAccessService.instance.restoreCachedProfileForUser(
+            _cachedUser!.uid,
+            email: _cachedUser!.email,
+          ),
+        );
+      }
     }
     if (previous?.uid != _cachedUser?.uid ||
         previous?.isEmailVerified != _cachedUser?.isEmailVerified ||
@@ -167,6 +184,8 @@ class AppwriteAuthGateway implements AuthGateway {
   Future<AppAuthResult> signInOffline(AppUser user) async {
     _cachedUser = user;
     await _persistOfflineUser(user);
+    await RoleAccessService.instance
+        .restoreCachedProfileForUser(user.uid, email: user.email);
     _emitAuthState(_cachedUser);
     return AppAuthResult.success(user);
   }
@@ -319,6 +338,7 @@ class AppwriteAuthGateway implements AuthGateway {
       await _service.logout();
     } catch (_) {}
     _cachedUser = null;
+    RoleAccessService.instance.clearCache();
     await _clearPersistedOfflineUser();
     _emitAuthState(null);
   }

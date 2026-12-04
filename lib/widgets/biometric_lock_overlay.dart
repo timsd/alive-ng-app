@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
@@ -40,7 +41,7 @@ class _BiometricLockOverlayState extends ConsumerState<BiometricLockOverlay> {
     if (authAsync.isLoading) return;
 
     _hasCheckedInitialSession = true;
-    final user = authAsync.valueOrNull ?? ref.read(authGatewayProvider).currentUser;
+    final user = authAsync.value ?? ref.read(authGatewayProvider).currentUser;
     if (user == null) return;
 
     final available = await _biometricService.isBiometricAvailable();
@@ -91,7 +92,7 @@ class _BiometricLockOverlayState extends ConsumerState<BiometricLockOverlay> {
     if (kIsWeb) return const SizedBox.shrink();
 
     ref.listen(authStateProvider, (previous, next) {
-      final user = next.valueOrNull;
+      final user = next.value;
       if (user == null) {
         if (_isLocked && mounted) {
           setState(() {
@@ -110,9 +111,20 @@ class _BiometricLockOverlayState extends ConsumerState<BiometricLockOverlay> {
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Positioned.fill(
-      child: Material(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        ),
+        child: Material(
         color: colorScheme.surface,
         child: SafeArea(
           child: Center(
@@ -207,6 +219,7 @@ class _BiometricLockOverlayState extends ConsumerState<BiometricLockOverlay> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

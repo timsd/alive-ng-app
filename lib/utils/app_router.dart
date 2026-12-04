@@ -212,13 +212,31 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final refresh = ValueNotifier<int>(0);
   ref.listen(authStateProvider, (_, next) {
-    final signedInUser = next.valueOrNull;
+    final signedInUser = next.hasError
+        ? ref.read(authGatewayProvider).currentUser
+        : next.value;
     if (signedInUser != null && ref.read(isGuestModeProvider)) {
       ref.read(isGuestModeProvider.notifier).state = false;
     }
     refresh.value++;
   });
   ref.onDispose(refresh.dispose);
+
+  Future<void> ensureRoleProfileWarm(RoleAccessService roleService) async {
+    final currentUser = ref.read(authGatewayProvider).currentUser;
+    if (currentUser == null) return;
+    if (roleService.getCurrentUserRole() != null) return;
+    try {
+      await roleService.restoreCachedProfileForUser(
+        currentUser.uid,
+        email: currentUser.email,
+      );
+      if (roleService.getCurrentUserRole() != null) return;
+      await roleService
+          .getCurrentUserProfile()
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
   String? lastRouterUri;
   String? pendingStartupDeepLink = _extractStartupDeepLink();
   const String lastActiveRouteKey = 'last_active_route';
@@ -296,6 +314,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isSplashRoute = state.uri.path == AppConstants.splashRoute;
       final isOnboardingRoute = state.uri.path == AppConstants.onboardingRoute;
       final isGuestAccessibleRoute = _isGuestAccessibleRoute(state.uri.path);
+
+      // Capture explicit `?redirect=` parameter when arriving on `/auth` so
+      // deep links that route through sign-in land back at the destination.
+      final queryRedirect = state.uri.queryParameters['redirect']?.trim();
+      if (isAuthRoute &&
+          queryRedirect != null &&
+          queryRedirect.isNotEmpty &&
+          queryRedirect != '/' &&
+          queryRedirect != AppConstants.authRoute &&
+          queryRedirect != AppConstants.splashRoute &&
+          queryRedirect != AppConstants.onboardingRoute) {
+        setPostAuthRedirect(queryRedirect);
+      }
       // Removed unused variable: hasAccess
       String? selectedProjectId;
       String? postAuthRedirect;
@@ -410,6 +441,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (target.isNotEmpty &&
             target != '/' &&
             target != AppConstants.authRoute &&
+            target != AppConstants.onboardingRoute &&
             target != AppConstants.splashRoute) {
           setPostAuthRedirect(target);
         }
@@ -706,8 +738,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.leadershipReportsRoute,
             builder: (context, state) => const ChapterReportsScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessRoleGatedFeatures()) {
                 return AppConstants.homeRoute;
               }
@@ -737,8 +770,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.adminRoute,
             builder: (context, state) => const AdminDashboardScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin()) {
                 return '/home';
               }
@@ -751,8 +785,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => ContentManagementScreen(
               contentType: state.uri.queryParameters['type'],
             ),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessRoleGatedFeatures() ||
                   !roleService.canCreateContent()) {
                 return AppConstants.homeRoute;
@@ -769,8 +804,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.tractPodcastAdminRoute,
             builder: (context, state) => const TractPodcastAdminScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin()) {
                 return '/home';
               }
@@ -790,8 +826,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.meetingFileSharingRoute,
             builder: (context, state) => const MeetingFileSharingScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessBoardDocuments()) {
                 return '/home';
               }
@@ -807,8 +844,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.bodRoute,
             builder: (context, state) => const BodTrusteesScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessBoardDocuments()) {
                 return '/home';
               }
@@ -828,8 +866,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.userArchiveRoute,
             builder: (context, state) => const UserArchiveScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessUserArchives()) {
                 return '/home';
               }
@@ -841,8 +880,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.roleManagementRoute,
             builder: (context, state) => const RoleManagementScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canManageRoles()) {
                 return '/home';
               }
@@ -854,8 +894,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.adminApprovalRoute,
             builder: (context, state) => const AdminApprovalScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin()) {
                 return '/home';
               }
@@ -873,6 +914,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             // to it. An admin passes, since they may need it to repair data.
             redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (roleService.hasRole('admin')) return null;
 
               final user = ref.read(authGatewayProvider).currentUser;
@@ -893,8 +935,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.adminHealthContentRoute,
             builder: (context, state) => const AdminHealthContentScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin() &&
                   !roleService.canManageHealthContent()) {
                 return '/home';
@@ -937,8 +980,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.scribeRoute,
             builder: (context, state) => const LeaderMeetingTranscriptionScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin() &&
                   !roleService.canStartConferencing() &&
                   !roleService.canAccessBoardDocuments()) {
@@ -1230,8 +1274,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.leadershipDirectoryRoute,
             builder: (context, state) => const LeadershipArchiveScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin() &&
                   !roleService.canAccessBoardDocuments()) {
                 return '/home';
@@ -1244,8 +1289,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppConstants.videoContentAdminRoute,
             builder: (context, state) => const VideoContentAdminScreen(),
-            redirect: (context, state) {
+            redirect: (context, state) async {
               final roleService = RoleAccessService.instance;
+              await ensureRoleProfileWarm(roleService);
               if (!roleService.canAccessAdmin()) {
                 return '/home';
               }
@@ -1258,8 +1304,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppConstants.adminKidsStoriesRoute,
         builder: (context, state) => const AdminKidsStoriesScreen(),
-        redirect: (context, state) {
+        redirect: (context, state) async {
           final roleService = RoleAccessService.instance;
+          await ensureRoleProfileWarm(roleService);
           if (!roleService.canAccessAdmin() &&
               !roleService.canManageKidsContent()) {
             return '/home';
@@ -1270,8 +1317,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppConstants.adminKidsMissionsRoute,
         builder: (context, state) => const AdminKidsMissionsScreen(),
-        redirect: (context, state) {
+        redirect: (context, state) async {
           final roleService = RoleAccessService.instance;
+          await ensureRoleProfileWarm(roleService);
           if (!roleService.canAccessAdmin() &&
               !roleService.canManageKidsContent()) {
             return '/home';
@@ -1282,8 +1330,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppConstants.adminStudyGuidesRoute,
         builder: (context, state) => const AdminStudyGuidesScreen(),
-        redirect: (context, state) {
+        redirect: (context, state) async {
           final roleService = RoleAccessService.instance;
+          await ensureRoleProfileWarm(roleService);
           if (!roleService.canAccessAdmin()) {
             return '/home';
           }
@@ -1293,8 +1342,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppConstants.adminChatTagManagementRoute,
         builder: (context, state) => const ChatTagManagementScreen(),
-        redirect: (context, state) {
+        redirect: (context, state) async {
           final roleService = RoleAccessService.instance;
+          await ensureRoleProfileWarm(roleService);
           if (!roleService.canAccessAdmin()) {
             return '/home';
           }
@@ -1323,8 +1373,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppConstants.adminBillboardRoute,
         builder: (context, state) => const AdminBillboardScreen(),
-        redirect: (context, state) {
+        redirect: (context, state) async {
           final roleService = RoleAccessService.instance;
+          await ensureRoleProfileWarm(roleService);
           if (!roleService.canAccessAdmin()) {
             return '/home';
           }

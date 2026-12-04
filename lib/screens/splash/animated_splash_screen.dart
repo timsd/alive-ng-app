@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/offline_bible_service.dart';
 import 'alive_mark_data.dart';
 
@@ -67,7 +68,17 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? const Color(0xFF111827) : const Color(0xFFF7F8F4);
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
         child: Center(
@@ -98,6 +109,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
             },
           ),
         ),
+      ),
       ),
     );
   }

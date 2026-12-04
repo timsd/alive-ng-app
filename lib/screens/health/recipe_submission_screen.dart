@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../utils/error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import '../../services/appwrite_facade.dart';
 
 import '../../config/appwrite_backend_config.dart';
@@ -26,11 +24,34 @@ class RecipeSubmissionScreen extends ConsumerStatefulWidget {
 
 class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
     with SingleTickerProviderStateMixin {
-  final _mealFormKey = GlobalKey<FormBuilderState>();
-  final _remedyFormKey = GlobalKey<FormBuilderState>();
+  final _mealFormKey = GlobalKey<FormState>();
+  final _remedyFormKey = GlobalKey<FormState>();
   late final TablesDB _tables = TablesDB(appwriteClient);
   late TabController _tabController;
   bool _isSubmitting = false;
+
+  // Meal recipe controllers & dropdown state
+  final _mealNameController = TextEditingController();
+  final _mealServingsController = TextEditingController();
+  final _mealIngredientsController = TextEditingController();
+  final _mealInstructionsController = TextEditingController();
+  final _mealBenefitsController = TextEditingController();
+  final _mealCulturalController = TextEditingController();
+  String? _mealCategory;
+  String? _mealDifficulty;
+  String? _mealPrepTime;
+
+  // Remedy recipe controllers & dropdown state
+  final _remedyNameController = TextEditingController();
+  final _remedyIngredientsController = TextEditingController();
+  final _remedyInstructionsController = TextEditingController();
+  final _remedyUsageController = TextEditingController();
+  final _remedyBenefitsController = TextEditingController();
+  final _remedyPrecautionsController = TextEditingController();
+  final _remedySourceController = TextEditingController();
+  String? _remedyCategory;
+  String? _remedyDifficulty;
+  String? _remedyPrepTime;
 
   // Recipe categories
   final List<String> _mealCategories = [
@@ -77,7 +98,52 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _mealNameController.dispose();
+    _mealServingsController.dispose();
+    _mealIngredientsController.dispose();
+    _mealInstructionsController.dispose();
+    _mealBenefitsController.dispose();
+    _mealCulturalController.dispose();
+    _remedyNameController.dispose();
+    _remedyIngredientsController.dispose();
+    _remedyInstructionsController.dispose();
+    _remedyUsageController.dispose();
+    _remedyBenefitsController.dispose();
+    _remedyPrecautionsController.dispose();
+    _remedySourceController.dispose();
     super.dispose();
+  }
+
+  String? _validateText(
+    String? value, {
+    bool requiredField = true,
+    int? minLength,
+    int? maxLength,
+  }) {
+    final trimmed = value?.trim() ?? '';
+    if (requiredField && trimmed.isEmpty) {
+      return 'This field is required';
+    }
+    if (trimmed.isNotEmpty) {
+      if (minLength != null && trimmed.length < minLength) {
+        return 'Must be at least $minLength characters';
+      }
+      if (maxLength != null && trimmed.length > maxLength) {
+        return 'Must be at most $maxLength characters';
+      }
+    }
+    return null;
+  }
+
+  String? _validateIntRange(String? value, {required int min, required int max}) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return 'This field is required';
+    final parsed = int.tryParse(trimmed);
+    if (parsed == null) return 'Please enter a valid whole number';
+    if (parsed < min || parsed > max) {
+      return 'Must be between $min and $max';
+    }
+    return null;
   }
 
   @override
@@ -150,8 +216,8 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildMealRecipeForm(context, translate),
-          _buildRemedyRecipeForm(context, translate),
+          _KeepAliveTab(child: _buildMealRecipeForm(context, translate)),
+          _KeepAliveTab(child: _buildRemedyRecipeForm(context, translate)),
         ],
       ),
     );
@@ -161,14 +227,16 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
       BuildContext context, String Function(String) translate) {
     return SingleChildScrollView(
       padding: context.responsivePadding,
-      child: FormBuilder(
+      child: SafeArea(
+        top: false,
+        child: Form(
         key: _mealFormKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Recipe Name
-            FormBuilderTextField(
-              name: 'name',
+            TextFormField(
+              controller: _mealNameController,
               decoration: InputDecoration(
                 labelText: translate('recipe_name'),
                 hintText: translate('enter_recipe_name'),
@@ -176,11 +244,7 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                   borderRadius: context.responsiveBorderRadius,
                 ),
               ),
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.minLength(3),
-                FormBuilderValidators.maxLength(100),
-              ]),
+              validator: (v) => _validateText(v, minLength: 3, maxLength: 100),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
@@ -188,9 +252,10 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
             // Category
             _buildModernFormDropdown(
-              name: 'category',
+              value: _mealCategory,
               labelText: translate('category'),
               options: _mealCategories,
+              onChanged: (val) => setState(() => _mealCategory = val),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
@@ -198,9 +263,10 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
             // Difficulty Level
             _buildModernFormDropdown(
-              name: 'difficulty',
+              value: _mealDifficulty,
               labelText: translate('difficulty_level'),
               options: _difficultyLevels,
+              onChanged: (val) => setState(() => _mealDifficulty = val),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
@@ -208,17 +274,18 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
             // Preparation Time
             _buildModernFormDropdown(
-              name: 'prep_time',
+              value: _mealPrepTime,
               labelText: translate('preparation_time'),
               options: _preparationTimes,
+              onChanged: (val) => setState(() => _mealPrepTime = val),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Servings
-            FormBuilderTextField(
-              name: 'servings',
+            TextFormField(
+              controller: _mealServingsController,
               decoration: InputDecoration(
                 labelText: translate('servings'),
                 hintText: translate('number_of_servings'),
@@ -227,20 +294,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               keyboardType: TextInputType.number,
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.integer(),
-                FormBuilderValidators.min(1),
-                FormBuilderValidators.max(50),
-              ]),
+              validator: (v) => _validateIntRange(v, min: 1, max: 50),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Ingredients
-            FormBuilderTextField(
-              name: 'ingredients',
+            TextFormField(
+              controller: _mealIngredientsController,
               decoration: InputDecoration(
                 labelText: translate('ingredients'),
                 hintText: translate('list_ingredients_separated_by_lines'),
@@ -249,18 +311,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               maxLines: 8,
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.minLength(10),
-              ]),
+              validator: (v) => _validateText(v, minLength: 10),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Instructions
-            FormBuilderTextField(
-              name: 'instructions',
+            TextFormField(
+              controller: _mealInstructionsController,
               decoration: InputDecoration(
                 labelText: translate('cooking_instructions'),
                 hintText: translate('step_by_step_instructions'),
@@ -269,18 +328,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               maxLines: 10,
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.minLength(20),
-              ]),
+              validator: (v) => _validateText(v, minLength: 20),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Nutritional Benefits
-            FormBuilderTextField(
-              name: 'nutritional_benefits',
+            TextFormField(
+              controller: _mealBenefitsController,
               decoration: InputDecoration(
                 labelText: translate('nutritional_benefits'),
                 hintText: translate('describe_health_benefits'),
@@ -295,8 +351,8 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Cultural Significance
-            FormBuilderTextField(
-              name: 'cultural_significance',
+            TextFormField(
+              controller: _mealCulturalController,
               decoration: InputDecoration(
                 labelText: translate('cultural_significance'),
                 hintText: translate('cultural_or_traditional_importance'),
@@ -318,12 +374,17 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                     ? null
                     : () => _submitMealRecipe(context, translate),
                 child: _isSubmitting
-                    ? const CircularProgressIndicator()
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text(translate('submit_recipe')),
               ),
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -332,14 +393,16 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
       BuildContext context, String Function(String) translate) {
     return SingleChildScrollView(
       padding: context.responsivePadding,
-      child: FormBuilder(
+      child: SafeArea(
+        top: false,
+        child: Form(
         key: _remedyFormKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Remedy Name
-            FormBuilderTextField(
-              name: 'name',
+            TextFormField(
+              controller: _remedyNameController,
               decoration: InputDecoration(
                 labelText: translate('remedy_name'),
                 hintText: translate('enter_remedy_name'),
@@ -347,11 +410,7 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                   borderRadius: context.responsiveBorderRadius,
                 ),
               ),
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.minLength(3),
-                FormBuilderValidators.maxLength(100),
-              ]),
+              validator: (v) => _validateText(v, minLength: 3, maxLength: 100),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
@@ -359,9 +418,10 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
             // Category
             _buildModernFormDropdown(
-              name: 'category',
+              value: _remedyCategory,
               labelText: translate('health_category'),
               options: _remedyCategories,
+              onChanged: (val) => setState(() => _remedyCategory = val),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
@@ -369,9 +429,10 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
             // Difficulty Level
             _buildModernFormDropdown(
-              name: 'difficulty',
+              value: _remedyDifficulty,
               labelText: translate('difficulty_level'),
               options: _difficultyLevels,
+              onChanged: (val) => setState(() => _remedyDifficulty = val),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
@@ -379,17 +440,18 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
             // Preparation Time
             _buildModernFormDropdown(
-              name: 'prep_time',
+              value: _remedyPrepTime,
               labelText: translate('preparation_time'),
               options: _preparationTimes,
+              onChanged: (val) => setState(() => _remedyPrepTime = val),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Ingredients/Materials
-            FormBuilderTextField(
-              name: 'ingredients',
+            TextFormField(
+              controller: _remedyIngredientsController,
               decoration: InputDecoration(
                 labelText: translate('ingredients_materials'),
                 hintText: translate('list_natural_ingredients'),
@@ -398,18 +460,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               maxLines: 6,
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.minLength(10),
-              ]),
+              validator: (v) => _validateText(v, minLength: 10),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Preparation Instructions
-            FormBuilderTextField(
-              name: 'instructions',
+            TextFormField(
+              controller: _remedyInstructionsController,
               decoration: InputDecoration(
                 labelText: translate('preparation_instructions'),
                 hintText: translate('step_by_step_preparation'),
@@ -418,18 +477,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               maxLines: 8,
-              validator: FormBuilderValidators.compose([
-                FormBuilderValidators.required(),
-                FormBuilderValidators.minLength(20),
-              ]),
+              validator: (v) => _validateText(v, minLength: 20),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Usage Instructions
-            FormBuilderTextField(
-              name: 'usage_instructions',
+            TextFormField(
+              controller: _remedyUsageController,
               decoration: InputDecoration(
                 labelText: translate('usage_instructions'),
                 hintText: translate('how_to_use_remedy'),
@@ -438,15 +494,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               maxLines: 4,
-              validator: FormBuilderValidators.required(),
+              validator: (v) => _validateText(v),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Health Benefits
-            FormBuilderTextField(
-              name: 'health_benefits',
+            TextFormField(
+              controller: _remedyBenefitsController,
               decoration: InputDecoration(
                 labelText: translate('health_benefits'),
                 hintText: translate('describe_health_benefits'),
@@ -455,15 +511,15 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                 ),
               ),
               maxLines: 4,
-              validator: FormBuilderValidators.required(),
+              validator: (v) => _validateText(v),
             ),
             SizedBox(
                 height: ResponsiveUtils.getResponsiveValue(
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Precautions
-            FormBuilderTextField(
-              name: 'precautions',
+            TextFormField(
+              controller: _remedyPrecautionsController,
               decoration: InputDecoration(
                 labelText: translate('precautions_warnings'),
                 hintText: translate('safety_precautions'),
@@ -478,8 +534,8 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                     context: context, mobile: 12, tablet: 16, desktop: 20)),
 
             // Traditional Source
-            FormBuilderTextField(
-              name: 'traditional_source',
+            TextFormField(
+              controller: _remedySourceController,
               decoration: InputDecoration(
                 labelText: translate('traditional_source'),
                 hintText: translate('cultural_or_family_source'),
@@ -501,19 +557,24 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
                     ? null
                     : () => _submitRemedyRecipe(context, translate),
                 child: _isSubmitting
-                    ? const CircularProgressIndicator()
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text(translate('submit_remedy')),
               ),
             ),
           ],
         ),
       ),
+      ),
     );
   }
 
   Future<void> _submitMealRecipe(
       BuildContext context, String Function(String) translate) async {
-    if (!(_mealFormKey.currentState?.saveAndValidate() ?? false)) return;
+    if (!(_mealFormKey.currentState?.validate() ?? false)) return;
 
     setState(() {
       _isSubmitting = true;
@@ -525,7 +586,6 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final formData = _mealFormKey.currentState!.value;
       final currentUser = ref.read(currentUserProvider);
 
       if (currentUser == null) {
@@ -534,16 +594,16 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
       // Create meal recipe data
       final recipeData = {
-        'name': formData['name'],
+        'name': _mealNameController.text.trim(),
         'type': 'meal',
-        'category': formData['category'],
-        'difficulty': formData['difficulty'],
-        'prep_time': formData['prep_time'],
-        'servings': int.parse(formData['servings'].toString()),
-        'ingredients': formData['ingredients'],
-        'instructions': formData['instructions'],
-        'nutritional_benefits': formData['nutritional_benefits'],
-        'cultural_significance': formData['cultural_significance'],
+        'category': _mealCategory,
+        'difficulty': _mealDifficulty,
+        'prep_time': _mealPrepTime,
+        'servings': int.parse(_mealServingsController.text.trim()),
+        'ingredients': _mealIngredientsController.text.trim(),
+        'instructions': _mealInstructionsController.text.trim(),
+        'nutritional_benefits': _mealBenefitsController.text.trim(),
+        'cultural_significance': _mealCulturalController.text.trim(),
         'submitted_by': currentUser.uid,
         'submitted_by_email': currentUser.email,
         'status': 'pending_review',
@@ -568,6 +628,17 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
       // Reset form
       _mealFormKey.currentState?.reset();
+      _mealNameController.clear();
+      _mealServingsController.clear();
+      _mealIngredientsController.clear();
+      _mealInstructionsController.clear();
+      _mealBenefitsController.clear();
+      _mealCulturalController.clear();
+      setState(() {
+        _mealCategory = null;
+        _mealDifficulty = null;
+        _mealPrepTime = null;
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -588,7 +659,7 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
   Future<void> _submitRemedyRecipe(
       BuildContext context, String Function(String) translate) async {
-    if (!(_remedyFormKey.currentState?.saveAndValidate() ?? false)) return;
+    if (!(_remedyFormKey.currentState?.validate() ?? false)) return;
 
     setState(() {
       _isSubmitting = true;
@@ -600,7 +671,6 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final formData = _remedyFormKey.currentState!.value;
       final currentUser = ref.read(currentUserProvider);
 
       if (currentUser == null) {
@@ -609,17 +679,17 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
       // Create remedy recipe data
       final recipeData = {
-        'name': formData['name'],
+        'name': _remedyNameController.text.trim(),
         'type': 'natural_remedy',
-        'category': formData['category'],
-        'difficulty': formData['difficulty'],
-        'prep_time': formData['prep_time'],
-        'ingredients': formData['ingredients'],
-        'instructions': formData['instructions'],
-        'usage_instructions': formData['usage_instructions'],
-        'health_benefits': formData['health_benefits'],
-        'precautions': formData['precautions'],
-        'traditional_source': formData['traditional_source'],
+        'category': _remedyCategory,
+        'difficulty': _remedyDifficulty,
+        'prep_time': _remedyPrepTime,
+        'ingredients': _remedyIngredientsController.text.trim(),
+        'instructions': _remedyInstructionsController.text.trim(),
+        'usage_instructions': _remedyUsageController.text.trim(),
+        'health_benefits': _remedyBenefitsController.text.trim(),
+        'precautions': _remedyPrecautionsController.text.trim(),
+        'traditional_source': _remedySourceController.text.trim(),
         'submitted_by': currentUser.uid,
         'submitted_by_email': currentUser.email,
         'status': 'pending_review',
@@ -644,6 +714,18 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
 
       // Reset form
       _remedyFormKey.currentState?.reset();
+      _remedyNameController.clear();
+      _remedyIngredientsController.clear();
+      _remedyInstructionsController.clear();
+      _remedyUsageController.clear();
+      _remedyBenefitsController.clear();
+      _remedyPrecautionsController.clear();
+      _remedySourceController.clear();
+      setState(() {
+        _remedyCategory = null;
+        _remedyDifficulty = null;
+        _remedyPrepTime = null;
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -663,32 +745,48 @@ class _RecipeSubmissionScreenState extends ConsumerState<RecipeSubmissionScreen>
   }
 
   Widget _buildModernFormDropdown({
-    required String name,
+    required String? value,
     required String labelText,
     required List<String> options,
+    required ValueChanged<String?> onChanged,
   }) {
-    return FormBuilderField<String>(
-      name: name,
-      validator: FormBuilderValidators.required(),
-      builder: (field) {
-        return ModernDropdownFormField<String>(
-          value: field.value,
-          decoration: InputDecoration(
-            labelText: labelText,
-            errorText: field.errorText,
-            border: OutlineInputBorder(
-              borderRadius: context.responsiveBorderRadius,
-            ),
-          ),
-          items: options
-              .map((opt) => DropdownMenuItem<String>(
-                    value: opt,
-                    child: Text(opt),
-                  ))
-              .toList(),
-          onChanged: (val) => field.didChange(val),
-        );
-      },
+    return ModernDropdownFormField<String>(
+      value: value,
+      validator: (val) =>
+          (val == null || val.trim().isEmpty) ? 'This field is required' : null,
+      decoration: InputDecoration(
+        labelText: labelText,
+        border: OutlineInputBorder(
+          borderRadius: context.responsiveBorderRadius,
+        ),
+      ),
+      items: options
+          .map((opt) => DropdownMenuItem<String>(
+                value: opt,
+                child: Text(opt),
+              ))
+          .toList(),
+      onChanged: onChanged,
     );
+  }
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  final Widget child;
+  const _KeepAliveTab({required this.child});
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

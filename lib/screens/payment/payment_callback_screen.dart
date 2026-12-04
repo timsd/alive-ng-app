@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/enums.dart' as appwrite_enums;
 import 'package:http/http.dart' as http;
 
 import '../../config/appwrite_backend_config.dart';

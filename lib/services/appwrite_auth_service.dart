@@ -29,10 +29,9 @@ final appwriteAuthServiceProvider = Provider<AppwriteAuthService>((ref) {
 
 /// Tracks the current logged-in Appwrite user.
 final appwriteUserProvider =
-    StateNotifierProvider<AppwriteUserNotifier, models.User?>((ref) {
-  final authService = ref.watch(appwriteAuthServiceProvider);
-  return AppwriteUserNotifier(authService);
-});
+    NotifierProvider<AppwriteUserNotifier, models.User?>(
+  AppwriteUserNotifier.new,
+);
 
 class AppwriteAuthService {
   late final Account _account;
@@ -40,6 +39,24 @@ class AppwriteAuthService {
   late final Teams _teams;
   late final AppwriteProfileService _profileService;
   static models.User? _sharedCurrentUser;
+  static Future<void>? _googleInitFuture;
+
+  static Future<void> _ensureGoogleSignInInitialized() async {
+    final existing = _googleInitFuture;
+    if (existing != null) return existing;
+    final future = GoogleSignIn.instance.initialize(
+      serverClientId: AppwriteBackendConfig.googleWebClientId,
+    );
+    _googleInitFuture = future;
+    try {
+      await future;
+    } catch (_) {
+      if (identical(_googleInitFuture, future)) {
+        _googleInitFuture = null;
+      }
+      rethrow;
+    }
+  }
 
   static const String databaseId = AppwriteBackendConfig.databaseId;
   static const String usersCollectionId =
@@ -128,21 +145,27 @@ class AppwriteAuthService {
       }
 
       bool isExistingAdminRow = false;
+      String currentRole = '';
       try {
         final row = await _tables.getRow(
           databaseId: databaseId,
           tableId: usersCollectionId,
           rowId: userId,
         );
-        final currentRole = (row.data['role'] ?? '').toString().toLowerCase();
-        if (currentRole == 'admin' || currentRole == 'staff') {
+        currentRole = (row.data['role'] ?? '').toString().toLowerCase();
+        if (currentRole == 'admin') {
           isExistingAdminRow = true;
         }
       } catch (_) {}
 
       final isAdmin = isSuperAdmin || isInAdminTeam || isExistingAdminRow;
 
-      if (!isAdmin) return;
+      if (!isAdmin) {
+        if (RoleAccessService.isLeadershipRole(currentRole)) {
+          await RoleAccessService.instance.forceRefreshCache();
+        }
+        return;
+      }
 
       final nowIso = DateTime.now().toIso8601String();
       final adminData = {
@@ -280,7 +303,8 @@ class AppwriteAuthService {
 
     if (!kIsWeb) {
       try {
-        await GoogleSignIn().signOut();
+        await _ensureGoogleSignInInitialized();
+        await GoogleSignIn.instance.signOut();
       } catch (_) {}
     }
 
@@ -435,6 +459,8 @@ class AppwriteAuthService {
   }
 
   Future<void> signInWithGoogle() async {
+    await _clearStaleSessions();
+
     if (kIsWeb) {
       final successUrl = AppwriteBackendConfig.oauthSuccessUrl;
       final failureUrl = AppwriteBackendConfig.oauthFailureUrl;
@@ -449,29 +475,43 @@ class AppwriteAuthService {
     }
 
     // Primary mobile path: 100% Native Google Sign-In (zero browser tabs, zero Appwrite redirect screen)
+    String? nativeIdToken;
     bool nativeSucceeded = false;
     try {
-      final googleSignIn = GoogleSignIn(
-        scopes: const ['email', 'profile'],
-        serverClientId: AppwriteBackendConfig.googleWebClientId,
-      );
+      await _ensureGoogleSignInInitialized();
       // Clear cached Google selection lightly so the account picker lets users switch accounts
       try {
-        await googleSignIn.signOut();
+        await GoogleSignIn.instance.signOut();
       } catch (_) {}
 
-      final googleUser = await googleSignIn.signIn();
-      if (googleUser == null) {
+      final googleUser = await GoogleSignIn.instance.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+
+      final googleAuth = googleUser.authentication;
+      nativeIdToken = googleAuth.idToken;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
         throw Exception('user_canceled');
       }
-
-      final googleAuth = await googleUser.authentication;
-      final idToken = googleAuth.idToken;
-      if (idToken == null || idToken.isEmpty) {
-        throw Exception('Google sign-in did not return an ID token.');
+      debugPrint(
+        'Native Google Sign-In unavailable (${e.code}: ${e.description}); falling back to branded OAuth2 flow...',
+      );
+    } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('user_canceled') ||
+          msg.contains('canceled') ||
+          msg.contains('cancelled')) {
+        rethrow;
       }
+      debugPrint(
+        'Native Google Sign-In unavailable ($e); falling back to branded OAuth2 flow...',
+      );
+    }
 
-      final data = await _exchangeGoogleIdToken(idToken);
+    if (nativeIdToken != null && nativeIdToken.isNotEmpty) {
+      final data = await _exchangeGoogleIdToken(nativeIdToken);
       final userId = data['userId']?.toString() ?? '';
       final secret = data['secret']?.toString() ?? '';
       if (userId.isEmpty || secret.isEmpty) {
@@ -485,16 +525,6 @@ class AppwriteAuthService {
 
       await _account.createSession(userId: userId, secret: secret);
       nativeSucceeded = true;
-    } catch (e) {
-      final msg = e.toString().toLowerCase();
-      if (msg.contains('user_canceled') ||
-          msg.contains('canceled') ||
-          msg.contains('cancelled')) {
-        rethrow;
-      }
-      debugPrint(
-        'Native Google Sign-In unavailable ($e); falling back to branded OAuth2 flow...',
-      );
     }
 
     // Fallback for non-GMS devices (e.g. Huawei) or unconfigured Android SHA-1:
@@ -581,35 +611,49 @@ class AppwriteAuthService {
 }
 
 /// Manages the reactive state of the authenticated Appwrite user.
-class AppwriteUserNotifier extends StateNotifier<models.User?> {
-  final AppwriteAuthService _authService;
+class AppwriteUserNotifier extends Notifier<models.User?> {
+  AppwriteAuthService get _authService => ref.watch(appwriteAuthServiceProvider);
 
-  AppwriteUserNotifier(this._authService) : super(null) {
-    _initUser();
+  @override
+  models.User? build() {
+    Future.microtask(_initUser);
+    return null;
   }
 
   Future<void> _initUser() async {
-    state = await _authService.getCurrentUser();
+    try {
+      final user = await _authService.getCurrentUser();
+      if (ref.mounted) state = user;
+    } catch (e) {
+      debugPrint('AppwriteUserNotifier init skipped: $e');
+    }
   }
 
   Future<void> refresh() async {
-    state = await _authService.getCurrentUser();
+    try {
+      final user = await _authService.getCurrentUser();
+      if (ref.mounted) state = user;
+    } catch (e) {
+      debugPrint('AppwriteUserNotifier refresh skipped: $e');
+    }
   }
 
   Future<void> login(String email, String password) async {
     await _authService.loginWithEmail(email: email, password: password);
-    state = await _authService.getCurrentUser();
+    final user = await _authService.getCurrentUser();
+    if (ref.mounted) state = user;
   }
 
   Future<void> signInWithGoogle() async {
     await _authService.signInWithGoogle();
     if (!kIsWeb) {
-      state = await _authService.getCurrentUser();
+      final user = await _authService.getCurrentUser();
+      if (ref.mounted) state = user;
     }
   }
 
   Future<void> logout() async {
     await _authService.logout();
-    state = null;
+    if (ref.mounted) state = null;
   }
 }

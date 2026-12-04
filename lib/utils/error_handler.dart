@@ -156,6 +156,9 @@ class ErrorHandler {
     if (lower.contains('permission to broadcast') || lower.contains('not authorized to broadcast')) {
       return 'You do not have permission to start a live broadcast from this room.';
     }
+    if (lower.contains('invalid api key') || lower.contains('invalid streaming api')) {
+      return 'Live broadcast service configuration error: invalid streaming API credentials. Please contact the administrator to verify streaming settings.';
+    }
     if (lower.contains('broadcast failed') || lower.contains('egress')) {
       return 'Live broadcast could not be started. Please check streaming settings and try again.';
     }

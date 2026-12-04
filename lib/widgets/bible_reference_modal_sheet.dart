@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import './modern_dropdown.dart';
 import '../utils/app_theme.dart';
@@ -238,7 +239,11 @@ class _BibleReferenceModalSheetState extends State<BibleReferenceModalSheet> {
         top: 12,
         left: 20,
         right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        bottom: math.max(
+              MediaQuery.of(context).viewInsets.bottom,
+              MediaQuery.of(context).viewPadding.bottom,
+            ) +
+            24,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

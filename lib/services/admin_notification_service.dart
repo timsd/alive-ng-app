@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'always_on_api_client.dart';
 import '../utils/logger.dart';
 import '../models/app_models.dart';

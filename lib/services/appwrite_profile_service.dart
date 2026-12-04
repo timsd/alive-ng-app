@@ -10,7 +10,6 @@ import 'appwrite_client.dart';
 import '../models/app_models.dart';
 import '../models/leadership_models.dart' show RoleHistoryRecord;
 import '../utils/appwrite_upsert_helper.dart';
-import 'appwrite_client.dart';
 import 'auth_service.dart';
 import 'channel_membership_sync_service.dart';
 import 'chapter_service.dart';

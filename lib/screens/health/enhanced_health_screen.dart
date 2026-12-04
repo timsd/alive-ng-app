@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../utils/error_handler.dart';
 import '../../services/health_content_service.dart';
@@ -880,7 +881,10 @@ class _EnhancedHealthScreenState extends ConsumerState<EnhancedHealthScreen>
               builder: (_, scrollController) {
                 return Padding(
                   padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                    bottom: math.max(
+                      MediaQuery.of(ctx).viewInsets.bottom,
+                      MediaQuery.of(ctx).viewPadding.bottom,
+                    ),
                   ),
                   child: Column(
                     children: [

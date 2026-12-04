@@ -1636,6 +1636,10 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
         );
       } else if (checkoutInitialized) {
         if (!rootCtx.mounted) return;
+        final pendingRef = (paymentResult['reference'] as String?)?.trim();
+        final resolvedRef = (pendingRef != null && pendingRef.isNotEmpty)
+            ? pendingRef
+            : donation.id;
         showDialog(
           context: rootCtx,
           builder: (ctx) {
@@ -1645,13 +1649,24 @@ class _DonationScreenState extends ConsumerState<DonationScreen>
             return AlertDialog(
               title: Text(context.l10n.checkout_started),
               content: Text(
-                'Your donation for $donationLabel has been initialized. Complete the payment to receive your confirmation email and recorded receipt.',
+                'Your donation for $donationLabel has been initialized. Complete the payment in your browser, then tap "Verify Payment" to view your confirmation and receipt.',
                 style: dialogTheme.textTheme.bodyMedium,
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('OK'),
+                  child: const Text('Later'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    if (rootCtx.mounted) {
+                      rootCtx.push(
+                        '${AppConstants.paymentCallbackRoute}?reference=${Uri.encodeComponent(resolvedRef)}',
+                      );
+                    }
+                  },
+                  child: const Text('Verify Payment'),
                 ),
               ],
             );

@@ -10,12 +10,12 @@ import 'screens/conference/components/meeting_pip_overlay.dart';
 import 'widgets/biometric_lock_overlay.dart';
 import 'utils/app_router.dart';
 import 'utils/app_theme.dart';
+import 'utils/responsive_utils.dart';
 import 'package:go_router/go_router.dart';
 import 'constants/app_constants.dart';
 import 'providers/auth_provider.dart';
 import 'providers/appwrite_auth_provider.dart';
 import 'services/role_access_service.dart';
-import 'utils/responsive_utils.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'services/in_app_update_service.dart';
 import 'dart:async';
@@ -287,13 +287,24 @@ class _AliveAppState extends ConsumerState<AliveApp>
       routeInformationProvider: router.routeInformationProvider,
       backButtonDispatcher: _SafeBackButtonDispatcher(router),
       builder: (context, child) {
-        return Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            const MeetingFloatingOverlay(),
-            const MeetingPipOverlay(),
-            const BiometricLockOverlay(),
-          ],
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              const MeetingFloatingOverlay(),
+              const MeetingPipOverlay(),
+              const BiometricLockOverlay(),
+            ],
+          ),
         );
       },
     );
@@ -516,6 +527,7 @@ class MainNavigationScreen extends ConsumerWidget {
       elevation: 0,
       builder: (sheetContext) => SafeArea(
         top: true,
+        bottom: false,
         child: Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(

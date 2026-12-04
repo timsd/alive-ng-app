@@ -18,7 +18,6 @@ class AppwritePushService {
   late final Account _account = Account(appwriteClient);
   late final TablesDB _tables = TablesDB(appwriteClient);
   late final Messaging _messaging = Messaging(appwriteClient);
-  late final Functions _functions = Functions(appwriteClient);
   final Logger _logger = Logger('AppwritePushService');
 
   // Hybrid Push fallback: native Appwrite Push (MQTT) for non-GMS / Huawei devices
@@ -415,7 +414,11 @@ class AppwritePushService {
       if (!isAdmin) {
         final profile = await AuthService.instance.getCurrentUserProfile();
         final role = profile?.role.toLowerCase().trim() ?? '';
-        if (role == 'admin' || role == 'super_admin') {
+        if (role == 'admin' ||
+            role == 'super_admin' ||
+            role == 'coordinator' ||
+            role == 'treasurer' ||
+            role == 'president') {
           isAdmin = true;
         }
       }

@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_models.dart';
 import '../utils/logger.dart';
@@ -21,6 +24,11 @@ class RoleAccessService {
   UserProfile? _cachedUserProfile;
   DateTime? _cacheTimestamp;
   Future<UserProfile?>? _refreshInFlight;
+  String? _offlineUserId;
+  String? _offlineUserEmail;
+
+  static const String _persistedProfileCacheKey =
+      'role_access_cached_profile_v1';
 
   final StreamController<UserProfile> _roleChangeController =
       StreamController<UserProfile>.broadcast();
@@ -28,13 +36,77 @@ class RoleAccessService {
   /// Reactive stream that broadcasts whenever a user's role or profile is promoted/demoted/updated.
   Stream<UserProfile> get onRoleChanged => _roleChangeController.stream;
 
+  Future<void> _persistProfileCache(UserProfile profile) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _persistedProfileCacheKey,
+        jsonEncode(profile.toJson()),
+      );
+    } catch (_) {}
+  }
+
+  /// Restores cached role metadata for [userId] from local storage when offline
+  /// or during cold start before the network profile request finishes.
+  Future<UserProfile?> restoreCachedProfileForUser(
+    String userId, {
+    String? email,
+  }) async {
+    _offlineUserId = userId;
+    if (email != null && email.trim().isNotEmpty) {
+      _offlineUserEmail = email.trim();
+    }
+    if (_cachedUserProfile != null && _cachedUserProfile!.id == userId) {
+      return _cachedUserProfile;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_persistedProfileCacheKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic> && decoded['id'] == userId) {
+          final profile = UserProfile.fromJson(decoded);
+          _cachedUserProfile = profile;
+          _cacheTimestamp = DateTime.now();
+          _offlineUserEmail ??= profile.email;
+          return profile;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// Proactively notifies the app that a user's role has updated, invalidating caches
   /// and pushing the new state without requiring force refresh or re-login.
   void notifyRoleChanged(UserProfile updatedProfile) {
     _cachedUserProfile = updatedProfile;
     _cacheTimestamp = DateTime.now();
+    _offlineUserId = updatedProfile.id;
+    _offlineUserEmail = updatedProfile.email;
+    unawaited(_persistProfileCache(updatedProfile));
     _roleChangeController.add(updatedProfile);
     AppwritePushService.instance.subscribeAdminTopicsIfEligible();
+  }
+
+  static bool isLeadershipRole(String? role) {
+    final normalized = (role ?? '').trim().toLowerCase().replaceAll('-', '_');
+    if (normalized.isEmpty) return false;
+    const leadershipRoles = {
+      'coordinator',
+      'chapter_leader',
+      'leader',
+      'director',
+      'executive',
+      'president',
+      'bod',
+      'trustee',
+      'dietist',
+      'kids_lead',
+      'amtc_team',
+      'admin',
+      'super_admin',
+    };
+    return leadershipRoles.contains(normalized);
   }
 
   /// User roles in hierarchical order (lowest to highest privilege)
@@ -66,9 +138,11 @@ class RoleAccessService {
   /// Get current user's role
   String? getCurrentUserRole() {
     final user = _authService.currentUser;
-    if (user == null) return null;
+    final activeEmail =
+        user?.email ?? (_offlineUserId != null ? _offlineUserEmail : null);
+    if (user == null && _offlineUserId == null) return null;
 
-    if (AppwriteBackendConfig.isSuperAdminEmail(user.email)) {
+    if (AppwriteBackendConfig.isSuperAdminEmail(activeEmail)) {
       return 'super_admin';
     }
 
@@ -136,6 +210,9 @@ class RoleAccessService {
   void updateCachedUserProfile(UserProfile profile) {
     _cachedUserProfile = profile;
     _cacheTimestamp = DateTime.now();
+    _offlineUserId = profile.id;
+    _offlineUserEmail = profile.email;
+    unawaited(_persistProfileCache(profile));
   }
 
   /// Refresh user profile cache (deduplicated across concurrent callers)
@@ -154,11 +231,21 @@ class RoleAccessService {
         if (profile != null) {
           _cachedUserProfile = profile;
           _cacheTimestamp = DateTime.now();
+          _offlineUserId = profile.id;
+          _offlineUserEmail = profile.email;
+          unawaited(_persistProfileCache(profile));
         }
         return profile;
       } catch (e) {
         _logger.error('Failed to get current user profile: $e');
-        return _cachedUserProfile;
+        if (_cachedUserProfile != null) return _cachedUserProfile;
+        if (_offlineUserId != null) {
+          return restoreCachedProfileForUser(
+            _offlineUserId!,
+            email: _offlineUserEmail,
+          );
+        }
+        return null;
       }
     }();
 
@@ -204,7 +291,9 @@ class RoleAccessService {
     final normalized = _normalizeRole(role);
     if (normalized == 'super_admin') return true;
     final user = _authService.currentUser;
-    return AppwriteBackendConfig.isSuperAdminEmail(user?.email);
+    return AppwriteBackendConfig.isSuperAdminEmail(
+      user?.email ?? (_offlineUserId != null ? _offlineUserEmail : null),
+    );
   }
 
   /// Check if user can access admin features
@@ -624,15 +713,32 @@ class RoleAccessService {
     _cachedUserProfile = null;
     _cacheTimestamp = null;
     _refreshInFlight = null;
+    _offlineUserId = null;
+    _offlineUserEmail = null;
+    unawaited(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_persistedProfileCacheKey);
+      } catch (_) {}
+    }());
   }
 
   /// Force refresh the user profile cache
   /// Call this when you need immediate fresh data (e.g., after admin approval)
   Future<UserProfile?> forceRefreshCache() async {
-    clearCache();
+    final prevOfflineId = _offlineUserId;
+    final prevOfflineEmail = _offlineUserEmail;
+    _cachedUserProfile = null;
+    _cacheTimestamp = null;
+    _refreshInFlight = null;
     _cachedUserProfile = await _authService.getCurrentUserProfile();
     if (_cachedUserProfile != null) {
       _cacheTimestamp = DateTime.now();
+      _offlineUserId = _cachedUserProfile!.id;
+      _offlineUserEmail = _cachedUserProfile!.email;
+      unawaited(_persistProfileCache(_cachedUserProfile!));
+    } else if (prevOfflineId != null) {
+      await restoreCachedProfileForUser(prevOfflineId, email: prevOfflineEmail);
     }
     return _cachedUserProfile;
   }

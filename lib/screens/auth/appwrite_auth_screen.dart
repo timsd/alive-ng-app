@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../widgets/modern_dropdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -319,7 +320,18 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
       );
     });
 
-    return Scaffold(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarIconBrightness:
+          isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -430,6 +442,7 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             );
           },
         ),
+      ),
       ),
     );
   }
@@ -1824,9 +1837,31 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
     // Enable guest mode instead of anonymous sign-in
     ref.read(isGuestModeProvider.notifier).state = true;
     unawaited(OfflineBibleService().prewarmBundle());
-    if (mounted) {
-      context.go(consumePostAuthRedirectOrHome('/home'));
-    }
+    if (!mounted) return;
+    final candidate = consumePostAuthRedirectOrHome('/home');
+    final targetPath = Uri.tryParse(candidate)?.path ?? candidate;
+    const protectedPrefixes = [
+      '/admin',
+      '/role-management',
+      '/board',
+      '/bod',
+      '/user-archive',
+      '/leadership',
+      '/meeting-file-sharing',
+      '/scribe',
+      '/profile',
+      '/chapters',
+      '/chat',
+      '/notifications',
+      '/settings',
+      '/discipleship',
+      '/amtc',
+      '/recipe-submission',
+    ];
+    final isProtected = protectedPrefixes.any(
+      (p) => targetPath == p || targetPath.startsWith('$p/'),
+    );
+    context.go(isProtected ? '/home' : candidate);
   }
 
   void _showForgotPasswordDialog(

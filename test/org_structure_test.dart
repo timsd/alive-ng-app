@@ -39,18 +39,23 @@ void main() {
       );
     });
 
-    test('the remaining trustees each hold the trustee office alone', () {
-      for (final name in ['Okey Elechi', 'Imoh Imeh', 'Nancy Elechi']) {
+    test('trustees and BOD members hold their mapped board offices', () {
+      final imoh = leadershipPeople.firstWhere((p) => p.name == 'Imoh Imeh');
+      expect(imoh.isTrustee, isTrue);
+      expect(imoh.isBodMember, isTrue);
+      expect(imoh.offices.map((o) => o.id), containsAll(<String>['bod', 'trustee']));
+
+      for (final name in ['Okechukwu Elechi', 'Nancy Elechi']) {
         final person = leadershipPeople.firstWhere((p) => p.name == name);
-        expect(person.offices.length, 1);
-        expect(person.offices.single.id, 'trustee');
+        expect(person.isBodMember, isTrue);
+        expect(person.offices.single.id, 'bod');
       }
     });
 
-    test('trustees are flagged restricted, other officers are not', () {
+    test('trustee-only leaders are flagged restricted, public officers are not', () {
       expect(
         leadershipPeople
-            .where((p) => p.name == 'Okey Elechi')
+            .where((p) => p.name == 'Jerry Kwarba')
             .single
             .isRestricted,
         isTrue,

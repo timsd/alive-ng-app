@@ -6,19 +6,24 @@ import '../config/appwrite_backend_config.dart';
 import '../services/appwrite_client.dart';
 import '../models/podcast_models.dart';
 
-class PodcastNotifier extends StateNotifier<List<Podcast>> {
-  final TablesDB _tables;
+class PodcastNotifier extends Notifier<List<Podcast>> {
+  final TablesDB _tables = TablesDB(appwriteClient);
   static const String _cacheKey = 'podcast_list_cache_v1';
   static const String _episodesCachePrefix = 'podcast_episodes_cache_v1_';
   static const Duration _networkTimeout = Duration(seconds: 12);
+  int _loadGeneration = 0;
 
-  PodcastNotifier(this._tables) : super([]) {
-    loadPodcasts();
+  @override
+  List<Podcast> build() {
+    Future.microtask(loadPodcasts);
+    return const [];
   }
 
   Future<void> loadPodcasts() async {
+    final gen = ++_loadGeneration;
     if (state.isEmpty) {
-      await _loadFromCache();
+      await _loadFromCache(expectedGeneration: gen);
+      if (!ref.mounted || gen != _loadGeneration) return;
     }
     try {
       final response = await _tables
@@ -28,21 +33,28 @@ class PodcastNotifier extends StateNotifier<List<Podcast>> {
             queries: [Query.orderDesc('created_at'), Query.limit(250)],
           )
           .timeout(_networkTimeout);
+      if (!ref.mounted || gen != _loadGeneration) return;
       final podcasts = response.rows
           .map((row) => Podcast.fromJson({...row.data, 'id': row.$id}))
           .toList();
       state = podcasts;
       await _saveToCache(podcasts);
     } catch (e) {
+      if (!ref.mounted || gen != _loadGeneration) return;
       if (state.isEmpty) {
-        await _loadFromCache();
+        await _loadFromCache(expectedGeneration: gen);
       }
     }
   }
 
-  Future<void> _loadFromCache() async {
+  Future<void> _loadFromCache({int? expectedGeneration}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
+      if (expectedGeneration != null && expectedGeneration != _loadGeneration) {
+        return;
+      }
+      if (state.isNotEmpty) return;
       final raw = prefs.getString(_cacheKey);
       if (raw == null || raw.isEmpty) return;
       final decoded = jsonDecode(raw) as List<dynamic>;
@@ -111,10 +123,9 @@ class PodcastNotifier extends StateNotifier<List<Podcast>> {
   }
 }
 
-final podcastProvider =
-    StateNotifierProvider<PodcastNotifier, List<Podcast>>((ref) {
-  return PodcastNotifier(TablesDB(appwriteClient));
-});
+final podcastProvider = NotifierProvider<PodcastNotifier, List<Podcast>>(
+  PodcastNotifier.new,
+);
 
 final podcastEpisodesProvider =
     FutureProvider.family<List<PodcastEpisode>, String>(

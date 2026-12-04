@@ -5,9 +5,11 @@ import '../constants/app_constants.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/localization_compat.dart';
 
-class LocaleNotifier extends StateNotifier<Locale> {
+class LocaleNotifier extends Notifier<Locale> {
   static Locale _initialLocale = const Locale('en');
-  LocaleNotifier() : super(_initialLocale);
+
+  @override
+  Locale build() => _initialLocale;
 
   static Future<void> loadSavedLocale() async {
     try {
@@ -35,8 +37,8 @@ class LocaleNotifier extends StateNotifier<Locale> {
   }
 }
 
-final localeProvider = StateNotifierProvider<LocaleNotifier, Locale>(
-  (ref) => LocaleNotifier(),
+final localeProvider = NotifierProvider<LocaleNotifier, Locale>(
+  LocaleNotifier.new,
 );
 
 final appLocalizationsProvider = Provider<AppLocalizations>((ref) {

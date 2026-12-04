@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/donation_models.dart';
+import '../../services/auth_service.dart';
 import '../../services/donation_service.dart';
 import '../../services/payment_service.dart';
 import '../../utils/error_handler.dart';
@@ -26,11 +27,16 @@ class _DonationDialogState extends State<DonationDialog> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _notesController = TextEditingController();
+  final _guestNameController = TextEditingController();
+  final _guestEmailController = TextEditingController();
 
   bool _isProcessing = false;
   double _donationAmount = 0.0;
   String _selectedCurrency = 'NGN'; // NGN (Naira) or USD (Dollar)
   String? _errorMessage;
+  String? _pendingReference;
+
+  bool get _isGuest => AuthService.instance.currentUser == null;
 
   @override
   void initState() {
@@ -46,6 +52,8 @@ class _DonationDialogState extends State<DonationDialog> {
   void dispose() {
     _amountController.dispose();
     _notesController.dispose();
+    _guestNameController.dispose();
+    _guestEmailController.dispose();
     super.dispose();
   }
 
@@ -116,6 +124,8 @@ class _DonationDialogState extends State<DonationDialog> {
         paymentMethod: PaymentMethod.paystack,
         materialId: widget.material.id,
         materialTitle: widget.material.title,
+        guestName: _isGuest ? _guestNameController.text.trim() : null,
+        guestEmail: _isGuest ? _guestEmailController.text.trim() : null,
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
@@ -153,19 +163,16 @@ class _DonationDialogState extends State<DonationDialog> {
         throw Exception(paymentResult['message'] ?? 'Payment failed');
       }
 
-      // If checkout was only initialized (redirect/external browser), do NOT
-      // unlock or record the download yet — wait for verified completion.
+      // If checkout was only initialized (redirect/external browser), let donor
+      // complete checkout and verify right inside this dialog so their tract unlocks immediately.
       if (paymentResult['success'] != true) {
+        final ref = (paymentResult['reference'] as String?)?.trim();
         if (mounted) {
-          Navigator.of(context).pop(false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Checkout opened for $symbol${_donationAmount.toStringAsFixed(2)}. Your tract will unlock automatically once payment is confirmed.',
-              ),
-              duration: const Duration(seconds: 5),
-            ),
-          );
+          setState(() {
+            _isProcessing = false;
+            _pendingReference =
+                (ref != null && ref.isNotEmpty) ? ref : donation.id;
+          });
         }
         return;
       }
@@ -196,9 +203,65 @@ class _DonationDialogState extends State<DonationDialog> {
         e,
         'Payment could not be completed. Please check your internet connection and try again.',
       );
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _errorMessage = cleanMsg;
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyPendingPayment(String symbol) async {
+    final pendingRef = _pendingReference?.trim();
+    if (pendingRef == null || pendingRef.isEmpty) return;
+
+    setState(() {
+      _isProcessing = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final result =
+          await _donationService.verifyPaystackTransaction(pendingRef);
+      if (!mounted) return;
+
+      if (result['success'] == true) {
+        await _donationService.recordDownload(
+          widget.material.id,
+          widget.material.title,
+          pendingRef,
+          _donationAmount,
+        );
+
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        final successBg = Theme.of(context).colorScheme.tertiary;
+        Navigator.of(context).pop(true);
+        messenger?.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Thank you for your generous gift of $symbol${_donationAmount.toStringAsFixed(2)}! ${widget.material.title} is now in your Downloaded area.',
+            ),
+            backgroundColor: successBg,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      } else {
+        setState(() {
+          _isProcessing = false;
+          _errorMessage = result['message']?.toString() ??
+              'Payment not confirmed yet. Complete checkout in your browser, then tap "Verify Now" again.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isProcessing = false;
-        _errorMessage = cleanMsg;
+        _errorMessage = ErrorHandler.getUserFriendlyMessage(
+          e,
+          'Could not verify payment. Please try again.',
+        );
       });
     }
   }
@@ -625,6 +688,45 @@ class _DonationDialogState extends State<DonationDialog> {
                   ),
                 ),
 
+                if (_isGuest) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _guestNameController,
+                    decoration: InputDecoration(
+                      labelText: 'Full Name (for receipt)',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (_isGuest && (value == null || value.trim().isEmpty)) {
+                        return 'Please enter your name';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _guestEmailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: 'Email Address (for receipt)',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (_isGuest) {
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty || !email.contains('@')) {
+                          return 'Please enter a valid email address';
+                        }
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+
                 if (_errorMessage != null) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -678,7 +780,25 @@ class _DonationDialogState extends State<DonationDialog> {
                 ] else
                   const SizedBox(height: 20),
 
-                // 5. Action Buttons (Cancel and prominent Pay button)
+                if (_pendingReference != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
+                          .withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Checkout opened in your browser. After completing payment, tap "Verify Payment" below to unlock "${widget.material.title}".',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+
+                // 5. Action Buttons (Cancel and prominent Pay / Verify button)
                 Row(
                   children: [
                     Expanded(
@@ -700,9 +820,12 @@ class _DonationDialogState extends State<DonationDialog> {
                     Expanded(
                       flex: 2,
                       child: FilledButton.icon(
-                        onPressed: _isProcessing || !_isValidAmount
+                        onPressed: _isProcessing ||
+                                (_pendingReference == null && !_isValidAmount)
                             ? null
-                            : _processDonation,
+                            : (_pendingReference != null
+                                ? () => _verifyPendingPayment(symbol)
+                                : _processDonation),
                         icon: _isProcessing
                             ? const SizedBox(
                                 height: 18,
@@ -712,11 +835,18 @@ class _DonationDialogState extends State<DonationDialog> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Icon(Icons.payment_rounded, size: 18),
+                            : Icon(
+                                _pendingReference != null
+                                    ? Icons.verified_rounded
+                                    : Icons.payment_rounded,
+                                size: 18,
+                              ),
                         label: Text(
                           _isProcessing
                               ? 'Processing...'
-                              : 'Pay $symbol${_donationAmount.toStringAsFixed(2)}',
+                              : (_pendingReference != null
+                                  ? 'I\'ve Paid — Verify Now'
+                                  : 'Pay $symbol${_donationAmount.toStringAsFixed(2)}'),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         style: FilledButton.styleFrom(

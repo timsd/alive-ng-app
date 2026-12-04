@@ -750,7 +750,7 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
       // zero reason to stall server connection while waiting on OS dialogs).
       final permissionFuture = MediaPermissionService.requestMediaPermissions()
           .timeout(const Duration(seconds: 6))
-          .catchError((_) {});
+          .catchError((_) => false);
 
       await gateway.executionAndJoin(
         roomName: roomSlug,

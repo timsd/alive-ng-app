@@ -25,14 +25,13 @@ final prayerRequestsProvider = FutureProvider<List<PrayerRequest>>((ref) async {
 
 // Provider for creating prayer requests
 final createPrayerRequestProvider =
-    StateNotifierProvider<CreatePrayerRequestNotifier, AsyncValue<void>>((ref) {
-  return CreatePrayerRequestNotifier(ref);
-});
+    NotifierProvider<CreatePrayerRequestNotifier, AsyncValue<void>>(
+  CreatePrayerRequestNotifier.new,
+);
 
-class CreatePrayerRequestNotifier extends StateNotifier<AsyncValue<void>> {
-  final Ref ref;
-
-  CreatePrayerRequestNotifier(this.ref) : super(const AsyncValue.data(null));
+class CreatePrayerRequestNotifier extends Notifier<AsyncValue<void>> {
+  @override
+  AsyncValue<void> build() => const AsyncValue.data(null);
 
   Future<void> createRequest(
     String title,
@@ -61,10 +60,11 @@ class CreatePrayerRequestNotifier extends StateNotifier<AsyncValue<void>> {
 
       await PrayerRequestsService.instance.createPrayerRequest(prayerRequest);
 
+      if (!ref.mounted) return;
       state = const AsyncValue.data(null);
       ref.invalidate(prayerRequestsProvider);
     } catch (error, stackTrace) {
-      state = AsyncValue.error(error, stackTrace);
+      if (ref.mounted) state = AsyncValue.error(error, stackTrace);
     }
   }
 }

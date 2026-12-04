@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../models/discipleship_models.dart';
@@ -821,7 +823,12 @@ class _OfficerFormSheetState extends State<_OfficerFormSheet> {
         : _suggestedCoordinatorTitles;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: math.max(
+          mediaQuery.viewInsets.bottom,
+          mediaQuery.viewPadding.bottom,
+        ),
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,

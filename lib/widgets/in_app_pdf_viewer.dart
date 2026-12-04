@@ -113,6 +113,8 @@ class _InAppPdfViewerScreenState extends State<InAppPdfViewerScreen> {
       _errorMessage = null;
       if (forceRefresh) {
         _bytes = null;
+        _totalPages = 0;
+        _currentPage = 1;
         _reloadGeneration++;
       }
     });
@@ -311,11 +313,60 @@ class _InAppPdfViewerScreenState extends State<InAppPdfViewerScreen> {
               controller: _pdfController,
               params: PdfViewerParams(
                 backgroundColor: theme.scaffoldBackgroundColor,
+                layoutStrategy: const SequentialPagesLayout(
+                  margin: 8.0,
+                  spacing: 8.0,
+                ),
                 sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
                   maxScale: 6.0,
                   minScale: 0.5,
+                  useAlternativeFitScaleAsMinScale: false,
                 ),
-                margin: 8.0,
+                loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
+                    Center(
+                  child: CircularProgressIndicator(
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                  ),
+                ),
+                errorBannerBuilder: (context, error, stackTrace, documentRef) =>
+                    Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 56,
+                          color: colorScheme.error,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Document View Error',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          ErrorHandler.getUserFriendlyMessage(error),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          onPressed: () =>
+                              _loadDocumentBytes(forceRefresh: true),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 onViewerReady: (document, controller) {
                   if (mounted) {
                     setState(() {
@@ -345,50 +396,75 @@ class _InAppPdfViewerScreenState extends State<InAppPdfViewerScreen> {
         ],
       ),
       bottomNavigationBar: _bytes != null && _totalPages > 0
-          ? SafeArea(
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  border: Border(
-                    top: BorderSide(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                    ),
+          ? Container(
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.zoom_out_rounded, size: 20),
-                      tooltip: 'Zoom Out',
-                      onPressed: () {
-                        _pdfController.zoomDown();
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.fit_screen_rounded, size: 20),
-                      tooltip: 'Fit to Width',
-                      onPressed: () {
-                        final m = _pdfController.calcMatrixFitWidthForPage(
-                          pageNumber: _currentPage,
-                        );
-                        if (m != null) {
-                          _pdfController.goTo(m);
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.zoom_in_rounded, size: 20),
-                      tooltip: 'Zoom In',
-                      onPressed: () {
-                        _pdfController.zoomUp();
-                      },
-                    ),
-                  ],
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: 48,
+                  child: AnimatedBuilder(
+                    animation: _pdfController,
+                    builder: (context, _) {
+                      final isReady = _pdfController.isReady;
+                      final zoom = isReady ? _pdfController.currentZoom : 1.0;
+                      final canZoomOut =
+                          isReady && zoom > _pdfController.minScale + 0.01;
+                      final canZoomIn = isReady && zoom < 6.0 - 0.01;
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.zoom_out_rounded, size: 20),
+                            tooltip: 'Zoom Out',
+                            onPressed: canZoomOut
+                                ? () {
+                                    if (!_pdfController.isReady) return;
+                                    _pdfController.zoomDown();
+                                  }
+                                : null,
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon:
+                                const Icon(Icons.fit_screen_rounded, size: 20),
+                            tooltip: 'Fit to Width',
+                            onPressed: isReady
+                                ? () {
+                                    if (!_pdfController.isReady) return;
+                                    final safePage =
+                                        _currentPage.clamp(1, _totalPages);
+                                    final m = _pdfController
+                                        .calcMatrixFitWidthForPage(
+                                      pageNumber: safePage,
+                                    );
+                                    if (m != null) {
+                                      _pdfController.goTo(m);
+                                    }
+                                  }
+                                : null,
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.zoom_in_rounded, size: 20),
+                            tooltip: 'Zoom In',
+                            onPressed: canZoomIn
+                                ? () {
+                                    if (!_pdfController.isReady) return;
+                                    _pdfController.zoomUp();
+                                  }
+                                : null,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             )

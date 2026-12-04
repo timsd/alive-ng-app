@@ -24,10 +24,9 @@ import 'components/verse_analysis_card.dart';
 import '../../l10n/l10n_extensions.dart';
 
 // Game State Provider
-final bibleGameProvider =
-    StateNotifierProvider<BibleGameNotifier, BibleGameState>((ref) {
-  return BibleGameNotifier();
-});
+final bibleGameProvider = NotifierProvider<BibleGameNotifier, BibleGameState>(
+  BibleGameNotifier.new,
+);
 
 class BibleGameState {
   final BibleVerse? currentVerse;
@@ -151,9 +150,11 @@ enum GameMode {
   multipleChoice,
 }
 
-class BibleGameNotifier extends StateNotifier<BibleGameState> {
-  BibleGameNotifier() : super(BibleGameState()) {
-    _initializeAndLoad();
+class BibleGameNotifier extends Notifier<BibleGameState> {
+  @override
+  BibleGameState build() {
+    Future.microtask(_initializeAndLoad);
+    return BibleGameState();
   }
 
   final Random _random = Random();
@@ -176,8 +177,9 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   }
 
   Future<void> _initializeAndLoad() async {
+    final gen = _verseGeneration;
     await BibleGamePreferencesService.instance.ensureLoaded();
-    if (!mounted) return;
+    if (!ref.mounted || gen != _verseGeneration) return;
     state = state.copyWith(
       gameSettings: BibleGamePreferencesService.instance.settings,
     );
@@ -224,7 +226,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
 
   /// Jump directly to practicing a specific passage from My Verse Pack.
   Future<void> practiceSpecificPassage(VersePackEntry entry) async {
-    _verseGeneration++;
+    final gen = ++_verseGeneration;
     state = state.copyWith(
       clearCurrentVerse: true,
       clearSelectedChoiceIndex: true,
@@ -232,7 +234,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
     );
     final resolved = await BibleGamePreferencesService.instance
         .resolveEntryToBibleVerse(entry, preferredVersion: state.selectedVersion);
-    if (!mounted) return;
+    if (!ref.mounted || gen != _verseGeneration) return;
     if (resolved == null) {
       await loadNewVerse();
       return;
@@ -325,7 +327,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
 
   Future<void> loadNewVerse() async {
     // Invalidate any in-flight delayed callbacks tied to the previous verse.
-    _verseGeneration++;
+    final gen = ++_verseGeneration;
 
     final activeMode = state.gameMode;
     final previousReference = state.currentVerse?.reference;
@@ -369,7 +371,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
           preferredVersion: state.selectedVersion,
         );
       }
-      if (!mounted) return;
+      if (!ref.mounted || gen != _verseGeneration) return;
     }
 
     // 2. Default ALIVE Corpus (or resilient fallback if custom pool was empty)
@@ -400,7 +402,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
           : BibleSource.instance.randomVerse(excludeGenealogy: true);
     }
 
-    if (verse == null || !mounted) return;
+    if (verse == null || !ref.mounted || gen != _verseGeneration) return;
     _applyLoadedVerse(verse, gameMode: activeMode);
   }
 
@@ -537,6 +539,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
         newCompleted.length,
       ));
 
+      final generation = _verseGeneration;
       unawaited(
         BibleGamePreferencesService.instance
             .recordVerseCompletion(
@@ -547,7 +550,9 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
           currentScore: newScore,
         )
             .then((unlocked) {
-          if (unlocked.isNotEmpty && mounted) {
+          if (unlocked.isNotEmpty &&
+              ref.mounted &&
+              generation == _verseGeneration) {
             state = state.copyWith(newlyUnlockedAchievementIds: unlocked);
           }
         }),
@@ -565,9 +570,8 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
         showHintButton: false,
       );
 
-      final generation = _verseGeneration;
       Future.delayed(const Duration(milliseconds: 1120), () {
-        if (generation != _verseGeneration || !mounted) return;
+        if (generation != _verseGeneration || !ref.mounted) return;
         state = state.copyWith(showStarAnimation: false, userInput: '');
         loadNewVerse();
       });
@@ -586,6 +590,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
   }
 
   void restartGame() {
+    _verseGeneration++;
     _modeVerses.clear();
     state = BibleGameState(
       selectedVersion: state.selectedVersion,
@@ -653,7 +658,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
           currentScore: newScore,
         )
             .then((unlocked) {
-          if (unlocked.isNotEmpty && mounted) {
+          if (unlocked.isNotEmpty && ref.mounted) {
             state = state.copyWith(newlyUnlockedAchievementIds: unlocked);
           }
         }),
@@ -677,7 +682,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
       // and tap Continue themselves to move to the next verse.
       final generation = _verseGeneration;
       Future.delayed(const Duration(milliseconds: 1120), () {
-        if (generation != _verseGeneration || !mounted) return;
+        if (generation != _verseGeneration || !ref.mounted) return;
         state = state.copyWith(showStarAnimation: false);
       });
     } else {
@@ -830,7 +835,7 @@ class BibleGameNotifier extends StateNotifier<BibleGameState> {
       final generation = _verseGeneration;
       Future.delayed(const Duration(milliseconds: 1050), () {
         // Skip if the verse changed or the notifier was disposed meanwhile.
-        if (generation != _verseGeneration || !mounted) return;
+        if (generation != _verseGeneration || !ref.mounted) return;
         loadNewVerse();
       });
     } else {
@@ -1844,7 +1849,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
   }
 
   Future<void> _openGameSettings({int initialTabIndex = 0}) async {
-    if (_isSettingsOpen) return;
+    if (!mounted || _isSettingsOpen) return;
     setState(() => _isSettingsOpen = true);
     final selectedVersion = ref.read(bibleGameProvider).selectedVersion;
     await GameSettingsSheet.show(
@@ -2503,6 +2508,7 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
           AnimatedBuilder(
             animation: _pulseController,
             builder: (context, child) {
+              final theme = Theme.of(context);
               final pulseVal = _pulseController.value;
               return Container(
                 margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2533,12 +2539,18 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                           ),
                         ],
                         color: (Color.lerp(
-                              Colors.amber.shade900,
-                              Colors.green.shade900,
+                              theme.brightness == Brightness.dark
+                                  ? Colors.amber.shade900
+                                  : Colors.amber.shade100,
+                              theme.brightness == Brightness.dark
+                                  ? Colors.green.shade900
+                                  : Colors.green.shade100,
                               pulseVal,
                             ) ??
                             Colors.amber.shade900)
-                            .withValues(alpha: 0.22),
+                            .withValues(
+                          alpha: theme.brightness == Brightness.dark ? 0.22 : 0.72,
+                        ),
                       )
                     : null,
                 child: Column(
@@ -2551,8 +2563,12 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(2),
                           color: Color.lerp(
-                            Colors.amberAccent,
-                            Colors.lightGreenAccent,
+                            theme.brightness == Brightness.dark
+                                ? Colors.amberAccent
+                                : Colors.amber.shade700,
+                            theme.brightness == Brightness.dark
+                                ? Colors.lightGreenAccent
+                                : Colors.green.shade700,
                             pulseVal,
                           ),
                         ),
@@ -2564,11 +2580,15 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                         size: canFlip ? 18 : 16,
                         color: canFlip
                             ? (Color.lerp(
-                                  Colors.amber.shade300,
-                                  Colors.greenAccent,
+                                  theme.brightness == Brightness.dark
+                                      ? Colors.amber.shade300
+                                      : Colors.amber.shade900,
+                                  theme.brightness == Brightness.dark
+                                      ? Colors.greenAccent
+                                      : Colors.green.shade900,
                                   pulseVal,
                                 ) ??
-                                Colors.amber.shade300)
+                                Colors.amber.shade900)
                             : cs.onSurfaceVariant.withValues(alpha: 0.5),
                       ),
                       label: Text(
@@ -2582,11 +2602,15 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                           letterSpacing: canFlip ? 0.6 : 0.0,
                           color: canFlip
                               ? (Color.lerp(
-                                    Colors.amber.shade200,
-                                    Colors.white,
+                                    theme.brightness == Brightness.dark
+                                        ? Colors.amber.shade200
+                                        : Colors.amber.shade900,
+                                    theme.brightness == Brightness.dark
+                                        ? Colors.white
+                                        : Colors.green.shade900,
                                     pulseVal,
                                   ) ??
-                                  Colors.white)
+                                  cs.onSurface)
                               : cs.onSurfaceVariant.withValues(alpha: 0.6),
                         ),
                       ),
@@ -2598,8 +2622,12 @@ class _BibleGameScreenState extends ConsumerState<BibleGameScreen>
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(2),
                           color: Color.lerp(
-                            Colors.lightGreenAccent,
-                            Colors.amberAccent,
+                            theme.brightness == Brightness.dark
+                                ? Colors.lightGreenAccent
+                                : Colors.green.shade700,
+                            theme.brightness == Brightness.dark
+                                ? Colors.amberAccent
+                                : Colors.amber.shade700,
                             pulseVal,
                           ),
                         ),

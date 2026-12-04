@@ -30,15 +30,31 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
     p { font-size: 13px; color: rgba(255,255,255,0.65); margin: 0; }
+    .fallback-btn {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      background: #0F9A07;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: opacity 0.2s ease;
+    }
+    .fallback-btn:hover { opacity: 0.9; }
   </style>
 </head>
 <body>
   <div class="spinner"></div>
   <h1>Returning to ALIVE Nigeria…</h1>
-  <p>Completing your secure Google sign-in.</p>
+  <p>Completing your secure Google sign-in. If the app does not open automatically, tap below.</p>
+  <a id="return-app-btn" class="fallback-btn" href="#">Open ALIVE Nigeria App</a>
   <script>
     (function () {
       var target = "appwrite-callback-6a3bef53002f5090dedf://oauth" + window.location.search + window.location.hash;
+      var btn = document.getElementById("return-app-btn");
+      if (btn) btn.setAttribute("href", target);
       window.location.replace(target);
     })();
   </script>

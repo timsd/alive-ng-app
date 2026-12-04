@@ -5,12 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 
 // Theme Mode Provider
-class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+class ThemeModeNotifier extends Notifier<ThemeMode> {
   static ThemeMode _initialThemeMode = ThemeMode.system;
   bool _hasUserUpdated = false;
 
-  ThemeModeNotifier() : super(_initialThemeMode) {
-    _loadThemeMode();
+  @override
+  ThemeMode build() {
+    Future.microtask(_loadThemeMode);
+    return _initialThemeMode;
   }
 
   static ThemeMode _parseThemeMode(String? themeString) {
@@ -39,12 +41,12 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   Future<void> _loadThemeMode() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (_hasUserUpdated) return;
+      if (_hasUserUpdated || !ref.mounted) return;
       final loaded = _parseThemeMode(prefs.getString(AppConstants.themeKey));
       _initialThemeMode = loaded;
       state = loaded;
     } catch (e) {
-      if (!_hasUserUpdated) {
+      if (!_hasUserUpdated && ref.mounted) {
         state = ThemeMode.system;
       }
     }
@@ -97,8 +99,8 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   }
 }
 
-final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
-  (ref) => ThemeModeNotifier(),
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
 );
 
 

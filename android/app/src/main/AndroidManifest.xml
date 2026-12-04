@@ -195,14 +195,18 @@
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/podcasts" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/bible" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/prayer" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/prayer-wall" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/prayer-requests" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/events" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/announcements" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/announcement" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/testimonies" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/missions" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/chapters" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/donate" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/donation" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/payment" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/payment-callback" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/tracts" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/books-tracts" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/interactive-lessons" />
@@ -211,13 +215,28 @@
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/profile" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/daily" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/health" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/enhanced-health" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/recipe-submission" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/kids" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/kids-mission" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/study" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/study-guide" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/study-guides" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/discipleship" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/discipleship-tracker" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/library" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/billboard" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/bible-game" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/showcase" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/project-3d-viewer" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/achievements" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/gift-in-kind" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/non-monetary-gift" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/about-app" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/about-alive" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/home" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/oath" />
+                <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/onboarding" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/reset-password" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/verify-email" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/admin-approve" />
@@ -289,10 +308,10 @@
             </intent-filter>
         </receiver>
 
-        <!-- Resizable Daily Verse Home Screen Widget -->
+        <!-- Resizable Daily Verse Home Screen Widget (must be exported=true so OS launcher can send APPWIDGET_UPDATE) -->
         <receiver
             android:name=".DailyVerseWidgetProvider"
-            android:exported="false"
+            android:exported="true"
             android:label="ALIVE Daily Verse">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
