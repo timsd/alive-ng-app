@@ -96,4 +96,25 @@
       setTimeout(function () { scrollToSection(initialId, false); }, 20);
     });
   }
+
+  // Safety Center pill switcher (Products | Safety | Settings)
+  var safetyTabs = document.querySelectorAll('[data-safety-tab]');
+  var safetyPanels = document.querySelectorAll('[data-safety-panel]');
+  if (safetyTabs.length > 0 && safetyPanels.length > 0) {
+    safetyTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var target = tab.getAttribute('data-safety-tab');
+        safetyTabs.forEach(function (t) {
+          var active = t.getAttribute('data-safety-tab') === target;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        safetyPanels.forEach(function (panel) {
+          var match = panel.getAttribute('data-safety-panel') === target;
+          panel.classList.toggle('active', match);
+          panel.hidden = !match;
+        });
+      });
+    });
+  }
 })();

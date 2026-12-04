@@ -424,3 +424,297 @@ li {
     padding: 0;
   }
 }
+
+/* Brand link helper */
+.brand-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.brand-link:hover {
+  text-decoration: none;
+}
+
+/* Google Privacy & Terms Overview Hub */
+.hub-main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 48px 28px 80px;
+}
+
+.hub-title {
+  font-size: clamp(26px, 3.4vw, 34px);
+  line-height: 1.25;
+  margin: 6px 0 14px;
+}
+
+.hub-subtitle {
+  max-width: 720px;
+  font-size: 15.5px;
+  margin-bottom: 40px;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 44px 56px;
+  margin-top: 24px;
+}
+
+.overview-card h2 {
+  font-size: 24px;
+  font-weight: 500;
+  margin: 0 0 12px;
+  padding-top: 0;
+}
+
+.overview-card p {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+}
+
+.overview-card a {
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.overview-card-icon {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.card-icon {
+  color: var(--accent);
+  padding-top: 4px;
+}
+
+/* ZavTech Safety Center */
+.safety-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 36px 24px 80px;
+}
+
+.safety-switcher-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 32px;
+}
+
+.safety-pill-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.safety-pill {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 22px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.safety-pill:hover {
+  color: var(--text);
+}
+
+.safety-pill.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.safety-hero {
+  text-align: center;
+  max-width: 780px;
+  margin: 0 auto 36px;
+}
+
+.safety-headline {
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.16;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  margin: 0;
+}
+
+.safety-headline span {
+  color: var(--accent);
+}
+
+/* Smooth continuous horizontal scrolling app marquee */
+.marquee-shell {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 0 28px;
+  margin: 8px 0 28px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: max-content;
+  animation: zavtech-marquee 34s linear infinite;
+}
+
+.marquee-shell:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes zavtech-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.app-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 112px;
+  padding: 12px 10px;
+  border-radius: 16px;
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.app-badge:hover {
+  transform: translateY(-4px);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.app-badge-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.app-badge-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.safety-lead-wrap {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 52px;
+}
+
+.safety-lead {
+  font-size: 15.5px;
+  line-height: 1.75;
+  margin: 0 0 26px;
+}
+
+.safety-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 14.5px;
+  padding: 13px 28px;
+  border-radius: 999px;
+  text-decoration: none !important;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+:root[data-theme="dark"] .safety-cta {
+  color: #0b192c !important;
+}
+
+.safety-cta:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.safety-panels {
+  scroll-margin-top: 124px;
+  padding-top: 12px;
+}
+
+.safety-panel h2 {
+  text-align: center;
+  margin: 0 0 28px;
+  font-size: 24px;
+}
+
+.safety-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.safety-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+
+.safety-card h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.safety-card p {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+@media (max-width: 780px) {
+  .overview-grid,
+  .safety-card-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .hub-main,
+  .safety-main {
+    padding: 32px 18px 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: auto;
+  }
+
+  .app-badge[aria-hidden="true"] {
+    display: none;
+  }
+}
