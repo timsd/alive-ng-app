@@ -1,0 +1,16 @@
+<svg id="alive-icon" data-app="alive-meet" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+<title>Alive Meet app icon</title>
+<defs>
+<linearGradient id="gBgA" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#27C214"/><stop offset="0.55" stop-color="#0F9B07"/><stop offset="1" stop-color="#065203"/></linearGradient>
+<radialGradient id="gGlow" cx="0.5" cy="0.32" r="0.55"><stop offset="0" stop-color="#8DFF3C" stop-opacity="0.55"/><stop offset="1" stop-color="#8DFF3C" stop-opacity="0"/></radialGradient>
+<linearGradient id="gW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CDEFB4"/></linearGradient>
+<linearGradient id="gWs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ED67A"/><stop offset="1" stop-color="#5FA83A"/></linearGradient>
+<linearGradient id="gL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B8FF6A"/><stop offset="1" stop-color="#4FD805"/></linearGradient>
+<linearGradient id="gLs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FB805"/><stop offset="1" stop-color="#238A02"/></linearGradient>
+<linearGradient id="gD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14AD0B"/><stop offset="1" stop-color="#086704"/></linearGradient>
+<linearGradient id="gShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="gSh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="16"/><feOffset dy="26"/><feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#gBgA)"/><rect width="1024" height="1024" fill="url(#gGlow)"/>
+<g filter="url(#gSh)"><rect class="sq" x="150" y="364" width="470" height="400" rx="112" fill="url(#gWs)"/><rect class="sq" x="150" y="330" width="470" height="400" rx="112" fill="url(#gW)"/><path class="sq" d="M646 482.0 L796 364 Q852 326 852 392 L852 668 Q852 734 796 696 L646 578.0 Z" fill="url(#gLs)" stroke="url(#gLs)" stroke-width="34" stroke-linejoin="round" transform="translate(0 30)"/><path class="sq" d="M646 482.0 L796 364 Q852 326 852 392 L852 668 Q852 734 796 696 L646 578.0 Z" fill="url(#gL)" stroke="url(#gL)" stroke-width="34" stroke-linejoin="round"/></g><path d="M210 350 H560 C600 350 620 390 620 430 C470 390 300 390 150 430 C150 390 170 350 210 350 Z" fill="url(#gShine)" opacity="0.8"/><path class="sq" d="M289.0 536.0 Q385.0 644.0 481.0 536.0" fill="none" stroke="url(#gD)" stroke-width="34" stroke-linecap="round"/><circle class="sq" cx="321.0" cy="464.0" r="20" fill="url(#gD)"/><circle class="sq" cx="449.0" cy="464.0" r="20" fill="url(#gD)"/>
+</svg>

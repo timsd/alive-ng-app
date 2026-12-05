@@ -11,10 +11,19 @@
 <body>
   <header class="top-header">
     <div class="brand-row">
-      <a class="brand-title brand-link" href="/overview">
-        <strong>ZavTech</strong>
-        <span>Privacy &amp; Terms</span>
-      </a>
+      <div class="brand-left">
+        <button id="sidebar-toggle" class="menu-toggle" type="button" aria-label="Open sections menu" aria-expanded="false" aria-controls="section-sidebar">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+        <a class="brand-title brand-link" href="/overview">
+          <strong>ZavTech</strong>
+          <span>Privacy &amp; Terms</span>
+        </a>
+      </div>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark or light mode">
         <span aria-hidden="true">&#9728;</span> Light mode
       </button>
@@ -29,7 +38,11 @@
   </header>
 
   <div class="layout">
-    <aside class="sidebar" aria-label="Terms of Service sections">
+    <aside id="section-sidebar" class="sidebar" aria-label="Terms of Service sections">
+      <div class="sidebar-mobile-head">
+        <span>Terms of Service Sections</span>
+        <button type="button" class="sidebar-close" aria-label="Close sections menu">&times;</button>
+      </div>
       <ul class="sidebar-group">
         <li><a href="#intro" class="active">Introduction</a></li>
         <li><a href="#relationship">Your relationship with us</a></li>
@@ -48,8 +61,16 @@
         <li><a href="#contact">Contact Zavolah &amp; ZavTech</a></li>
       </ul>
     </aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
     <main class="content">
+      <button id="mobile-toc-trigger" class="mobile-toc-trigger" type="button" aria-expanded="false" aria-controls="section-sidebar">
+        <span class="mobile-toc-meta">
+          <span class="mobile-toc-label">Jump to section</span>
+          <span id="mobile-toc-current" class="mobile-toc-current">Introduction</span>
+        </span>
+        <span class="mobile-toc-arrow" aria-hidden="true">&#8250;</span>
+      </button>
       <p class="eyebrow">ZavTech &middot; Zavolah Limited Terms of Service</p>
       <p class="meta-line">
         Effective December 4, 2026 &nbsp;|&nbsp;
@@ -60,7 +81,7 @@
       <section id="intro">
         <p class="hero-lead">What's covered in these terms</p>
         <h1>We know it's tempting to skip these Terms of Service, but it's important to establish what you can expect
-          from Zavolah Limited &amp; ZavTech, and what we expect from you.</h1>
+        from Zavolah Limited &amp; ZavTech, and what we expect from you.</h1>
 
         <p>These Terms of Service ("Terms") govern your access to all websites, marketplaces, charging networks,
           courses, mobile applications, and games developed, operated, published, or hosted by
@@ -70,7 +91,8 @@
           <strong>ALIVE Nigeria (ALIVE-NG)</strong> such as <strong>Wonder Junction</strong>
           (<code>com.alive.wonderjunction</code>), <strong>ALIVE Nigeria</strong>
           (<code>com.alive.alivengandroidapp</code>), <strong>Keepers of the Kingdom</strong>,
-          <strong>ALIVE Path</strong>, and <strong>ALIVE Meet</strong>.</p>
+          <strong>ALIVE Path</strong>, and <strong>ALIVE Meet</strong>.
+        </p>
       </section>
 
       <section id="relationship">
@@ -114,7 +136,8 @@
             accurate pricing, and timely fulfillment. Fraudulent, counterfeit, or unsafe listings may be removed and
             accounts suspended immediately.</li>
           <li><strong>Buyer protections &amp; returns:</strong> Physical products purchased through Zavolah Store or
-            Marketplace may be returned within <strong>7 days of delivery</strong> in original, unused condition (subject
+            Marketplace may be returned within <strong>7 days of delivery</strong> in original, unused condition
+            (subject
             to inspection and service-specific terms).</li>
           <li><strong>Installation &amp; construction projects:</strong> Solar installations, custom smart furniture,
             and sustainable construction projects require deposits and milestones outlined in individual service
@@ -124,10 +147,12 @@
 
       <section id="content">
         <h2>Content &amp; intellectual property</h2>
-        <p>All software, branding, artwork, audio, course materials, and trademarks — including <strong>Zavolah</strong>,
+        <p>All software, branding, artwork, audio, course materials, and trademarks — including
+          <strong>Zavolah</strong>,
           <strong>ZavTech</strong>, and <strong>ZavCharge</strong> — belong to <strong>Zavolah Limited</strong>,
           <strong>ALIVE Nigeria (ALIVE-NG)</strong> (for ministry content), or their respective licensors (including
-          licensed Scripture translations such as NKJV and NIV where applicable).</p>
+          licensed Scripture translations such as NKJV and NIV where applicable).
+        </p>
         <p>You retain ownership of content or product listings you submit, and grant us a limited license to host and
           display it to provide the service. You may not copy, modify, or redistribute our software or content without
           written permission.</p>
@@ -141,95 +166,108 @@
           geographic areas.</p>
       </section>
 
-      <section id="payments">
-        <h2>Payments, refunds &amp; voluntary donations</h2>
-        <ul>
-          <li><strong>Payment processing:</strong> Payments are processed securely via third-party processors including
-            <strong>Paystack</strong>, <strong>Lenco</strong>, and <strong>Flutterwave</strong>. Prices on Zavolah are
-            displayed in Nigerian Naira (&#8358;) unless stated otherwise and may change without prior notice.</li>
-          <li><strong>Physical products &amp; services:</strong> Eligible physical goods may be returned within 7 days
-            of delivery in original condition; custom fabrication, installation, and construction deposits follow the
-            agreed project contract.</li>
-          <li><strong>Voluntary ministry support (ALIVE-NG apps):</strong> Support gifts and donations (such as
-            <em>Support This Project</em> in Wonder Junction or giving in ALIVE Nigeria) are completely voluntary, never
-            gate puzzle gameplay, and are non-refundable except as required by applicable law.</li>
-        </ul>
-      </section>
-
-      <section id="problems">
-        <h2>Disclaimers, liability, indemnification &amp; governing law</h2>
-        <p><strong>Disclaimer &amp; limitation of liability:</strong> Our services are provided "as is" and "as
-          available" without warranties of any kind. To the fullest extent permitted by law, neither
-          <strong>Zavolah Limited</strong>, <strong>ZavTech</strong>, nor <strong>ALIVE Nigeria (ALIVE-NG)</strong>
-          shall be liable for indirect, incidental, or consequential damages, or delays caused by force majeure events.
-          For paid commercial services, aggregate liability is limited to the amount paid for the specific service in
-          question.</p>
-        <p><strong>Indemnification:</strong> You agree to indemnify and hold harmless Zavolah Limited (including its
-          ZavTech arm), its officers, directors, employees, and partners from claims or expenses arising from your
-          violation of these Terms or misuse of our services.</p>
-        <p><strong>Governing law:</strong> These Terms are governed by the laws of the Federal Republic of Nigeria, and
-          disputes shall be resolved by competent Nigerian courts. The English version prevails in case of translation
-          discrepancies.</p>
-      </section>
-
-      <section id="termination">
-        <h2>Account termination &amp; data deletion</h2>
-        <p>You may stop using our services or delete your data at any time:</p>
-        <ul>
-          <li><strong>Wonder Junction:</strong> <em>Settings &rarr; Delete my data</em> or <em>Settings &rarr; Stop
-              contacting me</em>.</li>
-          <li><strong>ALIVE Nigeria:</strong> <em>Profile &rarr; Account Settings &rarr; Delete Account</em>.</li>
-          <li><strong>Zavolah / Email request:</strong> <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> or
-            <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>.</li>
-        </ul>
-        <p>We may suspend or terminate accounts that violate these Terms, engage in marketplace fraud, or threaten
-          system security.</p>
-      </section>
-
-      <section id="changes">
-        <h2>Updates to these terms</h2>
-        <p>We may update these Terms as we launch new products, expand marketplace features, or refine protections. We
-          notify users of major changes via email or prominent notices; continued use after an updated Effective date
-          constitutes acceptance.</p>
-      </section>
-
-      <section id="covered">
-        <h2>List of services covered</h2>
-        <ul>
-          <li><strong>Zavolah Marketplace &amp; Store</strong> (<code>zavolah.com/marketplace</code> &middot; <code>zavolah.com/store</code>)</li>
-          <li><strong>ZavCharge Network</strong> (<code>zavolah.com/zavcharge</code>)</li>
-          <li><strong>Zavolah Academy, Services &amp; Staff Portal</strong> (<code>zavolah.com</code>)</li>
-          <li><strong>Wonder Junction</strong> (<code>com.alive.wonderjunction</code>)</li>
-          <li><strong>ALIVE Nigeria (ALIVE-NG)</strong> (<code>com.alive.alivengandroidapp</code> &middot; <code>app.alivenigeria.org</code>)</li>
-          <li><strong>Keepers of the Kingdom</strong></li>
-          <li><strong>ALIVE Path (Path)</strong></li>
-          <li><strong>ALIVE Meet</strong></li>
-          <li>Future apps and services published by <strong>Zavolah Limited / ZavTech</strong> linking to
-            <code>policies.zavolah.com</code>.</li>
-        </ul>
-      </section>
-
-      <section id="contact">
-        <div class="callout">
-          <h3>Contact Zavolah Limited &amp; ZavTech</h3>
+        <section id="payments">
+          <h2>Payments, refunds &amp; voluntary donations</h2>
           <ul>
-            <li><strong>Legal Entity:</strong> Zavolah Limited (Market Road, OtaEfun, Osogbo, Nigeria)</li>
-            <li><strong>Technology Trademark / Publisher:</strong> ZavTech</li>
-            <li><strong>Legal Email &amp; Phone:</strong> <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> &middot; +234 806 640 4608</li>
-            <li><strong>ALIVE-NG Partner Apps:</strong> <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> &middot; +234 706 854 8865</li>
+            <li><strong>Payment processing:</strong> Payments are processed securely via third-party processors
+              including
+              <strong>Paystack</strong>, <strong>Lenco</strong>, and <strong>Flutterwave</strong>. Prices on Zavolah are
+              displayed in Nigerian Naira (&#8358;) unless stated otherwise and may change without prior notice.
+            </li>
+            <li><strong>Physical products &amp; services:</strong> Eligible physical goods may be returned within 7 days
+              of delivery in original condition; custom fabrication, installation, and construction deposits follow the
+              agreed project contract.</li>
+            <li><strong>Voluntary ministry support (ALIVE-NG apps):</strong> Support gifts and donations (such as
+              <em>Support This Project</em> in Wonder Junction or giving in ALIVE Nigeria) are completely voluntary,
+              never
+              gate puzzle gameplay, and are non-refundable except as required by applicable law.
+            </li>
           </ul>
-        </div>
-      </section>
+        </section>
 
-      <footer class="footer">
-        <span>&copy; 2026 Zavolah Limited &middot; ZavTech (Technology Arm) &amp; ALIVE-NG Partner Apps</span>
-        <span>
-          <a href="/overview">Overview</a> &nbsp;&middot;&nbsp;
-          <a href="/privacy">Privacy Policy</a> &nbsp;&middot;&nbsp;
-          <a href="/terms">Terms of Service</a> &nbsp;&middot;&nbsp;
-          <a href="/safety">Safety Center</a>
-        </span>
-      </footer>
+        <section id="problems">
+          <h2>Disclaimers, liability, indemnification &amp; governing law</h2>
+          <p><strong>Disclaimer &amp; limitation of liability:</strong> Our services are provided "as is" and "as
+            available" without warranties of any kind. To the fullest extent permitted by law, neither
+            <strong>Zavolah Limited</strong>, <strong>ZavTech</strong>, nor <strong>ALIVE Nigeria (ALIVE-NG)</strong>
+            shall be liable for indirect, incidental, or consequential damages, or delays caused by force majeure
+            events.
+            For paid commercial services, aggregate liability is limited to the amount paid for the specific service in
+            question.
+          </p>
+          <p><strong>Indemnification:</strong> You agree to indemnify and hold harmless Zavolah Limited (including its
+            ZavTech arm), its officers, directors, employees, and partners from claims or expenses arising from your
+            violation of these Terms or misuse of our services.</p>
+          <p><strong>Governing law:</strong> These Terms are governed by the laws of the Federal Republic of Nigeria,
+            and
+            disputes shall be resolved by competent Nigerian courts. The English version prevails in case of translation
+            discrepancies.</p>
+        </section>
+
+        <section id="termination">
+          <h2>Account termination &amp; data deletion</h2>
+          <p>You may stop using our services or delete your data at any time:</p>
+          <ul>
+            <li><strong>Wonder Junction:</strong> <em>Settings &rarr; Delete my data</em> or <em>Settings &rarr; Stop
+                contacting me</em>.</li>
+            <li><strong>ALIVE Nigeria:</strong> <em>Profile &rarr; Account Settings &rarr; Delete Account</em>.</li>
+            <li><strong>Zavolah / Email request:</strong> <a href="mailto:tech@zavolah.com">tech@zavolah.com</a> or
+              <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>.
+            </li>
+          </ul>
+          <p>We may suspend or terminate accounts that violate these Terms, engage in marketplace fraud, or threaten
+            system security.</p>
+        </section>
+
+        <section id="changes">
+          <h2>Updates to these terms</h2>
+          <p>We may update these Terms as we launch new products, expand marketplace features, or refine protections. We
+            notify users of major changes via email or prominent notices; continued use after an updated Effective date
+            constitutes acceptance.</p>
+        </section>
+
+        <section id="covered">
+          <h2>List of services covered</h2>
+          <ul>
+            <li><strong>Zavolah Marketplace &amp; Store</strong> (<code>zavolah.com/marketplace</code> &middot;
+              <code>zavolah.com/store</code>)</li>
+            <li><strong>ZavCharge Network</strong> (<code>zavolah.com/zavcharge</code>)</li>
+            <li><strong>Zavolah Academy, Services &amp; Staff Portal</strong> (<code>zavolah.com</code>)</li>
+            <li><strong>Wonder Junction</strong> (<code>com.alive.wonderjunction</code>)</li>
+            <li><strong>ALIVE Nigeria (ALIVE-NG)</strong> (<code>com.alive.alivengandroidapp</code> &middot;
+              <code>app.alivenigeria.org</code>)</li>
+            <li><strong>Keepers of the Kingdom</strong></li>
+            <li><strong>ALIVE Path (Path)</strong></li>
+            <li><strong>ALIVE Meet</strong></li>
+            <li>Future apps and services published by <strong>Zavolah Limited / ZavTech</strong> linking to
+              <code>policies.zavolah.com</code>.
+            </li>
+          </ul>
+        </section>
+
+        <section id="contact">
+          <div class="callout">
+            <h3>Contact Zavolah Limited &amp; ZavTech</h3>
+            <ul>
+              <li><strong>Legal Entity:</strong> Zavolah Limited (Market Road, OtaEfun, Osogbo, Nigeria)</li>
+              <li><strong>Technology Trademark / Publisher:</strong> ZavTech</li>
+              <li><strong>Legal Email &amp; Phone:</strong> <a href="mailto:tech@zavolah.com">tech@zavolah.com</a>
+                &middot; +234 806 640 4608</li>
+              <li><strong>ALIVE-NG Partner Apps:</strong> <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>
+                &middot; +234 706 854 8865</li>
+            </ul>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <span>&copy; 2026 Zavolah Limited &middot; ZavTech (Technology Arm) &amp; ALIVE-NG Partner Apps</span>
+          <span>
+            <a href="/overview">Overview</a> &nbsp;&middot;&nbsp;
+            <a href="/privacy">Privacy Policy</a> &nbsp;&middot;&nbsp;
+            <a href="/terms">Terms of Service</a> &nbsp;&middot;&nbsp;
+            <a href="/safety">Safety Center</a>
+          </span>
+        </footer>
     </main>
   </div>
   <script src="/policies.js" defer></script>

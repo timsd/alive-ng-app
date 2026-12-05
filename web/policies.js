@@ -27,6 +27,56 @@
     });
   }
 
+  var sidebar = document.getElementById('section-sidebar') || document.querySelector('.sidebar');
+  var backdrop = document.getElementById('sidebar-backdrop');
+  var menuBtn = document.getElementById('sidebar-toggle');
+  var tocTrigger = document.getElementById('mobile-toc-trigger');
+  var tocCurrent = document.getElementById('mobile-toc-current');
+  var closeBtn = sidebar ? sidebar.querySelector('.sidebar-close') : null;
+
+  function setDrawerOpen(open) {
+    if (!sidebar) return;
+    sidebar.classList.toggle('open', open);
+    if (backdrop) {
+      backdrop.classList.toggle('open', open);
+      backdrop.hidden = !open;
+    }
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', String(open));
+    if (tocTrigger) tocTrigger.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
+
+  if (menuBtn && sidebar) {
+    menuBtn.addEventListener('click', function () {
+      setDrawerOpen(!sidebar.classList.contains('open'));
+    });
+  }
+  if (tocTrigger && sidebar) {
+    tocTrigger.addEventListener('click', function () {
+      setDrawerOpen(true);
+    });
+  }
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function () {
+      setDrawerOpen(false);
+    });
+  }
+  if (backdrop) {
+    backdrop.addEventListener('click', function () {
+      setDrawerOpen(false);
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && sidebar && sidebar.classList.contains('open')) {
+      setDrawerOpen(false);
+    }
+  });
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 860 && sidebar && sidebar.classList.contains('open')) {
+      setDrawerOpen(false);
+    }
+  });
+
   function headerOffset() {
     var header = document.querySelector('.top-header');
     return (header ? header.getBoundingClientRect().height : 104) + 20;
@@ -35,7 +85,11 @@
   function setActiveSidebar(id) {
     var links = document.querySelectorAll('.sidebar a[href^="#"]');
     links.forEach(function (a) {
-      a.classList.toggle('active', a.getAttribute('href') === '#' + id);
+      var isMatch = a.getAttribute('href') === '#' + id;
+      a.classList.toggle('active', isMatch);
+      if (isMatch && tocCurrent) {
+        tocCurrent.textContent = a.textContent.trim();
+      }
     });
   }
 
@@ -61,6 +115,9 @@
       var id = href.slice(1);
       if (!id || !document.getElementById(id)) return;
       e.preventDefault();
+      if (sidebar && sidebar.classList.contains('open')) {
+        setDrawerOpen(false);
+      }
       if (history.replaceState) {
         history.replaceState(null, '', '#' + id);
       }
@@ -100,20 +157,34 @@
   // Safety Center pill switcher (Products | Safety | Settings)
   var safetyTabs = document.querySelectorAll('[data-safety-tab]');
   var safetyPanels = document.querySelectorAll('[data-safety-panel]');
+  function activateSafetyTab(target) {
+    safetyTabs.forEach(function (t) {
+      var active = t.getAttribute('data-safety-tab') === target;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
+    safetyPanels.forEach(function (panel) {
+      var match = panel.getAttribute('data-safety-panel') === target;
+      panel.classList.toggle('active', match);
+      panel.hidden = !match;
+      panel.style.display = match ? 'block' : 'none';
+    });
+  }
   if (safetyTabs.length > 0 && safetyPanels.length > 0) {
+    var initialSafetyTab = 'products';
+    var hashTab = (window.location.hash || '').replace('#', '').toLowerCase();
+    if (hashTab === 'safety' || hashTab === 'settings' || hashTab === 'products') {
+      initialSafetyTab = hashTab;
+    }
+    activateSafetyTab(initialSafetyTab);
     safetyTabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
         var target = tab.getAttribute('data-safety-tab');
-        safetyTabs.forEach(function (t) {
-          var active = t.getAttribute('data-safety-tab') === target;
-          t.classList.toggle('active', active);
-          t.setAttribute('aria-selected', String(active));
-        });
-        safetyPanels.forEach(function (panel) {
-          var match = panel.getAttribute('data-safety-panel') === target;
-          panel.classList.toggle('active', match);
-          panel.hidden = !match;
-        });
+        if (!target) return;
+        activateSafetyTab(target);
+        if (history.replaceState) {
+          history.replaceState(null, '', '#' + target);
+        }
       });
     });
   }

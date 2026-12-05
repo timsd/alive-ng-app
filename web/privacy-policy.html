@@ -11,10 +11,19 @@
 <body>
   <header class="top-header">
     <div class="brand-row">
-      <a class="brand-title brand-link" href="/overview">
-        <strong>ZavTech</strong>
-        <span>Privacy &amp; Terms</span>
-      </a>
+      <div class="brand-left">
+        <button id="sidebar-toggle" class="menu-toggle" type="button" aria-label="Open sections menu" aria-expanded="false" aria-controls="section-sidebar">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+        <a class="brand-title brand-link" href="/overview">
+          <strong>ZavTech</strong>
+          <span>Privacy &amp; Terms</span>
+        </a>
+      </div>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark or light mode">
         <span aria-hidden="true">&#9728;</span> Light mode
       </button>
@@ -29,7 +38,11 @@
   </header>
 
   <div class="layout">
-    <aside class="sidebar" aria-label="Privacy Policy sections">
+    <aside id="section-sidebar" class="sidebar" aria-label="Privacy Policy sections">
+      <div class="sidebar-mobile-head">
+        <span>Privacy Policy Sections</span>
+        <button type="button" class="sidebar-close" aria-label="Close sections menu">&times;</button>
+      </div>
       <ul class="sidebar-group">
         <li><a href="#overview" class="active">Introduction &amp; Entity</a></li>
         <li><a href="#covered-apps">Covered Apps &amp; Services</a></li>
@@ -49,8 +62,16 @@
         <li><a href="#contact">Contact Zavolah &amp; ZavTech</a></li>
       </ul>
     </aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
     <main class="content">
+      <button id="mobile-toc-trigger" class="mobile-toc-trigger" type="button" aria-expanded="false" aria-controls="section-sidebar">
+        <span class="mobile-toc-meta">
+          <span class="mobile-toc-label">Jump to section</span>
+          <span id="mobile-toc-current" class="mobile-toc-current">Introduction &amp; Entity</span>
+        </span>
+        <span class="mobile-toc-arrow" aria-hidden="true">&#8250;</span>
+      </button>
       <p class="eyebrow">ZavTech &middot; Zavolah Limited Privacy Policy</p>
       <p class="meta-line">
         Effective December 4, 2026 &nbsp;|&nbsp;
@@ -60,14 +81,16 @@
 
       <section id="overview">
         <p class="hero-lead">When you use Zavolah or ZavTech services, you're trusting us with your information.</p>
-        <h1>We understand this is a big responsibility and work hard to protect your information and put you in control.</h1>
+        <h1>We understand this is a big responsibility and work hard to protect your information and put you in control.
+        </h1>
 
         <p>This Universal Privacy Policy applies to all websites, marketplaces, hardware-linked networks, mobile
           applications, and games developed, operated, published, or hosted by <strong>Zavolah Limited</strong> and its
           technology &amp; publishing trademark <strong>ZavTech</strong> (Google Play Developer account:
           <strong>ZavTech</strong>) — including applications engineered and hosted by <strong>ZavTech</strong> for
           partner organizations such as <strong>ALIVE Nigeria (ALIVE-NG)</strong> (<em>Africans Living In View of
-            Eternity, Nigeria</em>).</p>
+            Eternity, Nigeria</em>).
+        </p>
 
         <div class="callout entity">
           <h3>Legal Entity, Trademark &amp; Partner Identity</h3>
@@ -78,16 +101,19 @@
           <p><strong>Ministry Partner (for ALIVE-NG apps):</strong> ALIVE Nigeria (ALIVE-NG) — Africans Living In View
             of Eternity (Nigeria)</p>
           <p><strong>Privacy &amp; Legal Contacts:</strong>
-            <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> (+234 806 640 4608) &nbsp;&middot;&nbsp;
-            ALIVE-NG Apps: <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> (+234 706 854 8865)</p>
+            <a href="mailto:tech@zavolah.com">tech@zavolah.com</a> (+234 806 640 4608) &nbsp;&middot;&nbsp;
+            ALIVE-NG Apps: <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> (+234 706 854 8865)
+          </p>
         </div>
       </section>
 
       <section id="covered-apps">
         <h2>List of covered apps &amp; services</h2>
         <p>This policy governs user data across every website, marketplace, and mobile application operated by
-          <strong>Zavolah Limited</strong> or published under the <strong>ZavTech</strong> developer account:</p>
+          <strong>Zavolah Limited</strong> or published under the <strong>ZavTech</strong> developer account:
+        </p>
 
+        <div class="table-wrap">
         <table class="app-table">
           <thead>
             <tr>
@@ -115,22 +141,26 @@
             <tr>
               <td><strong>Wonder Junction</strong></td>
               <td><code>com.alive.wonderjunction</code></td>
-              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong></td>
+              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong>
+              </td>
             </tr>
             <tr>
               <td><strong>ALIVE Nigeria (ALIVE-NG)</strong></td>
               <td><code>com.alive.alivengandroidapp</code> &middot; <code>app.alivenigeria.org</code></td>
-              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong></td>
+              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong>
+              </td>
             </tr>
             <tr>
               <td><strong>Keepers of the Kingdom</strong></td>
               <td>Companion discipleship application</td>
-              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong></td>
+              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong>
+              </td>
             </tr>
             <tr>
               <td><strong>ALIVE Path (Path)</strong></td>
               <td>Guided discovery application</td>
-              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong></td>
+              <td>Published &amp; hosted by <strong>ZavTech</strong> (Zavolah Limited) for <strong>ALIVE-NG</strong>
+              </td>
             </tr>
             <tr>
               <td><strong>ALIVE Meet</strong></td>
@@ -144,6 +174,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
       </section>
 
       <section id="info-collected">
@@ -214,9 +245,11 @@
           <li>Provide, maintain, and personalize puzzles, Bible study tools, audio/video rooms, and community features
             in ALIVE-NG apps.</li>
           <li>Sync saved progress across devices when you opt into an account.</li>
-          <li>Respond promptly to customer support, marketplace, follow-up, or prayer requests you explicitly submit.</li>
+          <li>Respond promptly to customer support, marketplace, follow-up, or prayer requests you explicitly submit.
+          </li>
           <li>Process purchases, payouts, and voluntary donations securely and issue receipts.</li>
-          <li>Protect buyers, sellers, community members, and infrastructure from abuse, fraud, and security incidents.</li>
+          <li>Protect buyers, sellers, community members, and infrastructure from abuse, fraud, and security incidents.
+          </li>
         </ul>
       </section>
 
@@ -228,7 +261,8 @@
           <li><strong>With your explicit consent or to complete a transaction:</strong> For example, sharing delivery
             details with logistics partners or marketplace counterparties to fulfill an order on Zavolah Marketplace, or
             delivering a consented follow-up request from <strong>Wonder Junction</strong> to authorized
-            <strong>ALIVE-NG</strong> follow-up administrators and directors.</li>
+            <strong>ALIVE-NG</strong> follow-up administrators and directors.
+          </li>
           <li><strong>For trusted infrastructure processing:</strong> Providers operating under strict security
             obligations — self-hosted Appwrite &amp; Supabase (database, auth, push), Cloudinary (media hosting),
             Resend (transactional &amp; receipt email), Paystack, Lenco &amp; Flutterwave (payment processing), and
@@ -248,22 +282,26 @@
           <li><strong>Wonder Junction (<code>com.alive.wonderjunction</code>):</strong> Open <strong>Settings</strong>
             &rarr; tap <strong>Stop contacting me</strong> to withdraw follow-up/reminder consent immediately, or tap
             <strong>Delete my data</strong> to permanently erase your local profile, progress, streak, and any synced
-            cloud profile.</li>
+            cloud profile.
+          </li>
           <li><strong>ALIVE Nigeria (<code>com.alive.alivengandroidapp</code>):</strong> Log in &rarr; open
             <strong>Profile</strong> &rarr; scroll to <strong>Account Settings / Danger Zone</strong> &rarr; tap
-            <strong>Delete Account</strong>.</li>
+            <strong>Delete Account</strong>.
+          </li>
           <li><strong>Keepers of the Kingdom, ALIVE Path &amp; ALIVE Meet:</strong> Open <strong>Settings &rarr; Delete
               Account / Delete Data</strong>.</li>
           <li><strong>Zavolah Marketplace / Store / Academy:</strong> Open your account settings or email
-            <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> to close your account and purge personal profile
-            data.</li>
+            <a href="mailto:tech@zavolah.com">tech@zavolah.com</a> to close your account and purge personal profile
+            data.
+          </li>
         </ul>
 
         <h3>Deletion without the app</h3>
-        <p>Email <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> (or
+        <p>Email <a href="mailto:tech@zavolah.com">tech@zavolah.com</a> (or
           <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> for ALIVE-NG apps) with the subject line
           <em>"Account / Data Deletion Request"</em> naming the app or service and the email or phone number used. We
-          will verify and purge your personal data within 30 days.</p>
+          will verify and purge your personal data within 30 days.
+        </p>
 
         <h3>What is deleted vs. retained</h3>
         <ul>
@@ -287,30 +325,37 @@
             returns, and keep transparent accounting records.</li>
           <li>Web forms may be protected by Google reCAPTCHA, subject to the
             <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> and
-            <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Google Terms of Service</a>.</li>
+            <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Google Terms of Service</a>.
+          </li>
         </ul>
       </section>
 
       <section id="children">
         <h2>Children's privacy</h2>
-        <p>Zavolah Limited, ZavTech, and ALIVE-NG respect children's privacy under COPPA, GDPR-K, and Nigeria's NDPA:</p>
+        <p>Zavolah Limited, ZavTech, and ALIVE-NG respect children's privacy under COPPA, GDPR-K, and Nigeria's NDPA:
+        </p>
         <ul>
-          <li>We do not knowingly collect personal data from children under 13 without verifiable parental consent.</li>
+          <li>We do not knowingly collect personal data from children under 13 without verifiable parental consent.
+          </li>
           <li>Parents or guardians may review or request immediate deletion of a child's data at any time via
-            <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> or
-            <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>.</li>
+            <a href="mailto:tech@zavolah.com">tech@zavolah.com</a> or
+            <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a>.
+          </li>
         </ul>
       </section>
 
       <section id="technologies">
         <h2>Technologies &amp; security</h2>
         <p>ZavTech builds security directly into every hosted app, marketplace, and backend service (see also our
-          <a href="/safety">Safety Center</a>):</p>
+          <a href="/safety">Safety Center</a>):
+        </p>
         <ul>
-          <li><strong>Encryption in transit:</strong> All network requests enforce HTTPS/TLS (<code>usesCleartextTraffic="false"</code>).</li>
+          <li><strong>Encryption in transit:</strong> All network requests enforce HTTPS/TLS
+            (<code>usesCleartextTraffic="false"</code>).</li>
           <li><strong>Device storage hardening:</strong> Mobile apps disable unauthorized ADB/cloud extraction
             (<code>allowBackup="false"</code>) and release builds apply R8 shrinking and Dart symbol obfuscation.</li>
-          <li><strong>Row-level access control:</strong> Databases enforce per-user document and row permissions so one
+          <li><strong>Row-level access control:</strong> Databases enforce per-user document and row permissions so
+            one
             user cannot read another user's profile, orders, or private requests.</li>
           <li><strong>Minimal permissions:</strong> Apps request notifications, camera, or microphone only when you
             activate a feature that needs them.</li>
@@ -320,16 +365,21 @@
       <section id="faq">
         <h2>Frequently asked questions</h2>
         <h3>What is the relationship between Zavolah Limited, ZavTech, and ALIVE Nigeria?</h3>
-        <p><strong>Zavolah Limited</strong> is the registered Nigerian parent company operating renewable energy, smart
-          furniture, sustainable construction, ZavCharge, Academy, and Marketplace services at <code>zavolah.com</code>.
+        <p><strong>Zavolah Limited</strong> is the registered Nigerian parent company operating renewable energy,
+          smart
+          furniture, sustainable construction, ZavCharge, Academy, and Marketplace services at
+          <code>zavolah.com</code>.
           <strong>ZavTech</strong> is the official technology &amp; publishing trademark of Zavolah Limited (and our
           Google Play Developer account). ZavTech also builds, publishes, and hosts partner apps on behalf of
           <strong>ALIVE Nigeria (ALIVE-NG)</strong>, including <strong>Wonder Junction</strong> and
-          <strong>ALIVE Nigeria</strong>.</p>
+          <strong>ALIVE Nigeria</strong>.
+        </p>
 
         <h3>Do I need an account to play Wonder Junction?</h3>
-        <p>No. You can play offline with zero account creation. Email or phone details are only collected if you choose
-          <em>Save Your Journey</em>, submit an explicit consent form, or enter an optional donation receipt email.</p>
+        <p>No. You can play offline with zero account creation. Email or phone details are only collected if you
+          choose
+          <em>Save Your Journey</em>, submit an explicit consent form, or enter an optional donation receipt email.
+        </p>
 
         <h3>How will I know if this policy changes?</h3>
         <p>We update the Effective date at the top of this page whenever we add new Zavolah/ZavTech products or refine
@@ -342,9 +392,16 @@
           <ul>
             <li><strong>Parent Company:</strong> Zavolah Limited (Market Road, OtaEfun, Osogbo, Nigeria)</li>
             <li><strong>Technology Arm / Google Play Developer:</strong> ZavTech (trademark of Zavolah Limited)</li>
-            <li><strong>Zavolah / ZavTech Legal &amp; Privacy:</strong> <a href="mailto:legal@zavolah.com">legal@zavolah.com</a> &middot; <a href="mailto:contact@zavolah.com">contact@zavolah.com</a> &middot; +234 806 640 4608</li>
-            <li><strong>ALIVE-NG Apps Support &amp; Privacy:</strong> <a href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> &middot; +234 706 854 8865</li>
-            <li><strong>Websites:</strong> <a href="https://policies.zavolah.com" target="_blank" rel="noopener">policies.zavolah.com</a> &middot; <a href="https://zavolah.com" target="_blank" rel="noopener">zavolah.com</a> &middot; <a href="https://alivenigeria.org" target="_blank" rel="noopener">alivenigeria.org</a> &middot; <a href="https://app.alivenigeria.org" target="_blank" rel="noopener">app.alivenigeria.org</a></li>
+            <li><strong>Zavolah / ZavTech Legal &amp; Privacy:</strong> <a
+                href="mailto:tech@zavolah.com">tech@zavolah.com</a> &middot; <a
+                href="mailto:contact@zavolah.com">contact@zavolah.com</a> &middot; +234 806 640 4608</li>
+            <li><strong>ALIVE-NG Apps Support &amp; Privacy:</strong> <a
+                href="mailto:app@alivenigeria.org">app@alivenigeria.org</a> &middot; +234 706 854 8865</li>
+            <li><strong>Websites:</strong> <a href="https://policies.zavolah.com" target="_blank"
+                rel="noopener">policies.zavolah.com</a> &middot; <a href="https://zavolah.com" target="_blank"
+                rel="noopener">zavolah.com</a> &middot; <a href="https://alivenigeria.org" target="_blank"
+                rel="noopener">alivenigeria.org</a> &middot; <a href="https://app.alivenigeria.org" target="_blank"
+                rel="noopener">app.alivenigeria.org</a></li>
           </ul>
         </div>
       </section>
