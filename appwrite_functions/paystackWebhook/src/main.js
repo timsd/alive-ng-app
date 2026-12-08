@@ -283,6 +283,31 @@ export default async ({ req, res, log, error }) => {
       typeof data.metadata === 'string'
         ? (() => { try { return JSON.parse(data.metadata); } catch (_) { return {}; } })()
         : (data.metadata || {});
+
+    // Forward standalone ALIVE Meet subscription events cleanly without touching ministry donations
+    if (metaRaw.product === 'alive_meet' || String(reference).startsWith('MEET-')) {
+      const meetWebhookUrl = (
+        process.env.ALIVE_MEET_WEBHOOK_URL ||
+        'https://meet.alivenigeria.org/api/meet/paystack-webhook'
+      ).trim();
+      try {
+        const fwdRes = await fetch(meetWebhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-paystack-signature': String(signature || ''),
+          },
+          body: rawBody,
+          signal: AbortSignal.timeout(6000),
+        });
+        log(`Forwarded ALIVE Meet Paystack webhook (${type}) for ${reference} -> ${fwdRes.status}`);
+        return res.json({ ok: true, forwarded: 'alive_meet', status: fwdRes.status });
+      } catch (fwdErr) {
+        error(`ALIVE Meet webhook forward error for ${reference}: ${fwdErr.message}`);
+        return res.json({ ok: false, forwarded: 'alive_meet', error: fwdErr.message }, 502);
+      }
+    }
+
     const planName = String(data.plan?.name || data.plan_object?.name || '').trim();
     let isAppTx =
       metaRaw.app_id === 'alive_nigeria_app' ||
