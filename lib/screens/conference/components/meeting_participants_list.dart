@@ -162,6 +162,9 @@ class MeetingParticipantsList extends StatelessWidget {
                           )
                         : VoiceActivityBars(
                             isActive: participant.isSpeaking,
+                            level: participant.audioLevel > 0
+                                ? participant.audioLevel
+                                : null,
                             barCount: 3,
                             activeColor: Colors.green,
                             inactiveColor: Colors.grey,

@@ -71,6 +71,9 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
         }
         _isLoading = false;
       });
+      if (settings != null) {
+        await _syncReminderSchedules(settings);
+      }
     } catch (e) {
       if (!context.mounted) return;
       setState(() {
@@ -89,16 +92,23 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final success = await NotificationSettingsService.updateSettings(newSettings);
-      if (success) {
-        await _syncReminderSchedules(newSettings);
-        setState(() {
-          _settings = newSettings;
-        });
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Settings updated successfully')),
-        );
+      if (newSettings.pushNotificationsEnabled &&
+          (newSettings.dailyVerseReminder ||
+              newSettings.prayerReminder ||
+              newSettings.studyReminder ||
+              newSettings.missionReminder ||
+              newSettings.healthTrackingReminder ||
+              newSettings.bibleGameStreakReminder)) {
+        await ReminderService().requestPermission();
       }
+      await NotificationSettingsService.updateSettings(newSettings);
+      if (!mounted) return;
+      setState(() {
+        _settings = newSettings;
+      });
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Settings updated successfully')),
+      );
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text('Error updating settings: ${ErrorHandler.getUserFriendlyMessage(e)}')),
@@ -112,67 +122,14 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
     }
   }
 
+  Future<void> _syncReminderSchedules(NotificationSettings settings) =>
+      NotificationSettingsService.syncReminderSchedules(settings);
+
   TimeOfDay _parseTime(String timeStr, {required int defaultHour, required int defaultMinute}) {
     final parts = timeStr.split(':');
     final hour = parts.isNotEmpty ? int.tryParse(parts[0]) ?? defaultHour : defaultHour;
     final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? defaultMinute : defaultMinute;
     return TimeOfDay(hour: hour, minute: minute);
-  }
-
-  Future<void> _syncReminderSchedules(NotificationSettings settings) async {
-    final morningTime = _parseTime(settings.morningReminderTime, defaultHour: 7, defaultMinute: 0);
-    final eveningTime = _parseTime(settings.eveningReminderTime, defaultHour: 20, defaultMinute: 0);
-
-    final reminders = <ReminderConfig>[
-      ReminderConfig(
-        type: ReminderType.dailyVerse,
-        title: 'Daily Verse Reminder',
-        body: 'Start your day with God\'s Word. Your daily verse is ready.',
-        time: morningTime,
-        enabled:
-            settings.pushNotificationsEnabled && settings.dailyVerseReminder,
-      ),
-      ReminderConfig(
-        type: ReminderType.study,
-        title: 'Study Reminder',
-        body: 'Continue your Bible study progress today.',
-        time: morningTime,
-        enabled: settings.pushNotificationsEnabled && settings.studyReminder,
-      ),
-      ReminderConfig(
-        type: ReminderType.mission,
-        title: 'Mission Reminder',
-        body: 'Check your mission and outreach activities.',
-        time: morningTime,
-        enabled: settings.pushNotificationsEnabled && settings.missionReminder,
-      ),
-      ReminderConfig(
-        type: ReminderType.prayer,
-        title: 'Prayer Reminder',
-        body: 'Take a moment this evening to pray.',
-        time: eveningTime,
-        enabled: settings.pushNotificationsEnabled && settings.prayerReminder,
-      ),
-      ReminderConfig(
-        type: ReminderType.healthTracking,
-        title: 'Health Reminder',
-        body: 'Log your daily health and wellness check-in.',
-        time: eveningTime,
-        enabled:
-            settings.pushNotificationsEnabled && settings.healthTrackingReminder,
-      ),
-      ReminderConfig(
-        type: ReminderType.bibleGameStreak,
-        title: 'Keep Your Bible Game Streak Alive!',
-        body:
-            'Practice a memory verse today to keep your daily Bible Game momentum going.',
-        time: eveningTime,
-        enabled: settings.pushNotificationsEnabled &&
-            settings.bibleGameStreakReminder,
-      ),
-    ];
-
-    await ReminderService().scheduleAllReminders(reminders);
   }
 
   Future<void> _selectMorningTime() async {

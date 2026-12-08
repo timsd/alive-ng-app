@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/event_models.dart';
 import '../services/notification_service.dart';
 import '../services/notification_settings_service.dart';
+import '../services/storage_service.dart';
 import '../utils/logger.dart';
 
 /// A single scheduled reminder trigger for a ministry event or dated program
@@ -118,6 +119,34 @@ class ReminderService {
   ReminderService._internal();
 
   static final Logger _logger = Logger('ReminderService');
+
+  static int notificationIdForValue(String value) {
+    switch (value) {
+      case 'daily_verse':
+        return 1001;
+      case 'prayer':
+        return 1002;
+      case 'health_tracking':
+        return 1003;
+      case 'study':
+        return 1004;
+      case 'mission':
+        return 1005;
+      case 'bible_game_streak':
+        return 1006;
+      default:
+        // Deterministic FNV-1a 32-bit hash (unlike String.hashCode across restarts)
+        var hash = 0x811c9dc5;
+        for (final unit in value.codeUnits) {
+          hash ^= unit;
+          hash = (hash * 0x01000193) & 0x7FFFFFFF;
+        }
+        return hash;
+    }
+  }
+
+  static int notificationIdFor(ReminderType type) =>
+      notificationIdForValue(type.value);
 
   /// Shares the single initialized [FlutterLocalNotificationsPlugin] from
   /// [NotificationService] so notification tap callbacks never overwrite each other.
@@ -255,8 +284,9 @@ class ReminderService {
     ReminderConfig config,
     tz.TZDateTime scheduledDate,
   ) async {
-    final settings = await NotificationSettingsService.fetchSettings();
-    final soundEnabled = settings?.soundEnabled ?? true;
+    final savedSettings = await StorageHelper.getNotificationSettings();
+    final soundEnabled =
+        (savedSettings?['sound_enabled'] as bool?) ?? true;
 
     NotificationDetails buildDetails({required bool includeLargeIcon}) {
       final androidDetails = _buildAndroidDetails(
@@ -291,7 +321,7 @@ class ReminderService {
 
     try {
       await _plugin.zonedSchedule(
-        id: config.type.value.hashCode,
+        id: notificationIdFor(config.type),
         title: config.title,
         body: config.body,
         scheduledDate: scheduledDate,
@@ -303,7 +333,7 @@ class ReminderService {
     } on PlatformException catch (e) {
       if (e.code == 'invalid_large_icon') {
         await _plugin.zonedSchedule(
-          id: config.type.value.hashCode,
+          id: notificationIdFor(config.type),
           title: config.title,
           body: config.body,
           scheduledDate: scheduledDate,
@@ -321,8 +351,9 @@ class ReminderService {
   Future<void> _showLocalNotification(ReminderConfig config) async {
     if (kIsWeb) return;
     await initialize();
-    final settings = await NotificationSettingsService.fetchSettings();
-    final soundEnabled = settings?.soundEnabled ?? true;
+    final savedSettings = await StorageHelper.getNotificationSettings();
+    final soundEnabled =
+        (savedSettings?['sound_enabled'] as bool?) ?? true;
 
     NotificationDetails buildDetails({required bool includeLargeIcon}) {
       final androidDetails = _buildAndroidDetails(
@@ -365,7 +396,7 @@ class ReminderService {
     } on PlatformException catch (e) {
       if (e.code == 'invalid_large_icon') {
         await _plugin.show(
-          id: config.type.value.hashCode,
+          id: notificationIdFor(config.type),
           title: config.title,
           body: config.body,
           notificationDetails: buildDetails(includeLargeIcon: false),
@@ -397,6 +428,8 @@ class ReminderService {
   Future<void> clearReminder(String type) async {
     if (kIsWeb) return;
     await initialize();
+    await _plugin.cancel(id: notificationIdForValue(type));
+    // Also clean up any legacy hashCode-keyed schedules
     await _plugin.cancel(id: type.hashCode);
   }
 
@@ -404,6 +437,7 @@ class ReminderService {
     if (kIsWeb) return;
     await initialize();
     for (final type in ReminderType.values) {
+      await _plugin.cancel(id: notificationIdFor(type));
       await _plugin.cancel(id: type.value.hashCode);
     }
   }

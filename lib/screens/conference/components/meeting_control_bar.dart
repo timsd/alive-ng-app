@@ -120,6 +120,7 @@ class _MeetingControlBarState extends State<MeetingControlBar> {
     Color? activeColor,
     bool isDestructive = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 6),
       child: Material(
@@ -139,7 +140,9 @@ class _MeetingControlBarState extends State<MeetingControlBar> {
                     color: activeColor ??
                         (isDestructive
                             ? Colors.red.shade900
-                            : const Color(0xFF1E293B)),
+                            : (isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFF334155))),
                     shape: BoxShape.circle,
                     boxShadow: [
                       if (activeColor != null || isDestructive)
@@ -156,10 +159,10 @@ class _MeetingControlBarState extends State<MeetingControlBar> {
                 const SizedBox(height: 4),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white70,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -174,8 +177,14 @@ class _MeetingControlBarState extends State<MeetingControlBar> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      color: const Color(0xFF111418),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF111418) : const Color(0xFFF8FAFC),
+        border: isDark
+            ? null
+            : const Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Stack(
         alignment: Alignment.center,
@@ -383,7 +392,9 @@ class _MeetingControlBarState extends State<MeetingControlBar> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.8),
+                      color: isDark
+                          ? Colors.black.withValues(alpha: 0.8)
+                          : const Color(0xFF1E293B).withValues(alpha: 0.85),
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: Colors.white24,

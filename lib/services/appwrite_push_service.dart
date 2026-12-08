@@ -290,6 +290,33 @@ class AppwritePushService {
     // Subscribe to `all_users` FIRST so a transient DB write failure on
     // `push_tokens` can never prevent the device from receiving broadcasts.
     await subscribeCurrentTarget('all_users', targetId: targetId);
+
+    // Server-side backup sync guarantees newly created user accounts are
+    // attached to `all_users` even if client topic subscription races.
+    bool pushEnabled = true;
+    try {
+      final saved = await StorageHelper.getNotificationSettings();
+      if (saved != null && saved['push_notifications_enabled'] is bool) {
+        pushEnabled = saved['push_notifications_enabled'] as bool;
+      }
+    } catch (_) {}
+    try {
+      await AlwaysOnApiClient.instance.post(
+        path: '/api/push',
+        fallbackFunctionId: AppwriteBackendConfig.sendPushFunctionId,
+        body: {
+          'action': 'register_user_device',
+          'token': trimmedToken,
+          'targetId': targetId,
+          'platform': defaultTargetPlatform.name,
+          'subscribeAllUsers': pushEnabled,
+        },
+        timeout: const Duration(seconds: 10),
+      );
+    } catch (e) {
+      _logger.warning('Server push target sync skipped: $e');
+    }
+
     await subscribeAdminTopicsIfEligible(
       targetId: targetId,
       userId: resolvedUserId,

@@ -5,6 +5,29 @@ Format: [Semantic Versioning](https://semver.org) - `MAJOR.MINOR.PATCH+BUILD`
 
 ---
 
+## [2.0.17+28] - 2026-12-08
+
+### Added & Changed
+- **Always-On Core API Auth Mail (`server/payment_api/auth_mail.mjs`)**:
+  - Added `/api/auth/send-verification`, `/api/auth/confirm-verification`, `/api/auth/send-recovery`, and `/api/auth/confirm-recovery` routes backed by HMAC-SHA256 signed single-use tokens (`av1.*`, `ar1.*`) and wide responsive **ALIVE Nigeria App** Resend HTML templates (removing legacy `dbalive-app` Appwrite mail headers).
+- **Web Legal, Safety Center & Impact Hub 3D Updates**:
+  - Updated `web/privacy-policy.html`, `web/terms-conditions.html`, `web/policies.css`, and `web/policies.js` with responsive mobile navigation drawers, collapsible disclosure arrows, and `web/safety.html` Safety Center populated with 9 real ZavTech/ALIVE SVGs in `web/images/apps/`.
+  - Updated Impact Hub 3D interactive walkthrough (`web/alive_ng_3d_viewer.html`).
+- **ALIVE Scribe & LiveKit Real-Time Enhancements**:
+  - Added throttled live interim dictation preview (`AliveScribeService.interimPreviewStream`) and live draft bubble rendering in `LeaderMeetingTranscriptionScreen`.
+  - Enabled automatic meeting minutes `.docx` capture on manual Scribe stop and PiP leave (`saveAndDisposeGlobalRetainedScribe`), plus `rootMessengerKey` fallback notices after screen exit.
+  - Wired `LiveKitMeetingGateway` `ActiveSpeakersChangedEvent` normalized `audioLevel` to `VoiceActivityBars` in participant lists and video stages, and added live Light/Dark theme support + toggle across `LiveKitMeetingScreen`, `MeetingControlBar`, and `MeetingGalleryView`.
+- **Podcast Transcription Pipeline (`server/payment_api/podcast_transcription.mjs`)**:
+  - Added `no_speech_prob` music detection (`[Music]`), ALL-CAPS sentence-case normalization (`normalizeAllCapsText`), and Whisper hallucination stripping, and cleaned live Appwrite sermon transcripts (`episode_mec_agana_01`, `podcast_mec_agana_01`).
+
+### Fixed & Hardened
+- **Coolify Runtime Secrets Isolation**: Configured all 50 env entries (`25` production + `25` preview) on `ALIVE Always-On Core API` (`gmt9z9bhyh9cs4qxhjcccoew`) with `is_buildtime=false` so zero secrets enter Docker build args or image layers.
+- **Google Sign-In / Sign-Up Stalls**: Fixed Web user-gesture stripping in `AppwriteAuthService.signInWithGoogle` by clearing cookie fallback synchronously and using `redirectWebPage`, removed CredentialManager pre-sign-out hangs and added explicit timeouts and OAuth2 fallback on interrupted native prompts (`google_sign_in ^7.2.0`), normalized `/v1` in `googleNativeAuth`, and scoped streaming timeout error messages cleanly.
+- **New Account Push & Daily Reminder Delivery**: Triggered OS permission sync and default/saved daily reminder scheduling in `NotificationService.onAuthUserChanged`, guaranteed `all_users` topic attachment via `sendPush` `register_user_device`, persisted notification preferences locally before remote sync in `NotificationSettingsService.updateSettings`, and switched `ReminderService` from non-deterministic `.hashCode` IDs to FNV-1a / stable IDs.
+- **Forgot Password Dialog**: Widened `_showForgotPasswordDialog` (`AlertDialog` container) and fixed localization lookup (`password_reset_email_sent`).
+
+---
+
 ## [2.0.10+21] - 2026-11-21
 
 ### Added

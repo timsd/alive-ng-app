@@ -269,6 +269,9 @@ class MeetingVideoGridStage extends ConsumerWidget {
                                   )
                                 : VoiceActivityBars(
                                     isActive: isSpeaking,
+                                    level: p.audioLevel > 0
+                                        ? p.audioLevel
+                                        : null,
                                     barCount: 3,
                                     activeColor: Colors.greenAccent,
                                     inactiveColor: Colors.white54,
@@ -446,6 +449,7 @@ class MeetingParticipantStrip extends ConsumerWidget {
                           else
                             VoiceActivityBars(
                               isActive: p.isSpeaking,
+                              level: p.audioLevel > 0 ? p.audioLevel : null,
                               barCount: 3,
                               activeColor: Colors.greenAccent,
                               inactiveColor: Colors.white54,

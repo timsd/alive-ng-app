@@ -291,7 +291,9 @@ class SignInController extends Notifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
 
     try {
-      final result = await _gateway.signInWithGoogle();
+      final result = await _gateway.signInWithGoogle().timeout(
+            const Duration(seconds: 90),
+          );
       if (!ref.mounted) return;
       if (!result.isSuccess) {
         if (result.error == 'canceled') {

@@ -18,7 +18,7 @@ function getAllowedClientIds() {
 async function verifyGoogleIdToken(idToken) {
   const res = await fetch(
     `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
-    { method: 'GET' },
+    { method: 'GET', signal: AbortSignal.timeout(8000) },
   );
   const text = await res.text();
   let payload = {};
@@ -67,9 +67,19 @@ export default async ({ req, res, log, error }) => {
     if (req.method && req.method.toUpperCase() !== 'POST') {
       return res.json({ error: 'Method not allowed. Use POST.' }, 405);
     }
-    const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT || DEFAULT_ENDPOINT;
-    const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID;
-    const apiKey = process.env.APPWRITE_FUNCTION_API_KEY || req.headers['x-appwrite-key'];
+    const rawEndpoint = (
+      process.env.APPWRITE_FUNCTION_API_ENDPOINT ||
+      process.env.APPWRITE_ENDPOINT ||
+      DEFAULT_ENDPOINT
+    )
+      .trim()
+      .replace(/\/+$/, '');
+    const endpoint = rawEndpoint.endsWith('/v1') ? rawEndpoint : `${rawEndpoint}/v1`;
+    const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID;
+    const apiKey =
+      process.env.APPWRITE_FUNCTION_API_KEY ||
+      process.env.APPWRITE_API_KEY ||
+      req.headers['x-appwrite-key'];
 
     if (!projectId || !apiKey) {
       error('Missing APPWRITE_FUNCTION_PROJECT_ID or APPWRITE_FUNCTION_API_KEY.');

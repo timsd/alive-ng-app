@@ -139,8 +139,16 @@ class ErrorHandler {
     }
 
     // 3. Live Broadcast & Streaming Errors
-    if (lower.contains('timeout') || lower.contains('aborted due to timeout')) {
+    if ((lower.contains('timeout') || lower.contains('aborted due to timeout')) &&
+        (lower.contains('stream') ||
+            lower.contains('broadcast') ||
+            lower.contains('livekit') ||
+            lower.contains('egress') ||
+            lower.contains('rtmp'))) {
       return 'Live broadcast connection timed out. Please verify your stream server connection and try again.';
+    }
+    if (lower.contains('timeout') || lower.contains('aborted due to timeout')) {
+      return 'The request timed out. Please check your connection and try again.';
     }
     if (lower.contains('facebook stream key')) {
       return 'Facebook live stream key is not configured. Please check it in Admin App Settings.';

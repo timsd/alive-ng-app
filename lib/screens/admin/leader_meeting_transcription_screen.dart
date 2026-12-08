@@ -106,11 +106,13 @@ class _LeaderMeetingTranscriptionScreenState
 
   AliveScribeService? _scribeService;
   StreamSubscription? _transcriptSub;
+  StreamSubscription? _interimSub;
   StreamSubscription? _decisionsSub;
   StreamSubscription? _actionItemsSub;
   StreamSubscription? _roomStatusSub;
 
   List<ScribeTranscriptPacket> _transcript = [];
+  ScribeTranscriptPacket? _interimPacket;
   List<ScribeDecision> _decisions = [];
   List<ScribeActionItem> _actionItems = [];
 
@@ -195,6 +197,16 @@ class _LeaderMeetingTranscriptionScreenState
           _transcript = list;
         });
         _scrollToBottom();
+      }
+    });
+
+    _interimPacket = _scribeService!.currentInterimPreview;
+    _interimSub = _scribeService!.interimPreviewStream.listen((interim) {
+      if (mounted) {
+        setState(() {
+          _interimPacket = interim;
+        });
+        if (interim != null) _scrollToBottom();
       }
     });
 
@@ -539,6 +551,7 @@ class _LeaderMeetingTranscriptionScreenState
   void dispose() {
     _durationTimer?.cancel();
     _transcriptSub?.cancel();
+    _interimSub?.cancel();
     _decisionsSub?.cancel();
     _actionItemsSub?.cancel();
     _roomStatusSub?.cancel();
@@ -996,7 +1009,8 @@ class _LeaderMeetingTranscriptionScreenState
   //  Tab 1: Multi-Speaker Cleaned Transcript List
   // ──────────────────────────────────────────────────────────
   Widget _buildLiveTranscriptTab(bool isDark) {
-    if (_transcript.isEmpty) {
+    final interim = _interimPacket;
+    if (_transcript.isEmpty && interim == null) {
       final isListening = _scribeService?.isListening == true;
       return Center(
         child: Padding(
@@ -1040,12 +1054,14 @@ class _LeaderMeetingTranscriptionScreenState
       );
     }
 
+    final totalCount = _transcript.length + (interim != null ? 1 : 0);
     return ListView.builder(
       controller: _transcriptScrollController,
       padding: const EdgeInsets.all(16),
-      itemCount: _transcript.length,
+      itemCount: totalCount,
       itemBuilder: (context, index) {
-        final packet = _transcript[index];
+        final isInterim = interim != null && index == _transcript.length;
+        final packet = isInterim ? interim : _transcript[index];
         final avatarBg = _getSpeakerColor(packet.speakerName);
         final color = _getSpeakerColor(packet.speakerName, isDark: isDark);
         final timeStr = DateFormat('HH:mm').format(packet.timestamp);
@@ -1091,12 +1107,18 @@ class _LeaderMeetingTranscriptionScreenState
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: color.withValues(alpha: isDark ? 0.18 : 0.1),
+                              color: isInterim
+                                  ? const Color(0xFF16A34A).withValues(alpha: 0.16)
+                                  : color.withValues(alpha: isDark ? 0.18 : 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              packet.speakerRole,
-                              style: TextStyle(fontSize: 9, color: color, fontWeight: FontWeight.w600),
+                              isInterim ? 'LIVE DRAFT' : packet.speakerRole,
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: isInterim ? const Color(0xFF16A34A) : color,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                           const Spacer(),

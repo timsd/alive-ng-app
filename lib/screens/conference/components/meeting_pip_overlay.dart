@@ -66,9 +66,12 @@ class _MeetingPipOverlayState extends ConsumerState<MeetingPipOverlay> {
         if (action == 'toggle_mic') {
           await gateway.toggleAudio();
         } else if (action == 'leave_meeting') {
-          LiveKitMeetingScreen.disposeGlobalRetainedScribe();
+          final roomName = gateway.currentSession.roomName;
           ref.read(hasActiveMeetingSessionProvider.notifier).state = false;
           await gateway.leaveMeeting();
+          await LiveKitMeetingScreen.saveAndDisposeGlobalRetainedScribe(
+            roomTitle: roomName,
+          );
         }
       },
     );

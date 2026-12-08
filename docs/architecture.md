@@ -1,6 +1,6 @@
 # ALIVE Nigeria App — Architecture Decision Record
 
-> **Last Updated**: September 4, 2026
+> **Last Updated**: December 8, 2026
 > **Status**: Active & Enforced
 
 ---
@@ -82,22 +82,18 @@ All four commands should return **zero results**.
 
 ---
 
-## 2. Framework Dependency Freeze Policy
-
-### Rule
-
-> **Keep `flutter_riverpod` pinned to `2.6.x` and `go_router` pinned to `14.x` until feature requirements strictly mandate an upgrade.**
+## 2. Framework Dependency Alignment
 
 ### Current Pinned Versions
 
-| Package | Pinned Version | Reason |
+| Package | Version Constraint | Notes |
 |---|---|---|
-| `flutter_riverpod` | `^2.6.1` | Stable Riverpod 2.x API; avoid Generator/Notifier migration churn |
-| `go_router` | `^14.0.0` | Stable routing API; v15+ may introduce StatefulShellRoute changes |
-| `appwrite` | `^26.1.0` | Latest SDK; upgraded from v21 via adapter pattern (Phase 4) |
-| `livekit_client` | `^2.7.0` | Stable; isolated behind `MeetingGateway` adapter |
-| `paystack_flutter_sdk` | `^0.0.1-alpha.2` | Alpha; isolated behind `PaymentGateway` adapter |
-| `sqflite` | `^2.4.2` | Stable; confined to `*_database_helper.dart` files |
+| `flutter_riverpod` | `^3.5.0` | Riverpod 3 `Notifier` / `AsyncNotifier` architecture across `lib/providers/` |
+| `go_router` | `^18.1.5` | Path-based URL routing (`usePathUrlStrategy`) across web & mobile deep links |
+| `appwrite` | `^28.6.1` | Isolated behind `AuthGateway` adapter & Appwrite service layer |
+| `livekit_client` | `^2.11.0` | Isolated behind `MeetingGateway` (`LiveKitMeetingGateway`) |
+| `paystack_flutter_sdk` | adapter-isolated | Isolated behind `PaymentGateway` (`PaystackPaymentGateway`) |
+| `sqflite` | `^2.4.5` (`sqflite_common_ffi_web ^1.2.0`) | Confined to `*_database_helper.dart` files |
 
 ### Upgrade Protocol
 

@@ -8,10 +8,12 @@ This project is in the final live-deployment stage of the Firebase-to-Appwrite m
 - Enable Account, Databases, Storage, Teams, Users, Functions, Messaging, GraphQL, and Sites.
 - Enable auth methods used by the app: email/password, Google OAuth, JWT, phone, invites, anonymous, email OTP, and magic URL.
 - Add web platforms / allowed origins for `https://app.alivenigeria.org` and the active Coolify app domain.
-- Configure Google OAuth redirects:
-  - Success: `https://app.alivenigeria.org/#/home`
-  - Failure: `https://app.alivenigeria.org/#/auth`
-- Configure password recovery redirect: `https://app.alivenigeria.org/#/reset-password`.
+- Configure Google OAuth redirects (path-based URL strategy, no `/#/`):
+  - Success: `https://app.alivenigeria.org/home`
+  - Failure: `https://app.alivenigeria.org/auth`
+- Configure password recovery & verification redirects (also handled via Core API Resend mail):
+  - `https://app.alivenigeria.org/reset-password`
+  - `https://app.alivenigeria.org/verify-email`
 - Provision infrastructure with `npm run appwrite:provision:legacy` while the server is Appwrite `1.7.4`.
 - `npm run appwrite:dry-run` is the safe local validation command and should pass before any apply.
 - Required local/provisioning env: `APPWRITE_API_KEY`.
@@ -53,7 +55,8 @@ Current production provisioning status:
   - `Appwrite` for backend, auth, database, storage, functions, and messaging.
   - `LiveKit` for meetings/calls.
   - `GlitchTip` for crash/error reporting.
-  - `ALIVE Flutter Web` for the public website/web-app at `https://app.alivenigeria.org`.
+  - `ALIVE Flutter Web` (`o8splgp9v0w1ak7cn7t2ecgq`) at `https://app.alivenigeria.org` (root `Dockerfile`, public `FLUTTER_BUILD_ARGS` only).
+  - `ALIVE Always-On Core API` (`gmt9z9bhyh9cs4qxhjcccoew`) at `https://pay.alivenigeria.org` (`Dockerfile.payments`, Node 20 + `ffmpeg`, all secrets enforced with `is_buildtime=false`).
 - If Coolify only shows Appwrite, LiveKit, and GlitchTip, the Flutter web app resource has not been created yet.
 - Deploy from the root `Dockerfile`; it builds Flutter web and serves through Nginx on port `80`.
 - Point the public domain to the Coolify app and configure the service port as `80`.
@@ -85,6 +88,23 @@ Current production provisioning status:
   - Application > Logs: look for Flutter build failure, Nginx startup failure, or container health failure.
   - Server DNS: `A app.alivenigeria.org` points to the server public IP.
   - Proxy: ensure Coolify proxy routes `app.alivenigeria.org` to the Flutter web app, not Appwrite or LiveKit.
+
+### Automated Backups (Cloudflare R2 Object Storage)
+
+Coolify backs up databases directly to S3-compatible object storage. Cloudflare R2 is configured for zero egress fees and automated database snapshots:
+- **Provider**: Cloudflare R2 (S3-Compatible)
+- **Bucket**: `alive-coolify-backups`
+- **Location**: Western Europe (`WEUR`)
+- **S3 Endpoint**: `https://2845b708662490a3921c7ff0dd48a099.r2.cloudflarestorage.com`
+- **Region**: `auto`
+- **Coolify S3 Storage UUID**: `faons4g1qjkos9rqqe4lb8sv`
+
+To schedule backups for the Appwrite MariaDB database:
+1. In Coolify (`http://51.170.140.31:8000`), open **Projects** > **ALIVE-NG APP** > **alive-eng** service.
+2. Select **appwrite-mariadb** > **Backups**.
+3. Choose S3 Storage: **Cloudflare R2 Alive Backups** (`faons4g1qjkos9rqqe4lb8sv`).
+4. Set backup frequency (e.g., `0 2 * * *` for daily at 2:00 AM) and enable backup retention.
+5. Click **Backup Now** to trigger an immediate snapshot and verify that the file appears in Cloudflare R2.
 
 ### Flutter Web Resource Setup
 

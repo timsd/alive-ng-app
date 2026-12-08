@@ -182,6 +182,8 @@ class AliveScribeService {
 
   final _transcriptStreamController =
       StreamController<List<ScribeTranscriptPacket>>.broadcast();
+  final _interimPreviewController =
+      StreamController<ScribeTranscriptPacket?>.broadcast();
   final _decisionsStreamController =
       StreamController<List<ScribeDecision>>.broadcast();
   final _actionItemsStreamController =
@@ -192,6 +194,8 @@ class AliveScribeService {
   DateTime? _meetingStartTime;
   Timer? _watchdogTimer;
   Timer? _speechPauseCommitTimer;
+  ScribeTranscriptPacket? _currentInterimPreview;
+  DateTime _lastInterimEmitAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   AliveScribeService({
     required MeetingGateway gateway,
@@ -298,6 +302,9 @@ class AliveScribeService {
 
   Stream<List<ScribeTranscriptPacket>> get transcriptStream =>
       _transcriptStreamController.stream;
+  Stream<ScribeTranscriptPacket?> get interimPreviewStream =>
+      _interimPreviewController.stream;
+  ScribeTranscriptPacket? get currentInterimPreview => _currentInterimPreview;
   Stream<List<ScribeDecision>> get decisionsStream =>
       _decisionsStreamController.stream;
   Stream<List<ScribeActionItem>> get actionItemsStream =>
@@ -511,6 +518,19 @@ class AliveScribeService {
 
           _currentSessionWords = rawText;
 
+          // Emit throttled live interim preview (~250ms) so speakers see
+          // continuous words appearing before the pause commit fires.
+          if (!result.finalResult) {
+            final pendingDelta = _extractUncommittedDelta(rawText.trim());
+            final now = DateTime.now();
+            if (pendingDelta.isNotEmpty &&
+                now.difference(_lastInterimEmitAt) >=
+                    const Duration(milliseconds: 220)) {
+              _lastInterimEmitAt = now;
+              _emitInterimPreview(pendingDelta);
+            }
+          }
+
           // Smart continuous commit: if user pauses speaking for ~1.8s, commit only
           // the word-aligned uncommitted delta so revisions never slice or duplicate.
           _speechPauseCommitTimer?.cancel();
@@ -562,8 +582,36 @@ class AliveScribeService {
     }
   }
 
+  void _emitInterimPreview(String rawDelta) {
+    if (_isDisposed || _interimPreviewController.isClosed) return;
+    final clean = cleanDisfluencies(rawDelta);
+    if (clean.isEmpty) {
+      _clearInterimPreview();
+      return;
+    }
+    _currentInterimPreview = ScribeTranscriptPacket(
+      id: 'interim_${localUserId}_${DateTime.now().millisecondsSinceEpoch}',
+      speakerId: localUserId,
+      speakerName: localUserName,
+      speakerRole: localUserRole,
+      text: clean,
+      timestamp: DateTime.now(),
+      isFinal: false,
+    );
+    _interimPreviewController.add(_currentInterimPreview);
+  }
+
+  void _clearInterimPreview() {
+    if (_currentInterimPreview == null) return;
+    _currentInterimPreview = null;
+    if (!_isDisposed && !_interimPreviewController.isClosed) {
+      _interimPreviewController.add(null);
+    }
+  }
+
   void _commitPendingSpeech() {
     _speechPauseCommitTimer?.cancel();
+    _clearInterimPreview();
     final trimmed = _currentSessionWords.trim();
     if (trimmed.isEmpty) return;
 
@@ -638,6 +686,7 @@ class AliveScribeService {
     _speechPauseCommitTimer = null;
     if (!_isDisposed) {
       _commitPendingSpeech();
+      _clearInterimPreview();
     }
     try {
       await _speechToText.stop();
@@ -1890,6 +1939,9 @@ class AliveScribeService {
     voiceLevelNotifier.dispose();
     if (!_transcriptStreamController.isClosed) {
       _transcriptStreamController.close();
+    }
+    if (!_interimPreviewController.isClosed) {
+      _interimPreviewController.close();
     }
     if (!_decisionsStreamController.isClosed) {
       _decisionsStreamController.close();

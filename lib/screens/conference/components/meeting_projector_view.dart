@@ -106,6 +106,7 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
     Color? activeColor,
     bool isDestructive = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 6),
       child: Material(
@@ -125,7 +126,9 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
                     color: activeColor ??
                         (isDestructive
                             ? Colors.red.shade900
-                            : const Color(0xFF1E293B)),
+                            : (isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFF334155))),
                     shape: BoxShape.circle,
                     boxShadow: [
                       if (activeColor != null || isDestructive)
@@ -141,10 +144,10 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
                 const SizedBox(height: 4),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white70,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -159,8 +162,14 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final participants = widget.session.participants;
     final activePresenter = widget.session.activeScreenShareName;
-    final isPresenting = widget.session.isScreenShareEnabled || activePresenter != null;
+    final isPresenting = activePresenter != null || widget.session.isScreenShareEnabled;
+    final headerBg = isDark ? const Color(0xFF111418) : const Color(0xFFF8FAFC);
+    final stageBg = isDark ? const Color(0xFF0A0D11) : const Color(0xFFF1F5F9);
+    final headerFg = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subFg = isDark ? Colors.white70 : const Color(0xFF475569);
 
     return SafeArea(
       child: Stack(
@@ -171,11 +180,16 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
               // Projector Header Bar (Clean: duplicate buttons removed from header)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                color: const Color(0xFF111418),
+                decoration: BoxDecoration(
+                  color: headerBg,
+                  border: isDark
+                      ? null
+                      : const Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                ),
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      icon: Icon(Icons.arrow_back, color: headerFg),
                       tooltip: 'Switch to List View',
                       onPressed: _exitProjector,
                     ),
@@ -219,8 +233,8 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
                             widget.session.isInBreakoutRoom
                                 ? (widget.session.activeBreakoutRoomName ?? 'Breakout Room')
                                 : widget.roomTitle,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: headerFg,
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
@@ -229,8 +243,8 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
                           Text(
                             isPresenting
                                 ? 'Screen Share: ${activePresenter ?? "You are presenting"}'
-                                : 'Attendees: ${widget.session.participants.length} connected',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                : 'Attendees: ${participants.length} connected',
+                            style: TextStyle(color: subFg, fontSize: 12),
                           ),
                         ],
                       ),
@@ -243,7 +257,7 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  color: const Color(0xFF0A0D11),
+                  color: stageBg,
                   child: isPresenting
                       ? Column(
                           children: [
@@ -273,7 +287,12 @@ class _MeetingGalleryViewState extends State<MeetingGalleryView> {
 
               // Slideable Bottom Control Bar in Stage Mode
               Container(
-                color: const Color(0xFF111418),
+                decoration: BoxDecoration(
+                  color: headerBg,
+                  border: isDark
+                      ? null
+                      : const Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Stack(
                   alignment: Alignment.center,

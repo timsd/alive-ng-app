@@ -53,6 +53,12 @@ import googleNativeAuthHandler from '../../appwrite_functions/googleNativeAuth/s
 import deleteAccountHandler from '../../appwrite_functions/deleteAccount/src/main.js';
 import sendPushHandler from '../../appwrite_functions/sendPush/src/main.js';
 import sendEmailHandler from '../../appwrite_functions/sendEmail/src/main.js';
+import {
+  handleConfirmRecovery,
+  handleConfirmVerification,
+  handleSendRecovery,
+  handleSendVerification,
+} from './auth_mail.mjs';
 import { handlePodcastTranscribeRequest } from './podcast_transcription.mjs';
 
 const PORT = Number(process.env.PORT || 4040);
@@ -172,6 +178,10 @@ const ROUTES = [
   '/api/livekit/token',
   '/api/livekit/broadcast',
   '/api/auth/google',
+  '/api/auth/send-verification',
+  '/api/auth/confirm-verification',
+  '/api/auth/send-recovery',
+  '/api/auth/confirm-recovery',
   '/api/auth/delete-account',
   '/api/push',
   '/api/email',
@@ -561,6 +571,18 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
         break;
       case '/api/auth/google':
         await googleNativeAuthHandler({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/auth/send-verification':
+        await handleSendVerification({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/auth/confirm-verification':
+        await handleConfirmVerification({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/auth/send-recovery':
+        await handleSendRecovery({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/auth/confirm-recovery':
+        await handleConfirmRecovery({ req: reqAdapter, res: resAdapter, log, error });
         break;
       case '/api/auth/delete-account':
         await deleteAccountHandler({ req: reqAdapter, res: resAdapter, log, error });

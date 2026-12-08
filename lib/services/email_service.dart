@@ -400,25 +400,34 @@ class EmailService {
     final resetUrl =
         '${AppwriteBackendConfig.passwordRecoveryUrl}?userId=${Uri.encodeComponent(userId)}'
         '&secret=${Uri.encodeComponent(secret)}';
-    final html =
-        '<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;'
-        'color:#17263B;max-width:600px;margin:0 auto;padding:24px;">'
-        '<h2 style="color:#233E5F;margin:0 0 16px;">Reset your password</h2>'
-        '<p>Hi ${htmlEscape.convert(displayName)},</p>'
-        '<p>We received a request to reset the password for your ALIVE Nigeria '
+    final html = '<!DOCTYPE html><html lang="en"><body style="margin:0;padding:0;background-color:#F5F3EE;'
+        'font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#17263B;">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" '
+        'style="background-color:#F5F3EE;padding:28px 12px;"><tr><td align="center">'
+        '<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" '
+        'style="width:100%;max-width:600px;background-color:#FFFFFF;border-radius:16px;border:1px solid #E7E0D1;overflow:hidden;">'
+        '<tr><td style="background-color:#233E5F;padding:26px 28px;text-align:center;">'
+        '<div style="color:#E5B94D;font-size:21px;font-weight:800;">ALIVE Nigeria App</div>'
+        '</td></tr>'
+        '<tr><td style="padding:32px 28px;">'
+        '<h2 style="color:#17263B;margin:0 0 16px;font-size:20px;">Reset your password</h2>'
+        '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${htmlEscape.convert(displayName)},</p>'
+        '<p style="margin:0 0 18px;font-size:15px;line-height:1.6;">We received a request to reset the password for your ALIVE Nigeria '
         'App account. Tap the button below to choose a new password. '
         'The link expires in about one hour and can only be used once.</p>'
         '<p style="margin:24px 0;text-align:center;">'
         '<a href="$resetUrl" style="display:inline-block;background:#233E5F;'
-        'color:#fff;text-decoration:none;padding:12px 28px;border-radius:8px;'
-        'font-weight:700;">Reset my password</a></p>'
-        '<p style="color:#64748B;font-size:13px;">If the button does not work, '
-        'copy and paste this link into your browser:<br>$resetUrl</p>'
-        '<p style="color:#64748B;font-size:13px;">Did not request this? '
+        'color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;'
+        'font-weight:700;font-size:15px;">Reset my password</a></p>'
+        '<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:16px;">'
+        '<p style="color:#475569;font-size:12px;margin:0 0 4px;">If the button does not work, '
+        'copy and paste this link into your browser:</p>'
+        '<div style="color:#233E5F;font-size:12px;word-break:break-all;">$resetUrl</div></div>'
+        '<p style="color:#64748B;font-size:13px;margin:0;">Did not request this? '
         'You can safely ignore this email — contact us at '
         '<a href="mailto:${AppwriteBackendConfig.supportEmail}">'
         '${AppwriteBackendConfig.supportEmail}</a> if you are concerned.</p>'
-        '</body></html>';
+        '</td></tr></table></td></tr></table></body></html>';
 
     await sendCustomEmail(
       toEmail: toEmail,

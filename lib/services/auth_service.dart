@@ -264,6 +264,9 @@ class AuthService {
     // one carrying a usable secret, and it is built from the `url` passed to
     // createRecovery above.
     final secret = token.secret.trim();
+    if (secret == 'sent_via_resend') {
+      return true;
+    }
     if (secret.isEmpty) {
       _logger.warning(
         'createRecovery returned no secret for $normalized; relying on Appwrite\'s '

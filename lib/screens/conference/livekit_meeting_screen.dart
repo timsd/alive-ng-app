@@ -16,6 +16,7 @@ import '../../models/meeting_models.dart';
 import '../../providers/appwrite_auth_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/meeting_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../services/alive_scribe_service.dart';
 import '../../services/appwrite_meeting_file_service.dart';
 import '../../services/auth_service.dart';
@@ -61,6 +62,14 @@ class LiveKitMeetingScreen extends ConsumerStatefulWidget {
   /// Disposes any retained ALIVE Scribe session (safe to invoke from PiP overlay).
   static void disposeGlobalRetainedScribe() =>
       _LiveKitMeetingScreenState.disposeGlobalRetainedScribe();
+
+  /// Auto-saves any unsaved retained Scribe transcript before disposing.
+  static Future<void> saveAndDisposeGlobalRetainedScribe({
+    String? roomTitle,
+  }) =>
+      _LiveKitMeetingScreenState.saveAndDisposeGlobalRetainedScribe(
+        roomTitle: roomTitle,
+      );
 
   @override
   ConsumerState<LiveKitMeetingScreen> createState() =>
@@ -116,6 +125,53 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
     _retainedScribeService = null;
     _retainedScribeRoom = null;
     active?.dispose();
+  }
+
+  /// Auto-saves any unsaved retained Scribe transcript before disposing (e.g. PiP leave).
+  static Future<void> saveAndDisposeGlobalRetainedScribe({
+    String? roomTitle,
+  }) async {
+    final active = _retainedScribeService;
+    final room = (roomTitle?.trim().isNotEmpty == true)
+        ? roomTitle!.trim()
+        : (_retainedScribeRoom ?? 'ALIVE Meeting');
+    _retainedScribeService = null;
+    _retainedScribeRoom = null;
+    if (active == null) return;
+    try {
+      if (active.isListening) {
+        await active.stopListening();
+      }
+      if (active.transcript.isNotEmpty) {
+        final existing = await AppwriteMeetingFileService.instance
+            .findExistingMeetingMinutes(roomTitle: room);
+        if (existing == null) {
+          final officialJson = active.generateOfficialMinutesJson(
+            meetingTitle: room,
+            meetingType: 'Meeting',
+          );
+          final bytes = await DocxReportGenerator.generateMeetingMinutesDocx(
+            meetingTitle: room,
+            meetingType: 'Meeting',
+            markdownContent: officialJson,
+          );
+          final dateClean = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+          final sanitized = room.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+          final user = AuthService.instance.currentUser;
+          await AppwriteMeetingFileService.instance.uploadMeetingFileBytes(
+            bytes,
+            fileName: 'Minutes_${sanitized}_$dateClean.docx',
+            description: 'Auto-saved minutes & transcript for "$room".',
+            uploaderId: user?.uid ?? 'alive-scribe',
+            uploadedBy: user?.displayName ?? 'ALIVE Scribe',
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[ALIVE Scribe] PiP auto-save note: $e');
+    } finally {
+      active.dispose();
+    }
   }
 
   void _disposeRetainedScribe() {
@@ -436,12 +492,19 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
 
     if (!isRemoteTrigger && mounted && _canControlScribeForRoom) {
       final gateway = ref.read(meetingGatewayProvider);
-    _gateway = gateway;
+      _gateway = gateway;
       gateway.sendDataChannelMessage({
         'type': 'alive_scribe_control',
         'action': 'stop_recording',
         'isHost': true,
       });
+    }
+
+    if (!isRemoteTrigger &&
+        _scribeService != null &&
+        _scribeService!.transcript.isNotEmpty &&
+        !_hasSavedMinutesForSession) {
+      unawaited(_autoSaveAndPromptMinutes());
     }
   }
 
@@ -637,7 +700,19 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
       _isSavingMinutes = false;
     }
 
-    if (!mounted) return;
+    if (!mounted) {
+      if (_hasSavedMinutesForSession && _savedMinutesFileName != null) {
+        rootScaffoldMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Meeting minutes auto-saved ($_savedMinutesFileName)',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
 
     await showDialog(
       context: context,
@@ -1128,7 +1203,9 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
           _minimizeMeeting();
         },
         child: Scaffold(
-          backgroundColor: Colors.black,
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? Colors.black
+              : const Color(0xFFF1F5F9),
           body: MeetingGalleryView(
             session: session,
             gateway: gateway,
@@ -1183,6 +1260,23 @@ class _LiveKitMeetingScreenState extends ConsumerState<LiveKitMeetingScreen> {
                 tooltip: 'Minimize to Floating Overlay',
                 onPressed: _minimizeMeeting,
               ),
+            IconButton(
+              icon: Icon(
+                Theme.of(context).brightness == Brightness.dark
+                    ? Icons.light_mode_rounded
+                    : Icons.dark_mode_rounded,
+              ),
+              tooltip: Theme.of(context).brightness == Brightness.dark
+                  ? 'Switch to Light Mode'
+                  : 'Switch to Dark Mode',
+              onPressed: () {
+                final isCurrentlyDark =
+                    Theme.of(context).brightness == Brightness.dark;
+                ref
+                    .read(themeModeProvider.notifier)
+                    .setThemeMode(isCurrentlyDark ? ThemeMode.light : ThemeMode.dark);
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.share_rounded),
               tooltip: 'Share Meeting Link',

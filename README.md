@@ -5,9 +5,10 @@ health education, missions, donations, chat, meetings, kids content, tracts,
 podcasts, and administrative coordination.
 
 The app is built as a single Flutter codebase for Android, web, Windows, and
-other Flutter-supported platforms. The current production direction is Appwrite
-for backend services, Coolify for web deployment, LiveKit for meetings, Paystack
-for payments, and Resend-backed Appwrite Functions for email.
+other Flutter-supported platforms. The production stack uses Appwrite
+for backend services, Coolify for web & Always-On Core API hosting (`Dockerfile` + `Dockerfile.payments`),
+LiveKit for meetings, Paystack for payments, Groq Whisper for podcast WebVTT transcription,
+and Resend-backed Node.js Core API + Appwrite Functions for email.
 
 ## What The App Provides
 
@@ -27,14 +28,15 @@ for payments, and Resend-backed Appwrite Functions for email.
 ## Current Stack
 
 - **Architecture:** Ports & Adapters (Hexagonal Architecture) — all 3rd-party SDKs (Appwrite, LiveKit, Paystack, SQLite) are strictly isolated behind abstract ports in `lib/services/ports/` and implemented via concrete adapters in `lib/services/adapters/`. Full details in [Architecture ADR](docs/architecture.md).
-- **Frontend:** Flutter (`v2.0.10+21`), Riverpod (pinned `^2.6.1`), GoRouter (`^18.1.3`), Material 3 theming
-- **Backend:** Appwrite 1.8 (`https://api.alivenigeria.org/v1`) & Appwrite Dart SDK (`^28.3.0`), Auth, TablesDB (82 live tables), Storage (9 live buckets including 200MB `app_releases` and 500MB media buckets), Functions (10 live functions in `appwrite_functions/`), Teams, Messaging topics, and Webhooks
-- **Web hosting:** Coolify Docker build (`https://app.alivenigeria.org`) serving Flutter web through Nginx
+- **Frontend:** Flutter (`v2.0.17+28`), Riverpod (`^3.5.0`), GoRouter (`^18.1.5`), path-based web URL routing (`usePathUrlStrategy`), Material 3 theming
+- **Backend:** Appwrite 1.8 (`https://api.alivenigeria.org/v1`) & Appwrite Dart SDK (`^28.6.1`), Auth, TablesDB, Storage (9 live buckets including `app_releases` and 500MB media buckets), Functions (`appwrite_functions/`), Teams, Messaging topics, and Webhooks
+- **Always-On Core API:** Coolify Docker Node 20 container (`server/payment_api/server.mjs` via `Dockerfile.payments` at `https://pay.alivenigeria.org`, UUID `gmt9z9bhyh9cs4qxhjcccoew`) with `ffmpeg`, handling zero-cold-start Paystack payments/webhooks, LiveKit tokens/egress, Google Auth exchange, Push registration/broadcasts, Resend verification/recovery/transactional emails, dynamic translation, and Groq Whisper podcast transcription — with **all secrets strictly runtime-only (`is_buildtime=false`)**.
+- **Web hosting:** Coolify Docker build (`https://app.alivenigeria.org`, UUID `o8splgp9v0w1ak7cn7t2ecgq`) serving Flutter web, responsive Legal/Safety Center pages, and 3D Impact Hub through Nginx
 - **Backups & Object Storage:** Automated Coolify database backups to Cloudflare R2 S3 Object Storage (`alive-coolify-backups`) with zero egress fees
 - **Android Compatibility:** Multi-ABI packaging (`armeabi-v7a`, `arm64-v8a`, `x86_64`) with `useLegacyPackaging = true` for full compatibility on 32-bit ARM userspace devices (e.g. Nokia G20) and 64-bit hardware alike
-- **Meetings:** LiveKit (isolated behind `MeetingGateway` port)
-- **Payments:** Paystack (isolated behind `PaymentGateway` port; server-side functions for verification/webhooks)
-- **Email:** Resend via the `send_email` Appwrite Function
+- **Meetings:** LiveKit (`^2.11.0`, isolated behind `MeetingGateway` port) + ALIVE Scribe continuous dictation
+- **Payments:** Paystack (isolated behind `PaymentGateway` port; server-side Core API & fallback functions for verification/webhooks)
+- **Email:** Resend via Always-On Core API (`/api/email`, `/api/auth/send-verification`, `/api/auth/send-recovery`) and `send_email` Appwrite Function
 - **Local data:** SQLite/Sqflite (confined to `*_database_helper.dart`), SharedPreferences, Secure Storage
 - **Push & Deep Links:** Appwrite Messaging with FCM Android/Web bridge, central URL routing for deep links across Bible, podcasts, tracts, prayer wall, and events
 - **Crash reporting:** GlitchTip using the Sentry-compatible Flutter SDK

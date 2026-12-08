@@ -1,5 +1,6 @@
 import 'package:appwrite/appwrite.dart' hide Permission;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +12,7 @@ import '../utils/logger.dart';
 import 'auth_service.dart';
 import 'appwrite_push_service.dart';
 import 'notification_service.dart' hide NotificationSettings;
+import 'reminder_service.dart';
 import 'storage_service.dart';
 
 class NotificationSettingsService {
@@ -37,7 +39,7 @@ class NotificationSettingsService {
     } catch (_) {}
   }
 
-  static Future<NotificationSettings?> fetchSettings() async {
+  static Future<NotificationSettings?> fetchSettings({bool silent = false}) async {
     try {
       final user = AuthService.instance.currentUser;
       if (user == null) return null;
@@ -89,12 +91,110 @@ class NotificationSettingsService {
       }
     } catch (error) {
       _logger.error('Error fetching notification settings: $error');
-      ToastUtils.showError('Could not load notification preferences');
+      // Fall back cleanly to locally cached settings so offline/new accounts
+      // still have working reminders.
+      try {
+        final local = await StorageHelper.getNotificationSettings();
+        if (local != null) {
+          return NotificationSettings.fromJson(local);
+        }
+      } catch (_) {}
+      if (!silent) {
+        ToastUtils.showError('Could not load notification preferences');
+      }
       return null;
     }
   }
 
+  static TimeOfDay _parseTimeStr(
+    String timeStr, {
+    required int defaultHour,
+    required int defaultMinute,
+  }) {
+    final parts = timeStr.split(':');
+    final hour =
+        parts.isNotEmpty ? int.tryParse(parts[0]) ?? defaultHour : defaultHour;
+    final minute = parts.length > 1
+        ? int.tryParse(parts[1]) ?? defaultMinute
+        : defaultMinute;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  /// Synchronizes OS-level daily local reminders from [settings].
+  static Future<void> syncReminderSchedules(
+    NotificationSettings settings,
+  ) async {
+    if (kIsWeb) return;
+    final morningTime = _parseTimeStr(
+      settings.morningReminderTime,
+      defaultHour: 7,
+      defaultMinute: 0,
+    );
+    final eveningTime = _parseTimeStr(
+      settings.eveningReminderTime,
+      defaultHour: 20,
+      defaultMinute: 0,
+    );
+
+    final reminders = <ReminderConfig>[
+      ReminderConfig(
+        type: ReminderType.dailyVerse,
+        title: 'Daily Verse Reminder',
+        body: 'Start your day with God\'s Word. Your daily verse is ready.',
+        time: morningTime,
+        enabled:
+            settings.pushNotificationsEnabled && settings.dailyVerseReminder,
+      ),
+      ReminderConfig(
+        type: ReminderType.study,
+        title: 'Study Reminder',
+        body: 'Continue your Bible study progress today.',
+        time: morningTime,
+        enabled: settings.pushNotificationsEnabled && settings.studyReminder,
+      ),
+      ReminderConfig(
+        type: ReminderType.mission,
+        title: 'Mission Reminder',
+        body: 'Check your mission and outreach activities.',
+        time: morningTime,
+        enabled: settings.pushNotificationsEnabled && settings.missionReminder,
+      ),
+      ReminderConfig(
+        type: ReminderType.prayer,
+        title: 'Prayer Reminder',
+        body: 'Take a moment this evening to pray.',
+        time: eveningTime,
+        enabled: settings.pushNotificationsEnabled && settings.prayerReminder,
+      ),
+      ReminderConfig(
+        type: ReminderType.healthTracking,
+        title: 'Health Reminder',
+        body: 'Log your daily health and wellness check-in.',
+        time: eveningTime,
+        enabled:
+            settings.pushNotificationsEnabled && settings.healthTrackingReminder,
+      ),
+      ReminderConfig(
+        type: ReminderType.bibleGameStreak,
+        title: 'Keep Your Bible Game Streak Alive!',
+        body:
+            'Practice a memory verse today to keep your daily Bible Game momentum going.',
+        time: eveningTime,
+        enabled: settings.pushNotificationsEnabled &&
+            settings.bibleGameStreakReminder,
+      ),
+    ];
+
+    await ReminderService().scheduleAllReminders(reminders);
+  }
+
   static Future<bool> updateSettings(NotificationSettings settings) async {
+    // Always persist locally and schedule OS reminders first so new/offline
+    // accounts never lose reminder preferences on a transient remote failure.
+    await _setLocalGameStreakPref(settings.bibleGameStreakReminder);
+    await StorageHelper.setNotificationSettings(settings.toLocalJson());
+    await syncReminderSchedules(settings);
+
     try {
       final user = AuthService.instance.currentUser;
       if (user == null) {
@@ -127,11 +227,14 @@ class NotificationSettingsService {
         );
       }
 
-      await _setLocalGameStreakPref(settings.bibleGameStreakReminder);
-      await StorageHelper.setNotificationSettings(settings.toLocalJson());
       if (!kIsWeb) {
         if (settings.pushNotificationsEnabled) {
-          await NotificationService.instance.ensurePushRegistered(force: true);
+          await NotificationService.instance.ensurePushRegistered(
+            userId: user.uid,
+            userEmail: user.email,
+            requestPermission: true,
+            force: true,
+          );
         } else {
           await AppwritePushService.instance.unsubscribeCurrentTarget('all_users');
           await AppwritePushService.instance.unsubscribeCurrentTarget('admins');
@@ -144,7 +247,7 @@ class NotificationSettingsService {
       return true;
     } catch (error) {
       _logger.error('Error updating notification settings: $error');
-      ToastUtils.showError('Could not save your preferences');
+      ToastUtils.showError('Saved locally, but could not sync preferences online');
       return false;
     }
   }

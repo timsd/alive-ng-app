@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart';
@@ -13,7 +14,7 @@ import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
 import '../utils/appwrite_upsert_helper.dart';
 import '../utils/web_launch_params.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../utils/web_redirect.dart';
 import 'package:flutter/painting.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -44,9 +45,11 @@ class AppwriteAuthService {
   static Future<void> _ensureGoogleSignInInitialized() async {
     final existing = _googleInitFuture;
     if (existing != null) return existing;
-    final future = GoogleSignIn.instance.initialize(
-      serverClientId: AppwriteBackendConfig.googleWebClientId,
-    );
+    final future = GoogleSignIn.instance
+        .initialize(
+          serverClientId: AppwriteBackendConfig.googleWebClientId,
+        )
+        .timeout(const Duration(seconds: 10));
     _googleInitFuture = future;
     try {
       await future;
@@ -72,7 +75,8 @@ class AppwriteAuthService {
   /// Get the currently authenticated user details.
   Future<models.User?> getCurrentUser() async {
     try {
-      _sharedCurrentUser = await _account.get();
+      _sharedCurrentUser =
+          await _account.get().timeout(const Duration(seconds: 12));
       if (_sharedCurrentUser != null) {
         await verifyAndSyncAdminRights(_sharedCurrentUser!.$id);
       }
@@ -381,9 +385,34 @@ class AppwriteAuthService {
     AlwaysOnApiClient.instance.clearAuthCache();
   }
 
-  Future<models.Token> sendPasswordRecovery(String email) {
+  Future<models.Token> sendPasswordRecovery(String email) async {
+    final normalized = email.trim();
+    if (AlwaysOnApiClient.instance.isConfigured) {
+      try {
+        final resp = await AlwaysOnApiClient.instance.post(
+          path: '/api/auth/send-recovery',
+          fallbackFunctionId: '',
+          body: {'email': normalized},
+          includeAuth: false,
+          timeout: const Duration(seconds: 15),
+        );
+        if (resp.isOk) {
+          final nowIso = DateTime.now().toIso8601String();
+          return models.Token(
+            $id: 'always_on_recovery',
+            $createdAt: nowIso,
+            userId: '',
+            secret: 'sent_via_resend',
+            expire: nowIso,
+            phrase: '',
+          );
+        }
+      } catch (e) {
+        debugPrint('Branded password recovery fallback to Appwrite: $e');
+      }
+    }
     return _account.createRecovery(
-      email: email,
+      email: normalized,
       url: AppwriteBackendConfig.passwordRecoveryUrl,
     );
   }
@@ -392,10 +421,41 @@ class AppwriteAuthService {
     required String userId,
     required String secret,
     required String password,
-  }) {
+  }) async {
+    final trimmedUserId = userId.trim();
+    final trimmedSecret = secret.trim();
+    if (trimmedSecret.startsWith('ar1.')) {
+      final resp = await AlwaysOnApiClient.instance.post(
+        path: '/api/auth/confirm-recovery',
+        fallbackFunctionId: '',
+        body: {
+          'userId': trimmedUserId,
+          'secret': trimmedSecret,
+          'password': password,
+        },
+        includeAuth: false,
+        timeout: const Duration(seconds: 15),
+      );
+      if (!resp.isOk) {
+        throw AppwriteException(
+          resp.errorMessage ?? 'Unable to reset password.',
+          resp.statusCode >= 400 ? resp.statusCode : 400,
+          'user_invalid_token',
+        );
+      }
+      final nowIso = DateTime.now().toIso8601String();
+      return models.Token(
+        $id: 'always_on_recovery_done',
+        $createdAt: nowIso,
+        userId: trimmedUserId,
+        secret: '',
+        expire: nowIso,
+        phrase: '',
+      );
+    }
     return _account.updateRecovery(
-      userId: userId,
-      secret: secret,
+      userId: trimmedUserId,
+      secret: trimmedSecret,
       password: password,
     );
   }
@@ -404,6 +464,7 @@ class AppwriteAuthService {
     final bodyJson = jsonEncode({'idToken': idToken});
 
     // 1. Primary path: Always-on zero-sleep API -> automatic Appwrite Function fallback
+    Exception? clientFailure;
     try {
       final resp = await AlwaysOnApiClient.instance.post(
         path: '/api/auth/google',
@@ -414,11 +475,17 @@ class AppwriteAuthService {
       );
       if (resp.data.isNotEmpty) {
         if (resp.errorMessage != null) {
-          throw Exception(resp.errorMessage);
+          clientFailure = Exception(resp.errorMessage);
+          // Do not swallow definitive 4xx auth rejections.
+          if (resp.statusCode >= 400 && resp.statusCode < 500) {
+            throw clientFailure;
+          }
+        } else {
+          return resp.data;
         }
-        return resp.data;
       }
     } catch (sdkErr) {
+      if (identical(sdkErr, clientFailure)) rethrow;
       debugPrint('google_native_auth primary note: $sdkErr; trying direct HTTP...');
     }
 
@@ -426,18 +493,20 @@ class AppwriteAuthService {
     final uri = Uri.parse(
       '${appwriteClient.endPoint}/functions/${AppwriteBackendConfig.googleNativeAuthFunctionId}/executions',
     );
-    final res = await http.post(
-      uri,
-      headers: {
-        'X-Appwrite-Project': AppwriteBackendConfig.projectId,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'body': bodyJson,
-        'async': false,
-        'method': 'POST',
-      }),
-    );
+    final res = await http
+        .post(
+          uri,
+          headers: {
+            'X-Appwrite-Project': AppwriteBackendConfig.projectId,
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'body': bodyJson,
+            'async': false,
+            'method': 'POST',
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final execMap = jsonDecode(res.body);
       if (execMap is Map<String, dynamic>) {
@@ -455,44 +524,53 @@ class AppwriteAuthService {
         }
       }
     }
+    if (clientFailure != null) throw clientFailure;
     throw Exception('Could not complete Google Sign-In verification.');
   }
 
   Future<void> signInWithGoogle() async {
-    await _clearStaleSessions();
-
     if (kIsWeb) {
-      final successUrl = AppwriteBackendConfig.oauthSuccessUrl;
-      final failureUrl = AppwriteBackendConfig.oauthFailureUrl;
+      // Clear local cookie fallback synchronously and navigate in the exact
+      // click tick so Safari/strict browsers never strip post-async navigation.
+      clearAppwriteCookieFallback();
+      final origin = (Uri.base.hasScheme &&
+              (Uri.base.scheme == 'https' || Uri.base.scheme == 'http') &&
+              Uri.base.host.isNotEmpty)
+          ? Uri.base.origin
+          : 'https://app.alivenigeria.org';
+      final successUrl = '$origin/home';
+      final failureUrl = '$origin/auth';
       final oauthUrl =
           '${AppwriteBackendConfig.endpoint}/account/sessions/oauth2/google'
           '?project=${Uri.encodeComponent(AppwriteBackendConfig.projectId)}'
           '&success=${Uri.encodeComponent(successUrl)}'
           '&failure=${Uri.encodeComponent(failureUrl)}'
           '&scopes%5B%5D=email&scopes%5B%5D=profile';
-      await launchUrl(Uri.parse(oauthUrl), webOnlyWindowName: '_self');
+      if (!redirectWebPage(oauthUrl)) {
+        throw Exception('Could not open Google Sign-In redirect.');
+      }
       return;
     }
+
+    await _clearStaleSessions().timeout(
+      const Duration(seconds: 6),
+      onTimeout: () {},
+    );
 
     // Primary mobile path: 100% Native Google Sign-In (zero browser tabs, zero Appwrite redirect screen)
     String? nativeIdToken;
     bool nativeSucceeded = false;
     try {
       await _ensureGoogleSignInInitialized();
-      // Clear cached Google selection lightly so the account picker lets users switch accounts
-      try {
-        await GoogleSignIn.instance.signOut();
-      } catch (_) {}
 
-      final googleUser = await GoogleSignIn.instance.authenticate(
-        scopeHint: const ['email', 'profile'],
-      );
+      final googleUser = await GoogleSignIn.instance
+          .authenticate(scopeHint: const ['email', 'profile'])
+          .timeout(const Duration(seconds: 45));
 
       final googleAuth = googleUser.authentication;
       nativeIdToken = googleAuth.idToken;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled ||
-          e.code == GoogleSignInExceptionCode.interrupted) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
         throw Exception('user_canceled');
       }
       debugPrint(
@@ -520,10 +598,14 @@ class AppwriteAuthService {
 
       // Clear any stale current session before activating the new Google session
       try {
-        await _account.deleteSession(sessionId: 'current');
+        await _account
+            .deleteSession(sessionId: 'current')
+            .timeout(const Duration(seconds: 5));
       } catch (_) {}
 
-      await _account.createSession(userId: userId, secret: secret);
+      await _account
+          .createSession(userId: userId, secret: secret)
+          .timeout(const Duration(seconds: 15));
       nativeSucceeded = true;
     }
 
@@ -531,21 +613,23 @@ class AppwriteAuthService {
     // Omit custom app.alivenigeria.org URL so Android App Links never hijacks
     // the browser redirect before flutter_web_auth_2 receives the callback.
     if (!nativeSucceeded) {
-      await _account.createOAuth2Session(
-        provider: appwrite_enums.OAuthProvider.google,
-        scopes: const ['email', 'profile'],
-      );
+      await _account
+          .createOAuth2Session(
+            provider: appwrite_enums.OAuthProvider.google,
+            scopes: const ['email', 'profile'],
+          )
+          .timeout(const Duration(seconds: 60));
     }
 
-    await getCurrentUser();
-    final user = _sharedCurrentUser;
+    final user = await getCurrentUser();
     if (user != null) {
-      await _profileService.ensureUserProfile(
-        userId: user.$id,
-        email: user.email,
-        fullName: user.name.isEmpty ? user.email.split('@').first : user.name,
-      );
-      await verifyAndSyncAdminRights(user.$id);
+      await _profileService
+          .ensureUserProfile(
+            userId: user.$id,
+            email: user.email,
+            fullName: user.name.isEmpty ? user.email.split('@').first : user.name,
+          )
+          .timeout(const Duration(seconds: 15));
     }
   }
 
@@ -571,8 +655,22 @@ class AppwriteAuthService {
     }
   }
 
-  /// Send a verification email to the current user.
+  /// Send a verification email to the current user (branded ALIVE Nigeria App
+  /// HTML via Resend on Core API, with automatic Appwrite fallback).
   Future<void> sendEmailVerification() async {
+    if (AlwaysOnApiClient.instance.isConfigured) {
+      try {
+        final resp = await AlwaysOnApiClient.instance.post(
+          path: '/api/auth/send-verification',
+          fallbackFunctionId: '',
+          body: const {},
+          timeout: const Duration(seconds: 15),
+        );
+        if (resp.isOk) return;
+      } catch (e) {
+        debugPrint('Branded verification fallback to Appwrite: $e');
+      }
+    }
     try {
       await _account.createEmailVerification(
         url: AppwriteBackendConfig.emailVerificationUrl,
@@ -585,20 +683,42 @@ class AppwriteAuthService {
 
   /// Complete an email verification link (`?userId=...&secret=...`).
   ///
-  /// Works whether or not the user is currently signed in on this device; when
-  /// a session exists, refreshes [_sharedCurrentUser] so `emailVerification`
-  /// flips to `true` immediately.
+  /// Supports both ALIVE Core API signed tokens (`av1.*`) and legacy Appwrite
+  /// tokens, refreshing [_sharedCurrentUser] when a session exists.
   Future<void> completeEmailVerification({
     required String userId,
     required String secret,
   }) async {
+    final trimmedUserId = userId.trim();
+    final trimmedSecret = secret.trim();
     try {
-      await _account.updateEmailVerification(
-        userId: userId.trim(),
-        secret: secret.trim(),
-      );
+      if (trimmedSecret.startsWith('av1.')) {
+        final resp = await AlwaysOnApiClient.instance.post(
+          path: '/api/auth/confirm-verification',
+          fallbackFunctionId: '',
+          body: {
+            'userId': trimmedUserId,
+            'secret': trimmedSecret,
+          },
+          includeAuth: false,
+          timeout: const Duration(seconds: 15),
+        );
+        if (!resp.isOk) {
+          throw AppwriteException(
+            resp.errorMessage ?? 'Verification token is invalid or expired.',
+            resp.statusCode >= 400 ? resp.statusCode : 401,
+            'user_invalid_token',
+          );
+        }
+      } else {
+        await _account.updateEmailVerification(
+          userId: trimmedUserId,
+          secret: trimmedSecret,
+        );
+      }
       try {
-        _sharedCurrentUser = await _account.get();
+        _sharedCurrentUser =
+            await _account.get().timeout(const Duration(seconds: 10));
       } catch (_) {
         // User may have opened the verification link on a device/browser
         // without an active session — the account is still verified on server.

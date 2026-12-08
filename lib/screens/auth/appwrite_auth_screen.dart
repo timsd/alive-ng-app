@@ -68,6 +68,26 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
     super.initState();
     debugPrint('AppwriteAuthScreen init');
     _checkBiometricAvailability();
+    if (kIsWeb) {
+      final errParam = Uri.base.queryParameters['error']?.trim() ?? '';
+      if (errParam.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                ErrorHandler.getUserFriendlyMessage(
+                  errParam,
+                  'Google Sign-In could not be completed. Please try again.',
+                ),
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        });
+      }
+    }
   }
 
   @override
@@ -1806,7 +1826,11 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
 
   Future<void> _handleGoogleSignIn() async {
     // Prevent multiple concurrent sign-in requests
-    if (_isGoogleSigningIn) return;
+    if (_isGoogleSigningIn ||
+        _isLoading ||
+        ref.read(signInControllerProvider).isLoading) {
+      return;
+    }
     setState(() => _isGoogleSigningIn = true);
     try {
       await ref.read(signInControllerProvider.notifier).signInWithGoogle();
@@ -1815,10 +1839,19 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
       // guard (`routerProvider`), which covers every auth provider and sends
       // first-time users to the profile setup flow.
       if (!mounted) return;
+      if (kIsWeb) {
+        // Keep spinner active briefly while browser navigates to OAuth,
+        // resetting automatically if navigation stayed on this page.
+        Future.delayed(const Duration(seconds: 6), () {
+          if (mounted && _isGoogleSigningIn) {
+            setState(() => _isGoogleSigningIn = false);
+          }
+        });
+        return;
+      }
+      final signInState = ref.read(signInControllerProvider);
       final user = ref.read(appwriteUserStreamProvider).value;
       if (user != null) {
-        if (!mounted) return;
-        // Show welcome back message
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Welcome back, ${user.displayName ?? user.email.split("@").first}! 👋'),
@@ -1827,9 +1860,17 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             duration: const Duration(seconds: 3),
           ),
         );
+      } else if (!signInState.hasError) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Google Sign-In was canceled.'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 3),
+          ),
+        );
       }
     } finally {
-      if (mounted) setState(() => _isGoogleSigningIn = false);
+      if (!kIsWeb && mounted) setState(() => _isGoogleSigningIn = false);
     }
   }
 
@@ -1868,29 +1909,40 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
     BuildContext context,
     String Function(String) translate,
   ) {
-    final emailController = TextEditingController();
+    final emailController = TextEditingController(
+      text: _emailController.text.trim(),
+    );
     final rootCtx = context;
 
     showDialog(
       context: rootCtx,
       builder: (dialogCtx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(translate('reset_password')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(translate('reset_password_message')),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: translate('email'),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 460),
+          child: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(translate('reset_password_message')),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: InputDecoration(
+                    labelText: translate('email'),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1900,7 +1952,8 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
           ElevatedButton(
             onPressed: () async {
               final email = emailController.text.trim();
-              if (email.isEmpty || !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
+              if (email.isEmpty ||
+                  !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
                 ScaffoldMessenger.of(dialogCtx).showSnackBar(
                   SnackBar(
                     content: Text(translate('invalid_email')),
@@ -1919,7 +1972,9 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
               }
               if (rootCtx.mounted) {
                 ScaffoldMessenger.of(rootCtx).showSnackBar(
-                  SnackBar(content: Text(translate('reset_email_sent'))),
+                  SnackBar(
+                    content: Text(translate('password_reset_email_sent')),
+                  ),
                 );
               }
             },

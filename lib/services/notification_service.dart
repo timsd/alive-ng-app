@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart' hide Locale;
@@ -16,6 +17,7 @@ import '../utils/app_exception.dart';
 import '../utils/navigation_keys.dart';
 import 'auth_service.dart';
 import 'appwrite_push_service.dart';
+import 'notification_settings_service.dart';
 import 'storage_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -314,11 +316,20 @@ class NotificationService {
         _logger.info(
           'Auth user active (${user.uid}); syncing mobile push registration',
         );
+        bool pushEnabled = true;
+        try {
+          final saved = await StorageHelper.getNotificationSettings();
+          if (saved != null && saved['push_notifications_enabled'] is bool) {
+            pushEnabled = saved['push_notifications_enabled'] as bool;
+          }
+        } catch (_) {}
         await ensurePushRegistered(
           userId: user.uid,
           userEmail: user.email,
+          requestPermission: pushEnabled,
           force: true,
         );
+        unawaited(_syncUserRemindersOnAuth());
         try {
           final profile = await _authService.getCurrentUserProfile();
           await updateAdminTopicSubscriptions(profile?.role);
@@ -333,6 +344,18 @@ class NotificationService {
       }
     } catch (e) {
       _logger.warning('onAuthUserChanged push sync error: $e');
+    }
+  }
+
+  Future<void> _syncUserRemindersOnAuth() async {
+    try {
+      final settings =
+          await NotificationSettingsService.fetchSettings(silent: true);
+      if (settings != null) {
+        await NotificationSettingsService.syncReminderSchedules(settings);
+      }
+    } catch (e) {
+      _logger.warning('Could not sync user reminders on auth change: $e');
     }
   }
 
@@ -397,9 +420,14 @@ class NotificationService {
       _logger.info('FCM token refreshed');
       _currentToken = newToken;
       _lastRegisteredKey = null;
-      final targetId = await _safeRegister(newToken);
+      final activeUser = _authService.currentUser;
+      final targetId = await _safeRegister(
+        newToken,
+        userId: activeUser?.uid,
+        userEmail: activeUser?.email,
+      );
       if (targetId != null) {
-        _lastRegisteredKey = '${_authService.currentUser?.uid ?? 'guest'}:$newToken';
+        _lastRegisteredKey = '${activeUser?.uid ?? 'guest'}:$newToken';
       }
       try {
         await fcm.subscribeToTopic('all_users');

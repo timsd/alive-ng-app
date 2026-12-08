@@ -43,7 +43,44 @@ const KNOWN_HALLUCINATIONS = new Set([
   '(blank audio)',
   'you',
   '.',
+  'recovery',
+  'recoverage',
+  'recommentous',
+  'recommendously',
+  'recommental situations',
 ]);
+
+const MUSIC_ARTIFACT_RE =
+  /^(?:\[?\s*(?:music|instrumental|singing|applause|choir|sound)\s*\]?|\(?\s*(?:music|instrumental|singing|applause)\s*\)?|♪+|rec(?:overy|overage|omment[a-z\s]*|ommend[a-z\s]*|oncalia|avia(?:\s+circia)?))$/i;
+
+const NOISY_PREFIX_RE = /^(?:REC[A-Z]{2,}(?:\s+[A-Z]{2,})?\s*[-:]\s*|RECONCALIA\s+)/;
+
+const PRESERVED_UPPERCASE_WORDS = new Set(['ALIVE', 'SDA', 'W3', 'UK', 'USA', 'NG']);
+
+/**
+ * Converts accidental Whisper ALL-CAPS runs to readable sentence case while
+ * preserving ministry acronyms like ALIVE and W3.
+ */
+export function normalizeAllCapsText(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return '';
+  const letters = text.replace(/[^a-zA-Z]/g, '');
+  if (letters.length < 12) return text;
+  const upperCount = (letters.match(/[A-Z]/g) || []).length;
+  if (upperCount / letters.length < 0.8) return text;
+
+  const lower = text.toLowerCase();
+  let cased = lower.replace(/(^|[.!?]\s+)([a-z])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`);
+  cased = cased.replace(/\bi\b/g, 'I');
+  cased = cased.replace(/\b(god|lord|jesus|christ|bible|scripture)\b/gi, (w) => {
+    const low = w.toLowerCase();
+    return low.charAt(0).toUpperCase() + low.slice(1);
+  });
+  for (const acr of PRESERVED_UPPERCASE_WORDS) {
+    cased = cased.replace(new RegExp(`\\b${acr}\\b`, 'gi'), acr);
+  }
+  return cased;
+}
 
 /**
  * Formats seconds (float) as strict WebVTT `HH:MM:SS.mmm`.
@@ -67,14 +104,17 @@ export function formatVttTimestamp(rawSeconds) {
  * Cleans cue text into single/clean lines while stripping VTT/HTML artifacts.
  */
 export function sanitizeCueText(rawText) {
-  return String(rawText || '')
+  const cleaned = String(rawText || '')
     .replace(/\r?\n+/g, ' ')
+    .replace(NOISY_PREFIX_RE, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
+  return normalizeAllCapsText(cleaned);
 }
 
 /**
  * Normalizes, de-overlaps, and formats raw ASR segments into valid WEBVTT text.
+ * Converts Whisper music/no-speech hallucinations into clean `[Music]` cues.
  */
 export function segmentsToWebVtt(segments, { speaker = '' } = {}) {
   const cleanSpeaker = String(speaker || '')
@@ -84,12 +124,18 @@ export function segmentsToWebVtt(segments, { speaker = '' } = {}) {
   let prevEndSec = 0;
 
   for (const seg of Array.isArray(segments) ? segments : []) {
-    const text = sanitizeCueText(seg?.text);
+    const rawTrimmed = String(seg?.text || '').replace(/\r?\n+/g, ' ').trim();
+    const noSpeechProb = Number(seg?.no_speech_prob ?? 0);
+    const isMusicCue =
+      MUSIC_ARTIFACT_RE.test(rawTrimmed) ||
+      KNOWN_HALLUCINATIONS.has(rawTrimmed.toLowerCase()) ||
+      (noSpeechProb >= 0.65 && rawTrimmed.split(/\s+/).length <= 3);
+
+    let text = isMusicCue ? '[Music]' : sanitizeCueText(rawTrimmed);
     if (!text) continue;
-    if (KNOWN_HALLUCINATIONS.has(text.toLowerCase()) && cues.length > 0) {
-      // Only suppress isolated trailing hallucination on silence
+    if (!isMusicCue && KNOWN_HALLUCINATIONS.has(text.toLowerCase()) && cues.length > 0) {
       const dur = Number(seg?.end ?? 0) - Number(seg?.start ?? 0);
-      if (dur <= 1.5) continue;
+      if (dur <= 2.0) text = '[Music]';
     }
 
     const rawStart = Number(seg?.start);
@@ -103,11 +149,16 @@ export function segmentsToWebVtt(segments, { speaker = '' } = {}) {
     const boundedEndSec = Math.max(startSec + 0.25, endSec);
     prevEndSec = boundedEndSec;
 
+    if (text === '[Music]' && cues.length > 0 && cues[cues.length - 1].text === '[Music]') {
+      cues[cues.length - 1].endSec = boundedEndSec;
+      continue;
+    }
+
     cues.push({
       index: cues.length + 1,
       startSec,
       endSec: boundedEndSec,
-      text: cleanSpeaker ? `<v ${cleanSpeaker}>${text}</v>` : text,
+      text: text === '[Music]' ? '[Music]' : (cleanSpeaker ? `<v ${cleanSpeaker}>${text}</v>` : text),
     });
   }
 
@@ -528,7 +579,7 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
   const speaker = String(body.speaker || '').trim();
   const prompt = String(
     body.prompt ||
-      `ALIVE Nigeria Christian sermon or podcast${title ? `: ${title}` : ''}${speaker ? ` by ${speaker}` : ''}. Accurate Scripture names and Nigerian place/person spellings.`,
+      `ALIVE Nigeria Christian sermon or podcast${title ? `: ${title}` : ''}${speaker ? ` by ${speaker}` : ''}. Use natural sentence capitalization (never ALL CAPS), accurate Scripture names and Nigerian cities such as Owerri, Nigeria, and transcribe non-speech music intervals strictly as [Music].`,
   ).trim();
 
   let endpointHost = '';

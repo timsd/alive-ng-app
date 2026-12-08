@@ -119,6 +119,9 @@ class ParticipantInfo {
   /// Whether this participant is currently sharing their screen.
   final bool isScreenShareEnabled;
 
+  /// Normalized live audio input level (0.0 to 1.0) from active speakers.
+  final double audioLevel;
+
   /// URL of the participant's profile avatar image, if available.
   final String? avatarUrl;
 
@@ -131,6 +134,7 @@ class ParticipantInfo {
     this.isLocal = false,
     this.isHandRaised = false,
     this.isScreenShareEnabled = false,
+    this.audioLevel = 0.0,
     this.avatarUrl,
   });
 
@@ -149,6 +153,7 @@ class ParticipantInfo {
     bool? isLocal,
     bool? isHandRaised,
     bool? isScreenShareEnabled,
+    double? audioLevel,
     String? avatarUrl,
   }) {
     return ParticipantInfo(
@@ -160,6 +165,7 @@ class ParticipantInfo {
       isLocal: isLocal ?? this.isLocal,
       isHandRaised: isHandRaised ?? this.isHandRaised,
       isScreenShareEnabled: isScreenShareEnabled ?? this.isScreenShareEnabled,
+      audioLevel: audioLevel ?? this.audioLevel,
       avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }

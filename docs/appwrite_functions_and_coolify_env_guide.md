@@ -89,18 +89,22 @@ node scripts/upsert_appwrite_function_variables.mjs
 
 When deploying the Web App or Appwrite instances on Coolify:
 
-### Flutter Web / HTML Frontend (Coolify Application):
-- **Build Pack**: Nixpacks / Dockerfile
-- **Build Command**: `npx -y serve build/web -p 3000` (or Nginx container pointing to `build/web`)
-- **Port**: `3000` (or `80`)
-- **Environment Variables**:
+### Flutter Web / HTML Frontend (Coolify Application `o8splgp9v0w1ak7cn7t2ecgq`):
+- **Build Pack**: Dockerfile (`Dockerfile`, serving static bundle on port `80` via Nginx)
+- **Build Args (`FLUTTER_BUILD_ARGS` — public `--dart-define` values only, zero secrets)**:
   ```env
   APPWRITE_ENDPOINT=https://api.alivenigeria.org/v1
   APPWRITE_PROJECT_ID=6a3bef53002f5090dedf
   APPWRITE_DATABASE_ID=6a089307002e54291a32
   PAYSTACK_PUBLIC_KEY=pk_live_xxxxxxxxx
   LIVEKIT_URL=wss://meet.alivenigeria.org
+  ALWAYS_ON_API_URL=https://pay.alivenigeria.org
   ```
+
+### Always-On Core API (Coolify Application `gmt9z9bhyh9cs4qxhjcccoew`):
+- **Build Pack**: Dockerfile (`Dockerfile.payments`, Node 20 + `ffmpeg` on port `4040`)
+- **Domain**: `https://pay.alivenigeria.org`
+- **Secret Isolation (`is_buildtime=false`)**: Every secret (`APPWRITE_API_KEY`, `APPWRITE_FUNCTION_API_KEY`, `PAYSTACK_LIVE_SECRET_KEY`, `PAYSTACK_TEST_SECRET_KEY`, `PAYSTACK_SECRET_KEY`, `LIVEKIT_API_SECRET`, `RESEND_API_KEY`, `GROQ_API_KEY`) must remain marked **`is_buildtime=false`** in Coolify so zero secrets enter Docker build args or image layers.
 
 ### Appwrite Self-Hosted Server (Coolify Service):
 - **Domain**: `api.alivenigeria.org`

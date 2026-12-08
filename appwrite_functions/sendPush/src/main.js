@@ -367,6 +367,81 @@ export default async ({ req, res, log, error }) => {
     const callerUserId = String(req.headers['x-appwrite-user-id'] || '').trim();
     const triggerType = String(req.headers['x-appwrite-trigger'] || '').trim().toLowerCase();
 
+    // Server-guaranteed push target + `all_users` topic subscription sync for an
+    // authenticated member (prevents newly created accounts from missing topic
+    // pushes if client-side createSubscriber races or is blocked).
+    if (action === 'register_user_device') {
+      if (!callerUserId) {
+        return res.json({ error: 'Authentication required.' }, 401);
+      }
+      const token = String(body.token || '').trim();
+      const subscribeAll = body.subscribeAllUsers !== false;
+      const platform = String(body.platform || 'android').trim().toLowerCase().slice(0, 32);
+      if (token.length < 40 || token.length > 4096 || /\s/.test(token)) {
+        return res.json({ error: 'Invalid FCM device token.' }, 400);
+      }
+
+      const rawTargetId = String(body.targetId || '').trim();
+      const safeTargetId = /^[a-zA-Z0-9][a-zA-Z0-9._-]{4,35}$/.test(rawTargetId)
+        ? rawTargetId
+        : crypto.createHash('sha256').update(`${callerUserId}:${token}`).digest('hex').slice(0, 32);
+
+      const createTarget = await appwriteRest({
+        endpoint,
+        projectId,
+        apiKey,
+        method: 'POST',
+        path: `/users/${callerUserId}/targets`,
+        body: {
+          targetId: safeTargetId,
+          providerType: 'push',
+          identifier: token,
+          providerId: fcmProviderId,
+          name: `member_${platform}`,
+        },
+      });
+      if (!createTarget.ok && createTarget.status === 409) {
+        await appwriteRest({
+          endpoint,
+          projectId,
+          apiKey,
+          method: 'PUT',
+          path: `/users/${callerUserId}/targets/${safeTargetId}`,
+          body: {
+            identifier: token,
+            providerId: fcmProviderId,
+            name: `member_${platform}`,
+          },
+        });
+      }
+
+      const subscriberId = subscriberIdFor('all_users', safeTargetId);
+      if (subscribeAll) {
+        await appwriteRest({
+          endpoint,
+          projectId,
+          apiKey,
+          method: 'POST',
+          path: '/messaging/topics/all_users/subscribers',
+          body: { subscriberId, targetId: safeTargetId },
+        });
+      } else {
+        await appwriteRest({
+          endpoint,
+          projectId,
+          apiKey,
+          method: 'DELETE',
+          path: `/messaging/topics/all_users/subscribers/${subscriberId}`,
+        });
+      }
+
+      return res.json({
+        success: true,
+        targetId: safeTargetId,
+        topic: subscribeAll ? 'all_users' : null,
+      });
+    }
+
     // Dedicated action for any authenticated member praying for another member's prayer request.
     // Looks up the prayer request owner server-side and sends a targeted push notification only to that owner.
     if (action === 'notify_prayer_support') {

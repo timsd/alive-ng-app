@@ -67,6 +67,7 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
   bool _hasBeenExplicitlyAdmitted = false;
   final List<Map<String, String>> _waitingKnocks = [];
   final Map<String, bool> _handsRaised = {};
+  final Map<String, double> _activeSpeakerLevels = {};
 
   // ── Breakout room state ──────────────────────────────────────
   bool _isBreakoutActive = false;
@@ -295,6 +296,12 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       avatarUrl = _lastAvatarUrl;
     }
 
+    final isSpeaking =
+        participant.isSpeaking || _activeSpeakerLevels.containsKey(identity);
+    final rawLevel = isSpeaking
+        ? (_activeSpeakerLevels[identity] ?? participant.audioLevel)
+        : 0.0;
+
     return ParticipantInfo(
       identity: identity,
       name: sanitizeDisplayName(
@@ -302,12 +309,13 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         identity: identity,
         fallback: 'ALIVE Member',
       ),
-      isSpeaking: participant.isSpeaking,
+      isSpeaking: isSpeaking,
       isAudioEnabled: isAudioEnabled,
       isVideoEnabled: isVideoEnabled,
       isLocal: isLocal,
       isHandRaised: isHandRaised,
       isScreenShareEnabled: isScreenShare,
+      audioLevel: rawLevel.clamp(0.0, 1.0),
       avatarUrl: avatarUrl,
     );
   }
@@ -550,6 +558,14 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         debugPrint('[LiveKitMeetingGateway] AudioPlaybackStatusChanged: isPlaying=${event.isPlaying}');
       })
       ..on<lk.SpeakingChangedEvent>((_) => _syncStateFromRoom())
+      ..on<lk.ActiveSpeakersChangedEvent>((event) {
+        _activeSpeakerLevels.clear();
+        for (final speaker in event.speakers) {
+          _activeSpeakerLevels[speaker.identity] =
+              speaker.audioLevel.clamp(0.0, 1.0);
+        }
+        _syncStateFromRoom();
+      })
       ..on<lk.DataReceivedEvent>((event) {
         try {
           final payloadStr = utf8.decode(event.data);

@@ -43,6 +43,7 @@ wrong one is the most common mistake.
 | Appwrite endpoint, project ID, database ID, collection/bucket/function IDs | Appwrite API key (`standard_...`) |
 | Paystack PUBLIC key (`pk_live_...`) | Paystack SECRET key (`sk_live_...`) |
 | reCAPTCHA SITE key | Resend API key (`re_...`) |
+| Cloudflare R2 public endpoint, bucket name | Cloudflare R2 Secret Access Key, API Token (`cfat_...`) |
 | — | LiveKit API secret, Coolify API token |
 
 reCAPTCHA **site** keys are public by design (Google documents this); their
@@ -68,8 +69,11 @@ If you ever restrict the function to `execute: ["users"]`, guests must use an
 
 ## Security rules
 1. Docker build-args can leak via `docker history` / image metadata. Never put a real
-   secret in a build-arg. If a build-time secret is unavoidable, use BuildKit
-   `RUN --mount=type=secret`.
+   secret in a build-arg. Always keep **`is_buildtime=false`** in Coolify for every
+   runtime secret (`APPWRITE_API_KEY`, `APPWRITE_FUNCTION_API_KEY`, `PAYSTACK_*_SECRET_KEY`,
+   `LIVEKIT_API_SECRET`, `RESEND_API_KEY`, `GROQ_API_KEY`) on `ALIVE Always-On Core API`
+   (`gmt9z9bhyh9cs4qxhjcccoew`) and ensure `Dockerfile` / `Dockerfile.payments` declare
+   only public `ARG`s (`FLUTTER_BUILD_ARGS`, `BUILD_ID`).
 2. Rotate/revoke any key that was ever committed - git history retains it even after
    removal from the current file.
 3. Appwrite function secrets are set via `npm run appwrite:function-vars`

@@ -2,7 +2,7 @@
 
 This file lists the major tools, platforms, SDKs, and external services currently used in this project.
 
-Last updated from codebase review: 2026-10-31 (v2.0.5+12)
+Last updated from codebase review: 2026-12-08 (v2.0.17+28)
 
 ## Architecture & Migration Snapshot
 
@@ -13,34 +13,37 @@ The app follows the **Ports & Adapters (Hexagonal Architecture)** design pattern
 - **Owned Domain Models**: `AppUser`, `MeetingSession`, `ParticipantInfo`, `RoomStatus`, `PaymentRequest`, `PaymentResponse`, `PaymentStatus`, and `BibleUserProgress` in `lib/models/`.
 - **Database Isolation**: `sqflite` is strictly confined to `lib/services/*_database_helper.dart`. UI layers consume typed domain models (`models.BibleVerse`) rather than raw database maps.
 - **UID Validation**: `AppwriteIdUtils` (`lib/utils/appwrite_id_utils.dart`) guarantees all `rowId` parameters satisfy Appwrite 1.8's 36-char alphanumeric/underscore constraint.
-- **SDK Upgrade & Freezes**: Appwrite Dart SDK upgraded to `^26.1.0`. `flutter_riverpod` is pinned to `^2.6.1` and `go_router` is pinned to `^14.0.0` (see `docs/architecture.md`).
+- **SDK Upgrade & Alignment**: Appwrite Dart SDK upgraded to `^28.6.1`, `flutter_riverpod` to `^3.5.0`, `go_router` to `^18.1.5`, `livekit_client` to `^2.11.0`, `google_sign_in` to `^7.2.0`.
 
-Migration status: **100% live in production** on Appwrite 1.8 (`https://api.alivenigeria.org/v1`) and Coolify (`https://app.alivenigeria.org`).
+Migration status: **100% live in production** on Appwrite 1.8 (`https://api.alivenigeria.org/v1`), Coolify Web (`https://app.alivenigeria.org`), Coolify Always-On Core API (`https://pay.alivenigeria.org`), and Google Play Beta Track (`v2.0.17+28`).
 
 ## Core App Stack
 
-- Flutter and Dart: main app framework and language (`v2.0.5+12`).
+- Flutter and Dart: main app framework and language (`v2.0.17+28`, Kotlin `2.2.20`, Android Target SDK `36`).
 - Architecture: Ports & Adapters (Hexagonal Architecture) isolating third-party SDKs behind abstract contracts.
-- Flutter Riverpod: primary state management (pinned `^2.6.1`).
-- Go Router: app navigation (pinned `^14.0.0`).
-- Appwrite Dart SDK: primary backend SDK (`^26.1.0`), isolated behind `AuthGateway` adapter and `TablesDB` services.
+- Flutter Riverpod: primary state management (`^3.5.0`).
+- Go Router: path-based app navigation (`^18.1.5`, `usePathUrlStrategy`).
+- Appwrite Dart SDK: primary backend SDK (`^28.6.1`), isolated behind `AuthGateway` adapter and `TablesDB` services.
+- Always-On Core API (`server/payment_api/server.mjs`): zero-sleep Node 20 container (`Dockerfile.payments`) serving Paystack payments/webhooks, LiveKit tokens/broadcasts, native Google Auth exchange, Resend verification/reset/transactional emails (`auth_mail.mjs`), Push registration/broadcasts (`register_user_device`), dynamic translation, and Groq Whisper WebVTT podcast transcription (`podcast_transcription.mjs`).
 - Local storage: Shared Preferences, Flutter Secure Storage, SQLite/Sqflite (confined to `*_database_helper.dart`), and bundled assets.
 
 ## Primary Backend: Appwrite 1.8
 
 - **Endpoint**: `https://api.alivenigeria.org/v1` (Project `6a3bef53002f5090dedf`, Database `6a089307002e54291a32`).
-- **Auth**: email/password, OAuth redirects, office-identity auto-binding (`bind_office_identity`), profile synchronization, and team-based admin sync.
-- **TablesDB (81 live tables)**: 80 app tables + 1 server-only `officer_registry` table covering profiles, chat, prayer, testimonies, donation records, study guides/questions, health, content pages, events, announcements, board decisions, chapters, leadership, discipleship, kids content, settings, and analytics.
-- **Storage buckets (9 live buckets)**: `chat_files`, `profile_files`, `board_documents`, `tract_files`, `podcast_media`, `content_media`, `meeting_files`, `system_exports`, and `app_releases` (direct Android APK distribution).
-- **Functions (8 live functions in `appwrite_functions/`)**:
-  - `createLiveKitToken`
-  - `paystack_payments`
-  - `paystack_webhook`
-  - `send_email`
-  - `bind_office_identity`
-  - `delete_account`
-  - `monthly_donation_reminder`
-  - `notify_admin_signup`
+- **Auth**: email/password, OAuth redirects, office-identity auto-binding (`bind_office_on_signup`), profile synchronization, and team-based admin sync.
+- **TablesDB (82 live tables)**: 81 active app tables + 1 server-only `officer_registry` table. Includes Spotify-grade audio streaming support (`audio_optimization_jobs`, `podcast_episodes` Opus/HE-AAC fields).
+- **Storage buckets (9 live buckets)**: `chat_files` (100MB), `profile_files` (50MB), `board_documents` (500MB), `tract_files` (500MB), `podcast_media` (500MB), `content_media` (500MB), `meeting_files` (500MB), `system_exports` (500MB), and `app_releases` (200MB, direct Android APK distribution).
+- **Functions (10 live functions in `appwrite_functions/`)**:
+  - `createLiveKitToken`: signed LiveKit meeting room token generator
+  - `paystack_payments`: server-side Paystack transaction initialization
+  - `paystack_webhook`: HMAC-SHA512 verified Paystack webhook handler
+  - `send_email`: Resend email integration
+  - `bind_office_on_signup`: automatic role binding for `@alivenigeria.org` accounts
+  - `delete_account`: self-service account deletion for GDPR/Play Store compliance
+  - `monthly_donation_reminder`: recurring pledge push and email reminders
+  - `start_livekit_broadcast`: initiates server-side LiveKit broadcasts
+  - `send_push`: multi-topic Appwrite push notifications across FCM targets
+  - `optimize_audio`: server-side audio optimization worker stub for Opus/HE-AAC transcoding
 - Teams: admin and ministry role/team configuration from the infrastructure schema.
 - Topics: declared in `scripts/appwrite_infrastructure_schema.mjs` for migrated messaging flows.
 - Optional webhooks: profile approval, chat file upload, and donation record event forwarding are declared but skipped unless external receiver URLs are supplied.
@@ -51,12 +54,13 @@ Migration status: **100% live in production** on Appwrite 1.8 (`https://api.aliv
   The local Appwrite function code can be created/updated and deployed with `npm run appwrite:deploy-functions`.
   Use `npm run appwrite:provision:admin-notifications` when only the admin notification table needs to be applied.
 
-## Hosting And Deployment
+## Hosting, Backups And Deployment
 
-- Coolify: intended production host for Flutter web through the root `Dockerfile`.
-- Nginx: runtime web server inside the Docker image.
-- GitHub: source control and deployment trigger source.
-- GitHub Actions Play Store deployment is not currently enabled because Android signing and Play Console credentials must be provided as secrets first.
+- **Coolify v4**: Production host for Flutter web (`https://app.alivenigeria.org`, UUID `o8splgp9v0w1ak7cn7t2ecgq`), Always-On Core API (`https://pay.alivenigeria.org`, UUID `gmt9z9bhyh9cs4qxhjcccoew` with `is_buildtime=false` runtime secrets), and Appwrite stack.
+- **Cloudflare R2 Object Storage**: S3-compatible automated backup storage (`alive-coolify-backups`) configured in Coolify (`faons4g1qjkos9rqqe4lb8sv`) with zero egress fees, backing up Appwrite's MariaDB (`appwrite-mariadb`).
+- **Nginx**: Runtime web server inside the Docker image with SPA fallback.
+- **GitHub**: Source control and deployment trigger source.
+- **Android Device Compatibility**: Supports Android 8.0 through Android 15 (API 26-35). Specifically builds multi-ABI packages (`armeabi-v7a`, `arm64-v8a`, `x86_64`) with `useLegacyPackaging = true` to support budget chipsets with 32-bit userlands such as the Nokia G20 (MediaTek Helio G35) without unaligned native library errors.
 
 ## Payments And Donation Services
 
