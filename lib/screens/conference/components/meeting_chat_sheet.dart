@@ -240,9 +240,13 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final myUid = widget.currentUserId;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.8,
-      padding: EdgeInsets.only(bottom: bottomInset),
+    return Center(
+      heightFactor: 1.0,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Container(
+          height: MediaQuery.of(context).size.height * 0.66,
+          padding: EdgeInsets.only(bottom: bottomInset),
       child: Column(
         children: [
           // Header
@@ -442,8 +446,12 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                                       msg.text,
                                       style: TextStyle(
                                         color: isMe
-                                            ? Colors.white
-                                            : (theme.brightness == Brightness.dark ? Colors.white : Colors.black87),
+                                            ? (isPrivate
+                                                ? Colors.white
+                                                : theme.colorScheme.onPrimary)
+                                            : (theme.brightness == Brightness.dark
+                                                ? Colors.white
+                                                : Colors.black87),
                                         fontSize: 14,
                                       ),
                                     ),
@@ -453,7 +461,10 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                                       style: TextStyle(
                                         fontSize: 9,
                                         color: isMe
-                                            ? Colors.white.withValues(alpha: 0.7)
+                                            ? (isPrivate
+                                                ? Colors.white.withValues(alpha: 0.78)
+                                                : theme.colorScheme.onPrimary
+                                                    .withValues(alpha: 0.78))
                                             : theme.hintColor,
                                       ),
                                     ),
@@ -511,16 +522,20 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                                 : theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            _selectedRecipient != null
-                                ? '${sanitizeDisplayName(_selectedRecipient!.name, identity: _selectedRecipient!.identity, fallback: 'ALIVE Member')} (Direct Message)'
-                                : 'Everyone',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: _selectedRecipient != null
-                                  ? const Color(0xFFD49B28)
-                                  : theme.colorScheme.primary,
+                          Flexible(
+                            child: Text(
+                              _selectedRecipient != null
+                                  ? '${sanitizeDisplayName(_selectedRecipient!.name, identity: _selectedRecipient!.identity, fallback: 'ALIVE Member')} (Direct Message)'
+                                  : 'Everyone',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _selectedRecipient != null
+                                    ? const Color(0xFFD49B28)
+                                    : theme.colorScheme.primary,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -594,15 +609,32 @@ class _MeetingChatSheetState extends State<MeetingChatSheet> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _send,
-                    icon: const Icon(Icons.send_rounded, size: 20),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.chatController,
+                    builder: (context, value, _) {
+                      final canSend = value.text.trim().isNotEmpty;
+                      final cs = theme.colorScheme;
+                      return IconButton(
+                        onPressed: canSend ? _send : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: canSend
+                              ? cs.primary
+                              : cs.surfaceContainerHighest,
+                          foregroundColor: canSend
+                              ? cs.onPrimary
+                              : cs.onSurfaceVariant.withValues(alpha: 0.45),
+                        ),
+                        icon: const Icon(Icons.send_rounded, size: 20),
+                      );
+                    },
                   ),
                 ],
               ),
             ),
         ],
       ),
+    ),
+    ),
     );
   }
 }

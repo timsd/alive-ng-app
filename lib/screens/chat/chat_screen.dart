@@ -17,6 +17,7 @@ import '../conference/livekit_meeting_screen.dart';
 import '../../config/appwrite_backend_config.dart';
 import '../../services/channel_membership_sync_service.dart';
 import '../../services/org_structure_service.dart';
+import '../../utils/error_handler.dart';
 import 'components/create_channel_dialog.dart';
 import 'components/manage_members_dialog.dart';
 import '../../l10n/l10n_extensions.dart';
@@ -80,46 +81,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (confirm == true && mounted) {
       try {
         await _chatService.deleteMessage(message.id);
+        if (!mounted) return;
         setState(() {
-          _messages.removeWhere((m) => m.id == message.id);
+          _messages = _messages.where((m) => m.id != message.id).toList();
+          if (_replyingTo?.id == message.id) {
+            _replyingTo = null;
+          }
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Message deleted')),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message deleted')),
+        );
       } catch (e) {
-        _showError('Failed to delete message: $e');
+        debugPrint('Delete message failed: $e');
+        if (!mounted) return;
+        _showError(ErrorHandler.getUserFriendlyMessage(
+          e,
+          'Unable to delete this message right now. Please try again.',
+        ));
       }
     }
   }
 
   Future<void> _handleEditMessage(ChatMessage message) async {
-    final editController = TextEditingController(text: message.content);
     final newText = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.edit_message),
-        content: TextField(
-          controller: editController,
-          autofocus: true,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: 'Enter updated message',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(null),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(context).pop(editController.text.trim()),
-            child: Text(context.l10n.save),
-          ),
-        ],
+      builder: (context) => _EditMessageDialog(
+        initialText: message.content,
+        title: context.l10n.edit_message,
+        cancelLabel: context.l10n.cancel,
+        saveLabel: context.l10n.save,
       ),
     );
 
@@ -129,19 +119,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         mounted) {
       try {
         final updated = await _chatService.editMessage(message.id, newText);
+        if (!mounted) return;
         setState(() {
-          final idx = _messages.indexWhere((m) => m.id == message.id);
+          final next = List<ChatMessage>.from(_messages);
+          final idx = next.indexWhere((m) => m.id == message.id);
           if (idx != -1) {
-            _messages[idx] = updated;
+            next[idx] = updated;
           }
+          _messages = next;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Message updated')),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message updated')),
+        );
       } catch (e) {
-        _showError('Failed to edit message: $e');
+        debugPrint('Edit message failed: $e');
+        if (!mounted) return;
+        _showError(ErrorHandler.getUserFriendlyMessage(
+          e,
+          'Unable to save your changes right now. Please try again.',
+        ));
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.channelId != oldWidget.channelId &&
+        widget.channelId != null &&
+        widget.channelId!.isNotEmpty) {
+      final matching = _channels.where((c) => c.id == widget.channelId);
+      if (matching.isNotEmpty) {
+        _selectChannel(matching.first);
+      } else {
+        _loadChannels();
       }
     }
   }
@@ -203,8 +214,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       });
 
       if (initialChannel != null) {
-        _loadMessages();
         _subscribeToSelectedChannel(initialChannel.id);
+        _markMessagesAsRead();
       }
     } catch (e) {
       setState(() {
@@ -219,8 +230,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() {
       _selectedChannel = channel;
       _messages = [];
+      _replyingTo = null;
     });
-    _loadMessages();
     _subscribeToSelectedChannel(channel.id);
     _markMessagesAsRead();
   }
@@ -231,12 +242,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .subscribeToChannelMessages(channelId)
         .listen((incomingMessages) {
       if (!mounted || _selectedChannel?.id != channelId) return;
+      final isFirstLoad = _messages.isEmpty;
       final hadMore = incomingMessages.length > _messages.length;
+      final isNearBottom = !_scrollController.hasClients ||
+          (_scrollController.position.maxScrollExtent -
+                  _scrollController.position.pixels) <
+              120;
       setState(() {
-        _messages = incomingMessages;
+        _messages = List<ChatMessage>.from(incomingMessages);
         _isLoadingMessages = false;
       });
-      if (hadMore) {
+      if ((isFirstLoad || (hadMore && isNearBottom)) &&
+          incomingMessages.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             _scrollController.animateTo(
@@ -307,7 +324,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
       setState(() {
         if (!_messages.any((m) => m.id == message.id)) {
-          _messages.add(message);
+          _messages = List<ChatMessage>.from(_messages)..add(message);
         }
         _replyingTo = null;
       });
@@ -351,10 +368,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         type: type,
         attachments: attachments,
         tags: TagParser.parseUniqueMessage(content),
+        replyToId: _replyingTo?.id,
       );
 
+      if (!mounted) return;
       setState(() {
-        _messages.add(message);
+        if (!_messages.any((m) => m.id == message.id)) {
+          _messages = List<ChatMessage>.from(_messages)..add(message);
+        }
+        _replyingTo = null;
       });
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -368,7 +390,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       });
     } catch (e) {
       debugPrint('Failed to send attachment: $e');
-      _showError('Your attachment could not be sent. Please try again.');
+      if (!mounted) return;
+      _showError(ErrorHandler.getUserFriendlyMessage(
+        e,
+        'Your attachment could not be sent. Please try again.',
+      ));
     }
   }
 
@@ -438,14 +464,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         admins: [targetUserId, currentUserId],
       );
 
+      if (!mounted) return;
       setState(() {
-        _channels.insert(0, newChannel);
+        _channels = List<ChatChannel>.from(_channels)..insert(0, newChannel);
         _selectedChannel = newChannel;
         _messages = [];
+        _replyingTo = null;
       });
-      _loadMessages();
+      _subscribeToSelectedChannel(newChannel.id);
+      _markMessagesAsRead();
     } catch (e) {
-      _showError('Could not open direct message: $e');
+      debugPrint('Failed to open direct message: $e');
+      if (!mounted) return;
+      _showError(ErrorHandler.getUserFriendlyMessage(
+        e,
+        'Unable to open direct message right now. Please try again.',
+      ));
     }
   }
 
@@ -653,15 +687,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Container(
       width: 68,
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest,
-        border: Border(
-          right: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.3),
-            width: 1,
-          ),
-        ),
-      ),
+      color: cs.surfaceContainerLowest,
       child: Column(
         children: [
           const SizedBox(height: 8),
@@ -800,187 +826,159 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           : Theme.of(context).colorScheme.surface,
       child: Column(
                               children: [
-                                // Filter bar
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                                // Compact header strip for filter + optional fellowship room launch
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: Theme.of(context)
+                                            .dividerColor
+                                            .withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                  ),
                                   child: Row(
                                     children: [
                                       FilterChip(
                                         selected: _onlyMentions,
-                                        label: const Text('Mentions'),
+                                        visualDensity: VisualDensity.compact,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        label: const Text('Mentions',
+                                            style: TextStyle(fontSize: 12)),
                                         onSelected: (val) {
                                           setState(() => _onlyMentions = val);
                                         },
                                       ),
+                                      if (_selectedChannel?.type ==
+                                              ChannelType.general &&
+                                          canStartGeneral) ...[
+                                        const Spacer(),
+                                        FilledButton.tonalIcon(
+                                          onPressed: () {
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (context) =>
+                                                    LiveKitMeetingScreen(
+                                                  customRoomName:
+                                                      _selectedChannel!.id,
+                                                  isModerator: isModerator,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(
+                                              Icons.videocam_rounded,
+                                              size: 16),
+                                          label: Text(
+                                            '${_selectedChannel?.name ?? 'General'} Meeting',
+                                            overflow: TextOverflow.ellipsis,
+                                            style:
+                                                const TextStyle(fontSize: 12),
+                                          ),
+                                          style: FilledButton.styleFrom(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 6),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
-                                if (_selectedChannel?.type ==
-                                        ChannelType.general &&
-                                    canStartGeneral)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 8, 16, 8),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 10),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primaryContainer
-                                            .withValues(alpha: 0.35),
-                                        borderRadius:
-                                            BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                              .withValues(alpha: 0.2),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.all(8),
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary
-                                                  .withValues(alpha: 0.15),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Icon(
-                                              Icons.videocam_rounded,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                              size: 20,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Text(
-                                                  '${_selectedChannel?.name ?? 'General'} Meeting',
-                                                  style: TextStyle(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .onSurface,
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 14,
-                                                  ),
-                                                ),
-                                                Text(
-                                                  'Live Video Fellowship Room',
-                                                  style: TextStyle(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          FilledButton.icon(
-                                            onPressed: () {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (context) =>
-                                                      LiveKitMeetingScreen(
-                                                    customRoomName:
-                                                        _selectedChannel!.id,
-                                                    isModerator: isModerator,
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                            icon: const Icon(
-                                                Icons.play_arrow_rounded,
-                                                size: 18),
-                                            label: Text(context.l10n.join),
-                                            style: FilledButton.styleFrom(
-                                              padding: const EdgeInsets
-                                                  .symmetric(
-                                                  horizontal: 14,
-                                                  vertical: 8),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
                                 // Messages area
                                 Expanded(
                                   child: _isLoadingMessages
                                       ? const LoadingWidget()
-                                      : ListView.builder(
-                                          controller: _scrollController,
-                                          padding: const EdgeInsets.all(16),
-                                          itemCount: (_onlyMentions
-                                                  ? _filterMentions(_messages)
-                                                  : _messages)
-                                              .length,
-                                          itemBuilder: (context, index) {
+                                      : Builder(
+                                          builder: (context) {
                                             final display = _onlyMentions
                                                 ? _filterMentions(_messages)
                                                 : _messages;
-                                            final message = display[index];
-                                            final isConsecutive = index > 0 &&
-                                                display[index - 1].senderId ==
-                                                    message.senderId &&
-                                                message.timestamp
-                                                        .difference(
-                                                            display[index - 1]
+                                            return ListView.builder(
+                                              controller: _scrollController,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      vertical: 8),
+                                              itemCount: display.length,
+                                              itemBuilder: (context, index) {
+                                                final message = display[index];
+                                                final isConsecutive = index >
+                                                        0 &&
+                                                    display[index - 1]
+                                                            .senderId ==
+                                                        message.senderId &&
+                                                    message.timestamp
+                                                            .difference(display[
+                                                                    index - 1]
                                                                 .timestamp)
-                                                        .inMinutes <
-                                                    5;
+                                                            .inMinutes <
+                                                        5;
 
-                                            final repliedMessage = message.replyToId != null
-                                                ? _messages.cast<ChatMessage?>().firstWhere(
-                                                      (m) => m?.id == message.replyToId,
-                                                      orElse: () => null,
-                                                    )
-                                                : null;
+                                                final repliedMessage =
+                                                    message.replyToId != null
+                                                        ? _messages
+                                                            .cast<
+                                                                ChatMessage?>()
+                                                            .firstWhere(
+                                                              (m) =>
+                                                                  m?.id ==
+                                                                  message
+                                                                      .replyToId,
+                                                              orElse: () =>
+                                                                  null,
+                                                            )
+                                                        : null;
 
-                                            return ChatMessageWidget(
-                                              message: message,
-                                              repliedMessage: repliedMessage,
-                                              isConsecutive: isConsecutive,
-                                              onReply: (replyMessage) {
-                                                setState(() {
-                                                  _replyingTo = replyMessage;
-                                                });
-                                              },
-                                              onEdit: (editMsg) =>
-                                                  _handleEditMessage(editMsg),
-                                              onDelete: (delMsg) =>
-                                                  _handleDeleteMessage(delMsg),
-                                              onDirectMessage:
-                                                  (senderId, senderName) =>
+                                                return ChatMessageWidget(
+                                                  key: ValueKey(message.id),
+                                                  message: message,
+                                                  repliedMessage:
+                                                      repliedMessage,
+                                                  isConsecutive: isConsecutive,
+                                                  onReply: (replyMessage) {
+                                                    setState(() {
+                                                      _replyingTo =
+                                                          replyMessage;
+                                                    });
+                                                  },
+                                                  onEdit: (editMsg) =>
+                                                      _handleEditMessage(
+                                                          editMsg),
+                                                  onDelete: (delMsg) =>
+                                                      _handleDeleteMessage(
+                                                          delMsg),
+                                                  onDirectMessage: (senderId,
+                                                          senderName) =>
                                                       _startDirectMessage(
-                                                targetUserId: senderId,
-                                                targetUserName: senderName,
-                                              ),
-                                              onMention: (mentionName) {
-                                                final current =
-                                                    _messageController.text;
-                                                final prefix = current.isEmpty ||
-                                                        current.endsWith(' ')
-                                                    ? ''
-                                                    : ' ';
-                                                _messageController.text =
-                                                    '$current$prefix@$mentionName ';
-                                                _messageController.selection =
-                                                    TextSelection.fromPosition(
-                                                  TextPosition(
-                                                      offset: _messageController
-                                                          .text.length),
+                                                    targetUserId: senderId,
+                                                    targetUserName: senderName,
+                                                  ),
+                                                  onMention: (mentionName) {
+                                                    final current =
+                                                        _messageController.text;
+                                                    final prefix =
+                                                        current.isEmpty ||
+                                                                current
+                                                                    .endsWith(
+                                                                        ' ')
+                                                            ? ''
+                                                            : ' ';
+                                                    _messageController.text =
+                                                        '$current$prefix@$mentionName ';
+                                                    _messageController
+                                                            .selection =
+                                                        TextSelection
+                                                            .fromPosition(
+                                                      TextPosition(
+                                                          offset:
+                                                              _messageController
+                                                                  .text.length),
+                                                    );
+                                                  },
                                                 );
                                               },
                                             );
@@ -1253,6 +1251,79 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
             ],
+            if (_selectedChannel!.type != ChannelType.direct &&
+                _selectedChannel!.type != ChannelType.general &&
+                _selectedChannel!.members
+                    .contains(AuthService.instance.currentUser?.uid)) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final channel = _selectedChannel!;
+                    Navigator.of(dialogContext).pop();
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Leave Channel'),
+                        content: Text(
+                            'Are you sure you want to leave "${channel.name}"?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: Text(context.l10n.cancel),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            style: FilledButton.styleFrom(
+                              backgroundColor:
+                                  Theme.of(ctx).colorScheme.error,
+                            ),
+                            child: const Text('Leave'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !mounted) return;
+                    try {
+                      await _chatService.leaveChannel(channel.id);
+                      if (!mounted) return;
+                      final remaining = _channels
+                          .where((c) => c.id != channel.id)
+                          .toList();
+                      setState(() {
+                        _channels = remaining;
+                        _selectedChannel =
+                            remaining.isNotEmpty ? remaining.first : null;
+                        _messages = [];
+                        _replyingTo = null;
+                      });
+                      if (_selectedChannel != null) {
+                        _subscribeToSelectedChannel(_selectedChannel!.id);
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('You left ${channel.name}'),
+                        ),
+                      );
+                    } catch (e) {
+                      debugPrint('Leave channel failed: $e');
+                      if (!mounted) return;
+                      _showError(ErrorHandler.getUserFriendlyMessage(
+                        e,
+                        'Unable to leave this channel right now. Please try again.',
+                      ));
+                    }
+                  },
+                  icon: Icon(Icons.logout_rounded,
+                      size: 18, color: Theme.of(context).colorScheme.error),
+                  label: Text(
+                    'Leave Channel',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -1279,6 +1350,66 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           });
         },
       ),
+    );
+  }
+}
+
+class _EditMessageDialog extends StatefulWidget {
+  final String initialText;
+  final String title;
+  final String cancelLabel;
+  final String saveLabel;
+
+  const _EditMessageDialog({
+    required this.initialText,
+    required this.title,
+    required this.cancelLabel,
+    required this.saveLabel,
+  });
+
+  @override
+  State<_EditMessageDialog> createState() => _EditMessageDialogState();
+}
+
+class _EditMessageDialogState extends State<_EditMessageDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 1,
+        maxLines: 4,
+        decoration: const InputDecoration(
+          border: OutlineInputBorder(),
+          hintText: 'Enter updated message',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(widget.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(widget.saveLabel),
+        ),
+      ],
     );
   }
 }

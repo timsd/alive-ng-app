@@ -127,7 +127,7 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
               // Floating Discord Action Pill on hover/long press
               if (_isHovered || _showActions)
                 Positioned(
-                  top: -8,
+                  top: 2,
                   right: 8,
                   child: _buildFloatingActions(theme, isDark),
                 ),
@@ -417,11 +417,13 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
               ),
               child: Text(
                 roleBadge.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.4,
-                  color: Color(0xFFC9CDFB),
+                  color: isDark
+                      ? const Color(0xFFC9CDFB)
+                      : const Color(0xFF3730A3),
                 ),
               ),
             ),
@@ -484,6 +486,14 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
         : const Color(0xFF2E3338);
 
     for (final match in regex.allMatches(content)) {
+      final matchText = match.group(0)!;
+      // Do not treat email addresses (e.g., name@domain.com) as @mentions.
+      if (matchText.startsWith('@') &&
+          match.start > 0 &&
+          RegExp(r'[a-zA-Z0-9._]').hasMatch(content[match.start - 1])) {
+        continue;
+      }
+
       if (match.start > lastEnd) {
         spans.add(TextSpan(
           text: content.substring(lastEnd, match.start),
@@ -494,8 +504,6 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
           ),
         ));
       }
-
-      final matchText = match.group(0)!;
 
       if (matchText.startsWith('@')) {
         // Discord-style inline mention pill
@@ -547,7 +555,7 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
           style: TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w600,
-            color: isDark ? const Color(0xFF5865F2) : const Color(0xFF3730A3),
+            color: isDark ? const Color(0xFF8EA1E1) : const Color(0xFF3730A3),
           ),
           recognizer: TapGestureRecognizer()
             ..onTap = () {
@@ -603,8 +611,11 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
         RoleAccessService.instance.hasRole('chapter_leader') ||
         RoleAccessService.instance.hasRole('director');
     final canDelete = isOwner || isLeaderOrAdmin;
-    final isWithinEditTimeframe =
-        DateTime.now().difference(widget.message.timestamp).inMinutes < 15;
+    final elapsedMinutes = DateTime.now()
+        .toUtc()
+        .difference(widget.message.timestamp.toUtc())
+        .inMinutes;
+    final isWithinEditTimeframe = elapsedMinutes < 30;
     final canEdit = isOwner && isWithinEditTimeframe;
 
     final bgColor = isDark ? const Color(0xFF313338) : Colors.white;
@@ -635,6 +646,7 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 tooltip: 'Message Directly',
                 onPressed: () {
+                  setState(() => _showActions = false);
                   widget.onDirectMessage?.call(
                     widget.message.senderId,
                     widget.message.senderName,
@@ -648,7 +660,10 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               tooltip: 'Reply',
-              onPressed: () => widget.onReply?.call(widget.message),
+              onPressed: () {
+                setState(() => _showActions = false);
+                widget.onReply?.call(widget.message);
+              },
             ),
 
             // Copy button
@@ -657,17 +672,23 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               tooltip: 'Copy Text',
-              onPressed: _copyMessage,
+              onPressed: () {
+                setState(() => _showActions = false);
+                _copyMessage();
+              },
             ),
 
-            // Edit button (within 15 min)
+            // Edit button (within 30 min)
             if (canEdit)
               IconButton(
                 icon: const Icon(Icons.edit_rounded, size: 15),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 tooltip: 'Edit',
-                onPressed: () => widget.onEdit?.call(widget.message),
+                onPressed: () {
+                  setState(() => _showActions = false);
+                  widget.onEdit?.call(widget.message);
+                },
               ),
 
             // Delete button
@@ -678,7 +699,10 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 tooltip: 'Delete',
                 color: theme.colorScheme.error,
-                onPressed: () => widget.onDelete?.call(widget.message),
+                onPressed: () {
+                  setState(() => _showActions = false);
+                  widget.onDelete?.call(widget.message);
+                },
               ),
           ],
         ),
@@ -724,33 +748,37 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
           return InkWell(
             onTap: () => _launchUrl(attachment),
             borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color:
-                      theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color:
+                        theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.attach_file, size: 18),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        decoration: TextDecoration.underline,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.attach_file, size: 18),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -936,8 +964,36 @@ class _ChatMessageWidgetState extends ConsumerState<ChatMessageWidget> {
 
   Future<void> _launchUrl(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (uri == null || !(uri.hasScheme)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this link or attachment.'),
+          ),
+        );
+      }
+      return;
+    }
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this link or attachment.'),
+          ),
+        );
+      }
+    } catch (e) {
+      _logger.error('Failed to launch URL', e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this link or attachment.'),
+          ),
+        );
+      }
+    }
   }
 }
 

@@ -6,6 +6,7 @@ import '../../../models/chat_models.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/chat_service.dart';
 import '../../../services/role_access_service.dart';
+import '../../../utils/error_handler.dart';
 import '../../../utils/text_formatter.dart';
 import '../../../l10n/l10n_extensions.dart';
 
@@ -103,7 +104,10 @@ class _CreateChannelDialogState extends State<CreateChannelDialog> {
         text.contains('403')) {
       return 'Only admins can create channels';
     }
-    return 'Channel could not be created. Check your connection and try again.';
+    return ErrorHandler.getUserFriendlyMessage(
+      e,
+      'Channel could not be created. Check your connection and try again.',
+    );
   }
 
   @override

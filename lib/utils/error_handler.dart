@@ -54,7 +54,35 @@ class ErrorHandler {
     }
 
     if (error is AppException) {
-      return error.message;
+      if (error.originalError != null) {
+        if (isNetworkError(error.originalError)) {
+          return 'Unable to connect to the server. Please check your internet connection and try again.';
+        }
+        final originalCode = _errorCode(error.originalError);
+        final originalType = _errorType(error.originalError)?.toLowerCase();
+        if (originalType == 'user_unauthorized' ||
+            originalType == 'general_unauthorized_scope' ||
+            originalCode == '401') {
+          return 'Your session has expired. Please sign in to continue.';
+        }
+        if (originalCode == '403' || originalCode == 'permission-denied') {
+          return 'You do not have permission to perform this action.';
+        }
+        if (originalCode == '429' ||
+            originalType == 'general_rate_limit_exceeded') {
+          return 'Too many requests. Please wait a few moments before trying again.';
+        }
+        if (originalCode == '500' ||
+            originalCode == '502' ||
+            originalCode == '503') {
+          return 'The server is temporarily unavailable. Please try again shortly.';
+        }
+      }
+      final cleanedMsg = _cleanTechnicalMessage(error.message);
+      if (cleanedMsg.isNotEmpty) {
+        return cleanedMsg;
+      }
+      return fallback ?? 'An unexpected error occurred. Please try again.';
     }
 
     final rawString = error.toString();
@@ -237,7 +265,7 @@ class ErrorHandler {
     var cleaned = text
         .replaceAll(
           RegExp(
-            r'(Exception|AppwriteException|ClientException|PlatformException|DatabaseException|NetworkException|AuthException|StorageException):\s*',
+            r'(Exception|AppwriteException|ClientException|PlatformException|DatabaseException|NetworkException|AuthException|StorageException|FormatException|StateError|RangeError|ArgumentError|TypeError):\s*',
           ),
           '',
         )
@@ -245,6 +273,17 @@ class ErrorHandler {
         .replaceAll(RegExp(r'Go Live failed:\s*', caseSensitive: false), '')
         .replaceAll(RegExp(r'Stop Live failed:\s*', caseSensitive: false), '')
         .trim();
+
+    final lowerCleaned = cleaned.toLowerCase();
+    if (lowerCleaned.contains('unsupported operation') ||
+        lowerCleaned.contains('unmodifiable list') ||
+        lowerCleaned.contains('nosuchmethoderror') ||
+        lowerCleaned.contains('null check operator') ||
+        lowerCleaned.contains('typeerror') ||
+        lowerCleaned.contains('rangeerror') ||
+        lowerCleaned.contains('unknown attribute')) {
+      return 'Something went wrong while completing that action. Please try again.';
+    }
 
     // Strip trailing status codes like "(0)" or "[500]"
     cleaned = cleaned.replaceAll(RegExp(r'\s*\(\d+\)$'), '').trim();

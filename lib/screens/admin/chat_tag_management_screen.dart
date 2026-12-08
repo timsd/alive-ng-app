@@ -7,6 +7,7 @@ import '../../services/appwrite_client.dart';
 import '../../services/channel_membership_sync_service.dart';
 import '../../services/tag_parser.dart';
 import '../../utils/appwrite_upsert_helper.dart';
+import '../../utils/error_handler.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/modern_dropdown.dart';
 
@@ -244,8 +245,20 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
         _isLoading = false;
       });
     } catch (e) {
+      debugPrint('ChatTagManagementScreen load failed: $e');
       if (mounted) {
         setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ErrorHandler.getUserFriendlyMessage(
+                e,
+                'Unable to load chat tag settings. Please try again.',
+              ),
+            ),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
       }
     }
   }
@@ -325,10 +338,16 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
         );
       }
     } catch (e) {
+      debugPrint('ChatTagManagementScreen save config failed: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to save tag configuration: $e'),
+          content: Text(
+            ErrorHandler.getUserFriendlyMessage(
+              e,
+              'Unable to save tag configuration. Please try again.',
+            ),
+          ),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -350,9 +369,18 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
         ),
       );
     } catch (e) {
+      debugPrint('ChatTagManagementScreen sync failed: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sync failed: $e')),
+        SnackBar(
+          content: Text(
+            ErrorHandler.getUserFriendlyMessage(
+              e,
+              'Unable to sync channels right now. Please try again.',
+            ),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -764,7 +792,7 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
                         items: channelOptions
                             .map((opt) => DropdownMenuItem<String>(
                                   value: opt['id'],
-                                  child: Text('${opt['name']} (${opt['id']})'),
+                                  child: Text('${opt['name']}'),
                                 ))
                             .toList(),
                         onChanged: (picked) {
@@ -1037,7 +1065,10 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -1060,8 +1091,8 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 220),
                           child: Text(
                             (tag['scope'] ?? '').toString(),
                             style: TextStyle(
@@ -1072,35 +1103,40 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Switch.adaptive(
-                          value: isEnabled,
-                          onChanged: (val) {
-                            setState(() {
-                              _specialTags[idx] = {
-                                ...tag,
-                                'enabled': val,
-                              };
-                            });
-                            _saveTagConfiguration(
-                              toastMessage: val
-                                  ? 'Enabled ${tag['tag']}'
-                                  : 'Disabled ${tag['tag']}',
-                            );
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          tooltip: 'Edit Special Tag',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () =>
-                              _showSpecialTagDialog(existing: tag, index: idx),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.delete_outline,
-                              size: 18, color: theme.colorScheme.error),
-                          tooltip: 'Delete Special Tag',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _confirmDeleteSpecialTag(idx),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch.adaptive(
+                              value: isEnabled,
+                              onChanged: (val) {
+                                setState(() {
+                                  _specialTags[idx] = {
+                                    ...tag,
+                                    'enabled': val,
+                                  };
+                                });
+                                _saveTagConfiguration(
+                                  toastMessage: val
+                                      ? 'Enabled ${tag['tag']}'
+                                      : 'Disabled ${tag['tag']}',
+                                );
+                              },
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              tooltip: 'Edit Special Tag',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () =>
+                                  _showSpecialTagDialog(existing: tag, index: idx),
+                            ),
+                            IconButton(
+                              icon: Icon(Icons.delete_outline,
+                                  size: 18, color: theme.colorScheme.error),
+                              tooltip: 'Delete Special Tag',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _confirmDeleteSpecialTag(idx),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1694,11 +1730,14 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
                               data: {
                                 'name': name,
                                 'description': descCtrl.text.trim(),
-                                'type': 'group',
-                                'is_private': false,
+                                'type': 'team',
+                                'is_archived': false,
+                                'created_by': 'admin',
                                 'members': <String>[],
                                 'admins': <String>[],
                                 'created_at':
+                                    DateTime.now().toUtc().toIso8601String(),
+                                'updated_at':
                                     DateTime.now().toUtc().toIso8601String(),
                               },
                             );
@@ -1713,10 +1752,19 @@ class _ChatTagManagementScreenState extends State<ChatTagManagementScreen>
                             ),
                           );
                         } catch (e) {
+                          debugPrint('Failed to save channel: $e');
                           if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                                content: Text('Failed to save channel: $e')),
+                              content: Text(
+                                ErrorHandler.getUserFriendlyMessage(
+                                  e,
+                                  'Unable to save this channel right now. Please try again.',
+                                ),
+                              ),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.error,
+                            ),
                           );
                         }
                       },

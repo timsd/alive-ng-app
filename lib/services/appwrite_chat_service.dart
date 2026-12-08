@@ -86,7 +86,7 @@ class AppwriteChatService extends ChangeNotifier {
         return list;
       } catch (inner) {
         _logger.error('Error fetching Appwrite chat channels: $inner');
-        throw DatabaseException('Failed to fetch chat channels',
+        throw DatabaseException('Unable to load conversations. Please try again.',
             originalError: inner);
       }
     }
@@ -155,7 +155,7 @@ class AppwriteChatService extends ChangeNotifier {
       return chronologicalRows.map(_messageFromRow).toList();
     } catch (e) {
       _logger.error('Error loading Appwrite chat history: $e');
-      throw DatabaseException('Failed to fetch channel messages',
+      throw DatabaseException('Unable to load messages. Please try again.',
           originalError: e);
     }
   }
@@ -182,18 +182,27 @@ class AppwriteChatService extends ChangeNotifier {
 
     _subscription!.stream.listen(
       (event) {
-        final isCreateEvent = event.events.any((name) =>
-            name.endsWith('.create') ||
-            name.contains('.rows.') ||
-            name.contains('.documents.'));
-        if (!isCreateEvent) return;
+        final isDelete = event.events.any((name) => name.endsWith('.delete'));
+        final isCreateOrUpdate = event.events.any(
+          (name) => name.endsWith('.create') || name.endsWith('.update'),
+        );
+        if (!isDelete && !isCreateOrUpdate) return;
 
         final document = _rowToDocument(_rowFromRealtimePayload(event.payload));
         final data = document.data;
         final messageRoomId = data['channel_id'] ?? data['roomId'];
 
         if (messageRoomId == roomId) {
-          _messageDocuments.add(document);
+          if (isDelete) {
+            _messageDocuments.removeWhere((d) => d.$id == document.$id);
+          } else {
+            final idx = _messageDocuments.indexWhere((d) => d.$id == document.$id);
+            if (idx >= 0) {
+              _messageDocuments[idx] = document;
+            } else {
+              _messageDocuments.add(document);
+            }
+          }
           notifyListeners();
         }
       },
@@ -223,7 +232,7 @@ class AppwriteChatService extends ChangeNotifier {
         for (final msg in history) {
           upsertSorted(msg);
         }
-        controller.add(List.unmodifiable(messages));
+        controller.add(List<ChatMessage>.from(messages));
       }
     }).catchError((error) {
       if (!controller.isClosed) {
@@ -254,7 +263,7 @@ class AppwriteChatService extends ChangeNotifier {
           upsertSorted(_messageFromRow(row));
         }
         if (!controller.isClosed) {
-          controller.add(List.unmodifiable(messages));
+          controller.add(List<ChatMessage>.from(messages));
         }
       },
       onError: (err) {
@@ -389,7 +398,8 @@ class AppwriteChatService extends ChangeNotifier {
     } catch (e) {
       _logger.error('Failed to send Appwrite chat message: $e');
       if (e is AuthException) rethrow;
-      throw DatabaseException('Failed to send message', originalError: e);
+      throw DatabaseException('Unable to send your message. Please try again.',
+          originalError: e);
     }
   }
 
@@ -408,14 +418,19 @@ class AppwriteChatService extends ChangeNotifier {
         tableId: messagesCollectionId,
         rowId: messageId,
       );
+      _messageDocuments.removeWhere((d) => d.$id == messageId);
     } catch (e) {
       _logger.error('Failed to delete Appwrite chat message: $e');
-      throw DatabaseException('Failed to delete message', originalError: e);
+      throw DatabaseException(
+        'Unable to delete this message. Please try again.',
+        originalError: e,
+      );
     }
   }
 
   Future<ChatMessage> editMessage(String messageId, String newContent) async {
     try {
+      final nowIso = DateTime.now().toUtc().toIso8601String();
       final row = await _tables.updateRow(
         databaseId: databaseId,
         tableId: messagesCollectionId,
@@ -424,12 +439,21 @@ class AppwriteChatService extends ChangeNotifier {
           'content': newContent,
           'messageText': newContent,
           'is_edited': true,
+          'edited_at': nowIso,
         },
       );
+      final updatedDoc = _rowToDocument(row);
+      final idx = _messageDocuments.indexWhere((d) => d.$id == messageId);
+      if (idx >= 0) {
+        _messageDocuments[idx] = updatedDoc;
+      }
       return _messageFromRow(row);
     } catch (e) {
       _logger.error('Failed to edit Appwrite chat message: $e');
-      throw DatabaseException('Failed to edit message', originalError: e);
+      throw DatabaseException(
+        'Unable to update this message. Please try again.',
+        originalError: e,
+      );
     }
   }
 
@@ -507,7 +531,8 @@ class AppwriteChatService extends ChangeNotifier {
     } catch (e) {
       _logger.error('Error creating Appwrite chat channel: $e');
       if (e is AuthException) rethrow;
-      throw DatabaseException('Failed to create channel', originalError: e);
+      throw DatabaseException('Unable to create channel. Please try again.',
+          originalError: e);
     }
   }
 

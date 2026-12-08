@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/chat_models.dart';
 import '../../../services/chat_service.dart';
+import '../../../utils/error_handler.dart';
 import '../../../l10n/l10n_extensions.dart';
 
 class ManageMembersDialog extends StatefulWidget {
@@ -91,10 +92,18 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
         });
       }
     } catch (e) {
+      debugPrint('ManageMembersDialog failed to load users: $e');
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load users: $e')),
+          SnackBar(
+            content: Text(
+              ErrorHandler.getUserFriendlyMessage(
+                e,
+                'Unable to load members right now. Please try again.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -118,9 +127,17 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
         );
       }
     } catch (e) {
+      debugPrint('ManageMembersDialog failed to add member: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding member: $e')),
+          SnackBar(
+            content: Text(
+              ErrorHandler.getUserFriendlyMessage(
+                e,
+                'Unable to add this member right now. Please try again.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -169,9 +186,17 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
         );
       }
     } catch (e) {
+      debugPrint('ManageMembersDialog failed to remove member: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error removing member: $e')),
+          SnackBar(
+            content: Text(
+              ErrorHandler.getUserFriendlyMessage(
+                e,
+                'Unable to remove this member right now. Please try again.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -406,7 +431,7 @@ class _ManageMembersDialogState extends State<ManageMembersDialog>
                                 ),
                                 onChanged: (val) {
                                   setState(
-                                      () => _searchQuery = val.trim());
+                                      () => _searchQuery = val.trim().toLowerCase());
                                 },
                               ),
                             ),

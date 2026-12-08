@@ -117,7 +117,7 @@ Switch language in **Profile / Settings -> Language** across **English**, **Yoru
   - [ ] Add mentee contact, log interaction, study session, prayer request, and update discipleship level.
   - [ ] Test **Request Deletion** / **Officer Inbox** & **DOCX Report Export** (verify member names render properly, never raw Appwrite user IDs).
 - [ ] **Community Chat (`/chat`):**
-  - [ ] Switch channels (including `General` room), create channel (`CreateChannelDialog`), manage members, send text and file/image attachments (`chat_files`), `@`-tag members, copy/reply/delete messages.
+  - [ ] Switch channels (including `General` room), filter Mentions, create channel (`CreateChannelDialog`), manage/leave members, send text and file/image attachments (`chat_files` including `webp`, `pdf`, `docx`, `xlsx`, `pptx`), `@`-tag members, copy/reply/edit/delete messages (verify editing saves immediately and deleting removes the message cleanly with zero `unmodifiable list` or raw exception messages), and confirm the composer & Send button stay compact and clearly visible in both Light and Dark themes.
 
 ---
 
@@ -171,7 +171,7 @@ Switch language in **Profile / Settings -> Language** across **English**, **Yoru
   - [ ] Create or edit a podcast/episode -> click **Auto-Generate .vtt** -> confirm `WEBVTT` cues populate the transcript field with audio duration auto-filled.
   - [ ] Leave transcript blank with **"Auto-generate synced WebVTT on save"** enabled -> save episode -> confirm transcript automatically saves into `podcast_episodes` in Appwrite.
   - [ ] In **Manage Episodes**, tap the **subtitle sync icon** beside any older episode and confirm it refreshes synced WebVTT cues in place.
-- [ ] **Other Content CMS Screens:** Video Content Admin (`/video-content-admin`), Study Guides Admin, Health+ Content Admin, Kids Missions/Stories Admin, Billboard Admin, Chat Tag Management, App Settings (`app_version`, Paystack mode/FX override).
+- [ ] **Other Content CMS Screens:** Video Content Admin (`/video-content-admin`), Study Guides Admin, Health+ Content Admin, Kids Missions/Stories Admin, Billboard Admin, Chat Tag Management (create/edit channels & special tags without raw IDs or schema errors), App Settings (`app_version`, Paystack mode/FX override).
 - [ ] **Donations Financial Report (`/admin/donations-report`) & Chapter/Leadership Reports:**
   - [ ] Verify totals, split allocations, test vs live tags (`is_test`), and export CSV/JSON/DOCX checking that FX conversion notes and resolved member names appear with **zero raw ID leaks**.
 - [ ] **Board of Directors / Trustees (`/bod`), Meeting Files & ALIVE Scribe (`/scribe`):**

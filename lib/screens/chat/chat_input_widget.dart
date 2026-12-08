@@ -1,21 +1,23 @@
 import 'dart:async';
-import '../../utils/error_handler.dart';
-
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:go_router/go_router.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
-import '../../services/file_picker_facade.dart';
-import 'package:image_picker/image_picker.dart';
-import '../../services/auth_service.dart';
-import '../../services/appwrite_storage_service.dart';
-import '../../models/chat_models.dart';
-import '../../utils/responsive_utils.dart';
 import 'dart:io' as io;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+
 import '../../config/chat_config.dart';
-import '../../utils/image_compression_utils.dart';
-import '../../widgets/voice_activity_bars.dart';
 import '../../l10n/l10n_extensions.dart';
+import '../../models/chat_models.dart';
+import '../../services/appwrite_storage_service.dart';
+import '../../services/auth_service.dart';
+import '../../services/file_picker_facade.dart';
+import '../../utils/app_exception.dart';
+import '../../utils/error_handler.dart';
+import '../../utils/image_compression_utils.dart';
+import '../../utils/responsive_utils.dart';
+import '../../widgets/voice_activity_bars.dart';
 
 class ChatInputWidget extends StatefulWidget {
   final TextEditingController controller;
@@ -50,7 +52,18 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
   @override
   void initState() {
     super.initState();
+    _isComposing = widget.controller.text.trim().isNotEmpty;
     widget.controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatInputWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onTextChanged);
+      widget.controller.addListener(_onTextChanged);
+      _isComposing = widget.controller.text.trim().isNotEmpty;
+    }
   }
 
   // --- Discord-style tag autocomplete state (@user, #role/group, !special) ---
@@ -399,12 +412,27 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
                   title: Text(context.l10n.camera_label),
                   onTap: () async {
                     Navigator.pop(context);
-                    final XFile? image = await _imagePicker.pickImage(
-                      source: ImageSource.camera,
-                    );
-                    if (image != null) {
-                      // Handle image attachment
-                      _handleImageAttachment(image);
+                    try {
+                      final XFile? image = await _imagePicker.pickImage(
+                        source: ImageSource.camera,
+                      );
+                      if (image != null) {
+                        _handleImageAttachment(image);
+                      }
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ErrorHandler.getUserFriendlyMessage(
+                              e,
+                              'Unable to capture photo. Please check camera permissions and try again.',
+                            ),
+                          ),
+                          backgroundColor:
+                              Theme.of(this.context).colorScheme.error,
+                        ),
+                      );
                     }
                   },
                 ),
@@ -413,12 +441,27 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
                 title: Text(context.l10n.photo_library_label),
                 onTap: () async {
                   Navigator.pop(context);
-                  final XFile? image = await _imagePicker.pickImage(
-                    source: ImageSource.gallery,
-                  );
-                  if (image != null) {
-                    // Handle image attachment
-                    _handleImageAttachment(image);
+                  try {
+                    final XFile? image = await _imagePicker.pickImage(
+                      source: ImageSource.gallery,
+                    );
+                    if (image != null) {
+                      _handleImageAttachment(image);
+                    }
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ErrorHandler.getUserFriendlyMessage(
+                            e,
+                            'Unable to open photo library. Please try again.',
+                          ),
+                        ),
+                        backgroundColor:
+                            Theme.of(this.context).colorScheme.error,
+                      ),
+                    );
                   }
                 },
               ),
@@ -427,11 +470,26 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
                 title: Text(context.l10n.file_label),
                 onTap: () async {
                   Navigator.pop(context);
-                  final FilePickerResult? result =
-                      await FilePicker.platform.pickFiles(withData: true);
-                  if (result != null) {
-                    // Handle file attachment
-                    _handleFileAttachment(result.files.first);
+                  try {
+                    final FilePickerResult? result =
+                        await FilePicker.platform.pickFiles(withData: true);
+                    if (result != null && result.files.isNotEmpty) {
+                      _handleFileAttachment(result.files.first);
+                    }
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ErrorHandler.getUserFriendlyMessage(
+                            e,
+                            'Unable to open file picker. Please try again.',
+                          ),
+                        ),
+                        backgroundColor:
+                            Theme.of(this.context).colorScheme.error,
+                      ),
+                    );
                   }
                 },
               ),
@@ -497,7 +555,14 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to upload image: ${ErrorHandler.getUserFriendlyMessage(e)}')),
+          SnackBar(
+            content: Text(
+              ErrorHandler.getUserFriendlyMessage(
+                e,
+                'Could not upload that image. Please check its size and try again.',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -527,7 +592,7 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
       }
 
       if (fileBytes == null || fileBytes.isEmpty) {
-        throw Exception('Failed to read file bytes. Please try again.');
+        throw ValidationException('Could not read the selected file. Please choose another file.');
       }
 
       _validateAttachment(
@@ -564,7 +629,14 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to upload file: ${ErrorHandler.getUserFriendlyMessage(e)}')),
+          SnackBar(
+            content: Text(
+              ErrorHandler.getUserFriendlyMessage(
+                e,
+                'Could not upload that file. Please check its size and format and try again.',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -585,11 +657,13 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
       case 'docx':
         return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       case 'xls':
-      case 'xlsx':
         return 'application/vnd.ms-excel';
+      case 'xlsx':
+        return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       case 'ppt':
-      case 'pptx':
         return 'application/vnd.ms-powerpoint';
+      case 'pptx':
+        return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
       case 'txt':
         return 'text/plain';
       case 'jpg':
@@ -599,6 +673,8 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
         return 'image/png';
       case 'gif':
         return 'image/gif';
+      case 'webp':
+        return 'image/webp';
       case 'mp4':
         return 'video/mp4';
       case 'mp3':
@@ -621,237 +697,245 @@ class _ChatInputWidgetState extends State<ChatInputWidget> {
 
     if (size > sizeLimit) {
       final sizeLimitMb = sizeLimit ~/ (1024 * 1024);
-      throw Exception('File size must be less than ${sizeLimitMb}MB');
+      throw ValidationException('Please choose a file smaller than ${sizeLimitMb}MB.');
     }
-    if (!allowedExtensions.contains(extension)) {
-      throw Exception('Unsupported file type for $fileName');
-    }
-    if (!allowedMimeTypes.contains(contentType)) {
-      throw Exception('Unsupported file format for $fileName');
+    if (!allowedExtensions.contains(extension) ||
+        !allowedMimeTypes.contains(contentType)) {
+      throw ValidationException(
+        'That file type is not supported. Please upload a supported image, PDF, Office document, text, or audio/video file.',
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
     // Check if user is authenticated
     if (!_authService.isAuthenticated) {
       return Container(
-        padding: context.responsivePadding,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: theme.cardColor,
           border: Border(
-            top: BorderSide(
-              color: Theme.of(context).dividerColor,
-              width: 0.5,
-            ),
+            top: BorderSide(color: theme.dividerColor, width: 0.5),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.lock_outline,
-              size: context.responsiveIconSize(32),
-              color: Theme.of(context).disabledColor,
-            ),
-            SizedBox(
-                height: ResponsiveUtils.getResponsiveValue(
-                    context: context,
-                    mobile: 8.0,
-                    tablet: 10.0,
-                    desktop: 12.0)),
-            Text(
-              'Please sign in to send messages',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).disabledColor,
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Icon(Icons.lock_outline, size: 18, color: theme.disabledColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Please sign in to send messages',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
                   ),
-            ),
-            SizedBox(
-                height: ResponsiveUtils.getResponsiveValue(
-                    context: context,
-                    mobile: 12.0,
-                    tablet: 14.0,
-                    desktop: 16.0)),
-            ElevatedButton(
-              onPressed: () {
-                context.go('/auth');
-              },
-              child: Text(context.l10n.signIn),
-            ),
-          ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => context.go('/auth'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                child: Text(context.l10n.signIn),
+              ),
+            ],
+          ),
         ),
       );
     }
 
+    final canSend = _isComposing && !_isUploading;
+
     return Container(
       padding: EdgeInsets.symmetric(
-          horizontal: ResponsiveUtils.getResponsiveValue(
-              context: context, mobile: 8.0, tablet: 10.0, desktop: 12.0),
-          vertical: ResponsiveUtils.getResponsiveValue(
-              context: context, mobile: 4.0, tablet: 5.0, desktop: 6.0)),
+        horizontal: ResponsiveUtils.getResponsiveValue(
+          context: context,
+          mobile: 8.0,
+          tablet: 10.0,
+          desktop: 12.0,
+        ),
+        vertical: 6.0,
+      ),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         border: Border(
           top: BorderSide(
-            color: Theme.of(context).dividerColor,
+            color: theme.dividerColor,
             width: 0.5,
           ),
         ),
       ),
-      child: Column(
-        children: [
-          // Upload progress indicator
-          if (_isUploading)
-            Container(
-              padding: context.responsivePadding,
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: ResponsiveUtils.getResponsiveValue(
-                        context: context,
-                        mobile: 16.0,
-                        tablet: 18.0,
-                        desktop: 20.0),
-                    height: ResponsiveUtils.getResponsiveValue(
-                        context: context,
-                        mobile: 16.0,
-                        tablet: 18.0,
-                        desktop: 20.0),
-                    child: const CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  SizedBox(
-                      width: ResponsiveUtils.getResponsiveValue(
-                          context: context,
-                          mobile: 8.0,
-                          tablet: 10.0,
-                          desktop: 12.0)),
-                  Text(
-                    'Uploading...',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Upload progress indicator
+            if (_isUploading)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, left: 4, right: 4),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Uploading attachment...',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          // Discord-style tag suggestions appear above the composer
-          _buildTagSuggestions(),
-          if (_isDictating)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(16),
+            // Discord-style tag suggestions appear above the composer
+            _buildTagSuggestions(),
+            if (_isDictating)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      color: cs.error,
+                      tooltip: 'Cancel voice input',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _stopVoiceDictation(cancel: true),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Center(
+                        child: VoiceActivityBars(
+                          isActive: true,
+                          level: _voiceLevel > 0.08 ? _voiceLevel : null,
+                          barCount: 3,
+                          activeColor: cs.primary,
+                          inactiveColor: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                          maxHeight: 20,
+                          barWidth: 4,
+                          spacing: 4,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.stop_circle_rounded, size: 22),
+                      color: cs.error,
+                      tooltip: 'Done',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _stopVoiceDictation(),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                    color: Theme.of(context).colorScheme.error,
-                    tooltip: 'Cancel voice input',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _stopVoiceDictation(cancel: true),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // Attachment button
+                IconButton(
+                  icon: Icon(
+                    Icons.attach_file,
+                    size: context.responsiveIconSize(22),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Center(
-                      child: VoiceActivityBars(
-                        isActive: true,
-                        level: _voiceLevel > 0.08 ? _voiceLevel : null,
-                        barCount: 3,
-                        activeColor: Theme.of(context).colorScheme.primary,
-                        inactiveColor: Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant
-                            .withValues(alpha: 0.45),
-                        maxHeight: 22,
-                        barWidth: 4,
-                        spacing: 4,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Attach image or file',
+                  onPressed: _isUploading ? null : _handleAttachment,
+                ),
+                // Text input field (bounded height so composer stays compact)
+                Expanded(
+                  child: TextField(
+                    controller: widget.controller,
+                    minLines: 1,
+                    maxLines: 4,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _handleSubmitted(),
+                    enabled: !_isUploading,
+                    decoration: InputDecoration(
+                      hintText:
+                          'Message... (@ person, # role, ! tag)',
+                      hintMaxLines: 1,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide(
+                          color: cs.outlineVariant.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide(
+                          color: cs.outlineVariant.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide(
+                          color: cs.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      filled: true,
+                      fillColor: cs.surfaceContainerLow,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
                       ),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.stop_circle_rounded, size: 22),
-                    color: Theme.of(context).colorScheme.error,
-                    tooltip: 'Done',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _stopVoiceDictation(),
+                ),
+                // Voice dictation mic button
+                IconButton(
+                  icon: Icon(
+                    _isDictating ? Icons.mic : Icons.mic_none_rounded,
+                    size: context.responsiveIconSize(22),
+                    color: _isDictating ? cs.error : cs.onSurfaceVariant,
                   ),
-                ],
-              ),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: _isDictating ? 'Stop voice input' : 'Voice input',
+                  onPressed: _isUploading ? null : _toggleVoiceDictation,
+                ),
+                const SizedBox(width: 2),
+                // High-contrast Send button (never blends into dark cardColor)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: canSend
+                        ? cs.primary
+                        : cs.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    tooltip: 'Send message',
+                    icon: Icon(
+                      Icons.send_rounded,
+                      size: 19,
+                      color: canSend
+                          ? cs.onPrimary
+                          : cs.onSurfaceVariant.withValues(alpha: 0.5),
+                    ),
+                    onPressed: canSend ? _handleSubmitted : null,
+                  ),
+                ),
+              ],
             ),
-          Row(
-            children: [
-              // Attachment button
-              IconButton(
-                icon: Icon(Icons.attach_file,
-                    size: context.responsiveIconSize(24)),
-                onPressed: _isUploading ? null : _handleAttachment,
-              ),
-              // Text input field
-              Expanded(
-                child: TextField(
-                  controller: widget.controller,
-                  decoration: InputDecoration(
-                    hintText:
-                        'Type a message... @ to tag people, # for roles, ! for special tags',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(
-                          ResponsiveUtils.getResponsiveValue(
-                              context: context,
-                              mobile: 20.0,
-                              tablet: 22.0,
-                              desktop: 24.0))),
-                      borderSide: BorderSide.none,
-                    ),
-                    filled: true,
-                    fillColor: Theme.of(context).scaffoldBackgroundColor,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: ResponsiveUtils.getResponsiveValue(
-                          context: context,
-                          mobile: 16.0,
-                          tablet: 18.0,
-                          desktop: 20.0),
-                      vertical: ResponsiveUtils.getResponsiveValue(
-                          context: context,
-                          mobile: 8.0,
-                          tablet: 10.0,
-                          desktop: 12.0),
-                    ),
-                  ),
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _handleSubmitted(),
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  enabled: !_isUploading,
-                ),
-              ),
-              // WhatsApp / Discord style voice dictation mic button
-              IconButton(
-                icon: Icon(
-                  _isDictating ? Icons.mic : Icons.mic_none_rounded,
-                  size: context.responsiveIconSize(24),
-                  color: _isDictating
-                      ? Theme.of(context).colorScheme.error
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                tooltip: _isDictating ? 'Stop voice input' : 'Voice input',
-                onPressed: _isUploading ? null : _toggleVoiceDictation,
-              ),
-              // Send button
-              IconButton(
-                icon: Icon(
-                  Icons.send,
-                  size: context.responsiveIconSize(24),
-                  color: (_isComposing && !_isUploading)
-                      ? Theme.of(context).primaryColor
-                      : Theme.of(context).disabledColor,
-                ),
-                onPressed:
-                    (_isComposing && !_isUploading) ? _handleSubmitted : null,
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
