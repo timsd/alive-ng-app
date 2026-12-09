@@ -392,6 +392,12 @@
       width: 100%;
     }
 
+    @media (max-width: 820px) {
+      .project-viewer iframe {
+        height: 280px;
+      }
+    }
+
     .viewer-open {
       background: #fff;
       border: 1px solid var(--slate-200);
@@ -448,7 +454,7 @@
             <span>Explore the Impact Hub facilities in interactive 3D &mdash; drag to orbit, scroll to zoom.</span>
           </div>
           <iframe id="project-viewer-frame" title="ALIVE Nigeria Impact Hub interactive 3D viewer"
-            src="alive_ng_3d_viewer.html" loading="lazy"></iframe>
+            src="alive_ng_3d_viewer.html?embed=1" loading="lazy"></iframe>
           <a class="viewer-open" href="alive_ng_3d_viewer.html" target="_blank" rel="noopener">Open the 3D viewer full
             screen</a>
         </div>

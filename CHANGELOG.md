@@ -30,6 +30,9 @@ Format: [Semantic Versioning](https://semver.org) - `MAJOR.MINOR.PATCH+BUILD`
   - Made `ChatInputWidget` compact (`minLines: 1, maxLines: 4`), initialized `_isComposing` from initial controller text, fixed dark-mode Send button contrast (`colorScheme.primary`/`colorScheme.onPrimary`), expanded `ChatConfig.fileUpload` + `_getContentType` formats (`webp`, `xlsx`, `pptx`, `mp3`, `mp4`), and hardened picker/upload validation errors.
   - Fixed `MeetingChatSheet` height (`66%`), Send button contrast, dark-mode self-bubble text readability (`colorScheme.onPrimary`), and recipient pill ellipsis truncation.
   - Compacted `ChatScreen` header strip, bounded attachment pill width and message floating action bar inside `ChatMessageWidget`, stopped email addresses from parsing as `@mentions`, fixed role badge contrast, and updated `ErrorHandler` + `ManageMembersDialog` + `ChatTagManagementScreen` (also removing invalid `is_private` schema column & raw channel ID labels) so zero developer exceptions appear in UI.
+- **Policies App Icons & Mobile 3D Impact Hub Viewer**:
+  - Added `location ^~ /images/` to the `policies.zavolah.com` virtual host in `nginx.conf` so all 9 app icons on `safety.html` (`Products` marquee) return `200` instead of `302 -> /overview`, and removed deferred `loading="lazy"` on the horizontal marquee badges.
+  - Fixed the uncaught `#hudSub` `null` TypeError in `web/alive_ng_3d_viewer.html` (`goToSpot('aerial')`), added mobile collapsible bottom drawer (`Buildings & Tools`), quick-action floating pills (`Buildings`, `Orbit`/`Walk`, `Roofs`, `Reset View`), touch-enabled `OrbitControls`, `ResizeObserver` sizing, `100dvh` viewport height, mobile `1024px` shadow map, and compact `?embed=1` card previews in `web/index.html` and `web/donation.html`.
 
 ---
 

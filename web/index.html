@@ -766,6 +766,7 @@
 
       .modal-body {
         grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
       }
 
       .modal-controls {
@@ -775,8 +776,12 @@
       .projects-list {
         border-right: none;
         border-bottom: 1px solid #E2E8F0;
-        max-height: 32vh;
+        max-height: 26vh;
         overflow-y: auto;
+      }
+
+      .project-3d-frame {
+        height: 240px;
       }
 
       .project-detail {
@@ -1889,7 +1894,7 @@
       const adminVisible = !!window._isAdmin;
       const heroMedia = pid === 'impact_hub_center'
         ? `<div class="project-3d-shell" id="project-3d-shell">
-              <iframe class="project-3d-frame" src="alive_ng_3d_viewer.html" title="Impact Hub Center 3D preview" loading="lazy"></iframe>
+              <iframe class="project-3d-frame" src="alive_ng_3d_viewer.html?embed=1" title="Impact Hub Center 3D preview" loading="lazy"></iframe>
               <div class="project-3d-bar">
                 <button type="button" id="toggle-3d-interact">Explore 3D</button>
                 <a href="alive_ng_3d_viewer.html" target="_blank" rel="noopener">Open Fullscreen 3D</a>
