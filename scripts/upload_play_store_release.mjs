@@ -388,10 +388,9 @@ async function main() {
               language: 'en-US',
               text:
                 `What's New in v${versionName}:\n` +
-                `• Full Multilingual Support: English, Yoruba, Igbo & Hausa UI and localized greetings.\n` +
-                `• Synced Podcast Transcripts: Automatic accurate transcripts.\n` +
-                `• Bible Game Upgrades: Crisp celebration chime & separate verses across all modes.\n` +
-                `• Reliability & performance fixes.`,
+                `• Community & Meeting Chat Upgrades: Compact composer, high-contrast Send button in Dark Mode, reliable message edit/delete, and clear user-friendly notices.\n` +
+                `• Google Sign-In & Notifications: Faster sign-in flow, branded verification/reset emails, and reliable daily reminders for new accounts.\n` +
+                `• ALIVE Scribe, LiveKit & Impact Hub 3D: Live dictation preview, talking audio bars, and mobile-friendly 3D walkthrough.`,
             },
           ],
         },

@@ -5,6 +5,13 @@ Format: [Semantic Versioning](https://semver.org) - `MAJOR.MINOR.PATCH+BUILD`
 
 ---
 
+## [2.0.18+29] - 2026-12-09
+
+### Fixed & Hardened
+- **Android / Google Play & OTA Release (`2.0.18+29`)**: Packaged all Community Chat, Meeting Chat, Google Sign-In, Notification/Reminder, Forgot Password dialog, Scribe/LiveKit, Policies, and Mobile 3D Impact Hub fixes into signed Play Store `.aab` (`versionCode 29`) and direct `.apk` releases.
+
+---
+
 ## [2.0.17+28] - 2026-12-08
 
 ### Added & Changed
