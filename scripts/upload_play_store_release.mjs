@@ -33,7 +33,7 @@ if (fs.existsSync('.env')) {
 const PACKAGE_NAME = process.env.ANDROID_PACKAGE_NAME || 'com.alive.alivengandroidapp';
 const TRACK = (process.argv[2] && !process.argv[2].startsWith('--'))
   ? process.argv[2]
-  : (process.env.PLAY_STORE_TRACK || 'beta');
+  : (process.env.PLAY_STORE_TRACK || 'production');
 const CHECK_ONLY = process.argv.includes('--check');
 const AUDIT_ONLY = process.argv.includes('--audit');
 const UPDATE_LISTING_ONLY = process.argv.includes('--update-listing');

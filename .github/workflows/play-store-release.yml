@@ -6,7 +6,7 @@ on:
       track:
         description: Play Store release track
         required: true
-        default: internal
+        default: production
         type: choice
         options:
           - internal

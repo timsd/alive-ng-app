@@ -15,11 +15,11 @@ The app follows the **Ports & Adapters (Hexagonal Architecture)** design pattern
 - **UID Validation**: `AppwriteIdUtils` (`lib/utils/appwrite_id_utils.dart`) guarantees all `rowId` parameters satisfy Appwrite 1.8's 36-char alphanumeric/underscore constraint.
 - **SDK Upgrade & Alignment**: Appwrite Dart SDK upgraded to `^28.6.1`, `flutter_riverpod` to `^3.5.0`, `go_router` to `^18.1.5`, `livekit_client` to `^2.11.0`, `google_sign_in` to `^7.2.0`.
 
-Migration status: **100% live in production** on Appwrite 1.8 (`https://api.alivenigeria.org/v1`), Coolify Web (`https://app.alivenigeria.org`), Coolify Always-On Core API (`https://pay.alivenigeria.org`), and Google Play Beta Track (`v2.0.17+28`).
+Migration status: **100% live in production** on Appwrite 1.8 (`https://api.alivenigeria.org/v1`), Coolify Web (`https://app.alivenigeria.org`), Coolify Always-On Core API (`https://pay.alivenigeria.org`), and Google Play Production Track (`v2.0.18+29`).
 
 ## Core App Stack
 
-- Flutter and Dart: main app framework and language (`v2.0.17+28`, Kotlin `2.2.20`, Android Target SDK `36`).
+- Flutter and Dart: main app framework and language (`v2.0.18+29`, Kotlin `2.2.20`, Android Target SDK `36`).
 - Architecture: Ports & Adapters (Hexagonal Architecture) isolating third-party SDKs behind abstract contracts.
 - Flutter Riverpod: primary state management (`^3.5.0`).
 - Go Router: path-based app navigation (`^18.1.5`, `usePathUrlStrategy`).

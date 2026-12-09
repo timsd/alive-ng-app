@@ -1,6 +1,6 @@
 # ALIVE Nigeria App — Complete Manual QA & Feature Test Guide
 
-**Target Versions:** Web (`https://app.alivenigeria.org/`) & Android (`v2.0.17+28`, APK / Google Play `beta` track)  
+**Target Versions:** Web (`https://app.alivenigeria.org/`) & Android (`v2.0.18+29`, APK / Google Play `production` track)  
 **Core API Health:** `https://pay.alivenigeria.org/health`  
 **Direct APK Download:** `https://app.alivenigeria.org/downloads/alive-ng-app.apk`
 

@@ -166,8 +166,8 @@ async function run() {
   }
 
   if (process.argv.includes('--publish')) {
-    console.log('\n🚀 Uploading Release AAB to Google Play Store (beta track)...');
-    execSync('node scripts/upload_play_store_release.mjs beta', { stdio: 'inherit' });
+    console.log('\n🚀 Uploading Release AAB to Google Play Store (production track)...');
+    execSync('node scripts/upload_play_store_release.mjs production', { stdio: 'inherit' });
 
     console.log('\n☁️  Uploading Release APK & syncing OTA version in Appwrite...');
     execSync('node scripts/upload_android_release.mjs', { stdio: 'inherit' });
