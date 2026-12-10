@@ -143,7 +143,7 @@ class AppwritePushService {
       final userSub = await push.subscribe(
         null,
         handleIncoming,
-        background: true,
+        background: false,
         title: 'ALIVE Nigeria',
         retry: true,
       );
@@ -169,7 +169,7 @@ class AppwritePushService {
         final topicSub = await push.subscribe(
           extraTopics,
           handleIncoming,
-          background: true,
+          background: false,
           title: 'ALIVE Nigeria',
           retry: true,
         );

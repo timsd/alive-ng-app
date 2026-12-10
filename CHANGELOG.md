@@ -5,6 +5,18 @@ Format: [Semantic Versioning](https://semver.org) - `MAJOR.MINOR.PATCH+BUILD`
 
 ---
 
+## [2.0.20+31] - 2026-12-10
+
+### Added & Fixed
+- **Sign-In Method Indicator (`lib/services/appwrite_auth_service.dart`, `lib/screens/auth/appwrite_auth_screen.dart`, `lib/screens/profile/profile_screen.dart`)**:
+  - Remembers whether the user signed in with **Google** or **Email & Password** across logouts, displays a returning-user hint banner and `"Last used"` Google badge on `/auth`, and shows the active sign-in method under **Profile → Account & Security**.
+- **Android 15+ Release Hardening (`android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`, `lib/services/appwrite_push_service.dart`)**:
+  - Enabled 16 KB page-size alignment (`useLegacyPackaging = false`) and stripped transitive Appwrite `PushBootReceiver`/`PushService` components (`background: false`) for Android 15 Play Store compliance.
+- **Pre-Build Bug Fixes**:
+  - Fixed silent non-JSON account-deletion error handling, cleared `pendingAvatarBytesProvider` after avatar upload/failure, guarded Account prefs avatar sync to self-edits only, relaxed email validation for `.church`/`.online`/`+` aliases, and prevented duplicate biometric navigation.
+
+---
+
 ## [2.0.19+30] - 2026-12-10
 
 ### Fixed & Hardened

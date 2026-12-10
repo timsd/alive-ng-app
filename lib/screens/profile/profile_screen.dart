@@ -1049,10 +1049,14 @@ class _ProfileHeaderCardState extends ConsumerState<_ProfileHeaderCard> {
         } catch (_) {}
       }
 
+      ref.read(pendingAvatarBytesProvider.notifier).state = null;
       ref.invalidate(currentUserProfileProvider);
       ref.invalidate(currentUserAvatarUrlProvider);
       if (mounted) {
-        setState(() => _isUploading = false);
+        setState(() {
+          _pendingBytes = null;
+          _isUploading = false;
+        });
       }
       ToastUtils.showSuccess('Profile photo updated!');
 
@@ -1065,6 +1069,7 @@ class _ProfileHeaderCardState extends ConsumerState<_ProfileHeaderCard> {
       }
     } catch (e) {
       debugPrint('[ProfileHeader] avatar upload error: ${describeError(e)}');
+      ref.read(pendingAvatarBytesProvider.notifier).state = null;
       if (mounted) {
         setState(() => _pendingBytes = null);
       }

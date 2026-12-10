@@ -41,9 +41,8 @@ android {
 
     packaging {
         jniLibs {
-            // Set to true so 32-bit ARM devices (e.g. Nokia G20 with MediaTek Helio G35)
-            // can cleanly extract native libraries on install without 16KB/4KB mmap alignment failures.
-            useLegacyPackaging = true
+            // Uncompressed, 16 KB page-size aligned native libraries required by Google Play (Android 15+).
+            useLegacyPackaging = false
         }
     }
 

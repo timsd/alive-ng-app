@@ -388,9 +388,9 @@ async function main() {
               language: 'en-US',
               text:
                 `What's New in v${versionName}:\n` +
-                `• Account & Profile Reliability: Fixed signup profile persistence, partial profile edit data retention, and automatic account display name syncing.\n` +
-                `• Payments & Deep Links: Added direct aliveng://payment return handling and Paystack verification improvements.\n` +
-                `• Stability & Infrastructure: Updated approval link handling, OTA release management, and chat/sign-in polish.`,
+                `• Sign-In Memory: Clearly reminds you whether you signed in with Google or Email & Password on the login screen and under Profile → Account & Security.\n` +
+                `• Android 15 & Stability: Full page-size alignment, cleaner background push handling, avatar upload polish, and broader email address support.\n` +
+                `• Account & Payments: Hardened account deletion verification and NGN/USD payment consistency.`,
             },
           ],
         },

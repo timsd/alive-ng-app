@@ -327,9 +327,9 @@
                 android:resource="@xml/daily_verse_widget_info" />
         </receiver>
 
-        <!-- Strip unused transitive flutter_background_service components (pulled by appwrite):
-             Android 15 prohibits BOOT_COMPLETED broadcast receivers from starting restricted
-             foreground services. -->
+        <!-- Strip unused transitive flutter_background_service and Appwrite Push
+             BOOT_COMPLETED / foreground-service components: Android 15 prohibits
+             BOOT_COMPLETED broadcast receivers from starting restricted foreground services. -->
         <receiver
             android:name="id.flutter.flutter_background_service.BootReceiver"
             tools:node="remove" />
@@ -338,6 +338,18 @@
             tools:node="remove" />
         <service
             android:name="id.flutter.flutter_background_service.BackgroundService"
+            tools:node="remove" />
+        <receiver
+            android:name="io.appwrite.flutter.services.PushBootReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="io.appwrite.flutter.services.PushAlarmReceiver"
+            tools:node="remove" />
+        <service
+            android:name="io.appwrite.flutter.services.PushService"
+            tools:node="remove" />
+        <service
+            android:name="io.appwrite.flutter.services.PushJobService"
             tools:node="remove" />
     </application>
 </manifest>

@@ -470,14 +470,20 @@ class AppwriteAuthService {
       timeout: const Duration(seconds: 20),
     );
 
-    if (!resp.isOk && resp.errorMessage != null) {
+    if (!resp.isOk) {
       throw AppwriteException(
-        resp.errorMessage!,
+        resp.errorMessage ?? 'Account deletion failed (status ${resp.statusCode}).',
         resp.statusCode >= 400 ? resp.statusCode : 500,
         'delete_account_failed',
       );
     }
     AlwaysOnApiClient.instance.clearAuthCache();
+    // Clear cached sign-in hint so a deleted account's email is not retained on /auth.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_lastAuthProviderKey);
+      await prefs.remove(_lastAuthEmailKey);
+    } catch (_) {}
   }
 
   Future<models.Token> sendPasswordRecovery(String email) async {

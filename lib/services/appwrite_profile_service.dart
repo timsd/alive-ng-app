@@ -483,19 +483,21 @@ class AppwriteProfileService {
       normalizedProfileData['avatar_url'] = rawAvatar;
       normalizedProfileData['photo_url'] = rawAvatar;
 
-      // Best-effort sync to Appwrite Account prefs so session user has photoUrl immediately.
-      try {
-        final account = Account(appwriteClient);
-        final existingPrefs = await account.getPrefs();
-        await account.updatePrefs(prefs: {
-          ...existingPrefs.data,
-          'avatar_url': rawAvatar,
-          'photo_url': rawAvatar,
-        });
-        // Refresh local auth user so prefs take effect in memory immediately
-        await AuthService.instance.getCurrentUser();
-      } catch (e) {
-        debugPrint('Account prefs avatar sync note: $e');
+      // Best-effort sync to Appwrite Account prefs ONLY when editing the signed-in user's own profile.
+      if (AuthService.instance.currentUser?.uid == userId) {
+        try {
+          final account = Account(appwriteClient);
+          final existingPrefs = await account.getPrefs();
+          await account.updatePrefs(prefs: {
+            ...existingPrefs.data,
+            'avatar_url': rawAvatar,
+            'photo_url': rawAvatar,
+          });
+          // Refresh local auth user so prefs take effect in memory immediately
+          await AuthService.instance.getCurrentUser();
+        } catch (e) {
+          debugPrint('Account prefs avatar sync note: $e');
+        }
       }
     }
 

@@ -235,10 +235,9 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
           setState(() => _isLoading = false);
           final state = ref.read(signInControllerProvider);
           if (!state.hasError) {
-            ref.read(isGuestModeProvider.notifier).state = false;
-            // Warm up offline Bible database immediately on login
-            unawaited(OfflineBibleService().prewarmBundle());
-            context.go(consumePostAuthRedirectOrHome(AppConstants.homeRoute));
+            // Navigation is handled cleanly by ref.listen(signInControllerProvider)
+            // so post-auth deep links are consumed only once.
+            return;
           } else {
             // Check if error is network/offline related
             final errStr = (state.error ?? '').toString().toLowerCase();
@@ -678,7 +677,7 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
                 if (value == null || value.trim().isEmpty) {
                   return translate('email_required');
                 }
-                if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value)) {
                   return translate('invalid_email');
                 }
                 return null;
@@ -985,7 +984,7 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             if (value == null || value.trim().isEmpty) {
               return translate('email_required');
             }
-            if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+            if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value)) {
               return translate('invalid_email');
             }
             return null;
