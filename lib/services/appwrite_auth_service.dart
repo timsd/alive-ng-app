@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/appwrite_backend_config.dart';
 import 'always_on_api_client.dart';
@@ -41,6 +42,73 @@ class AppwriteAuthService {
   late final AppwriteProfileService _profileService;
   static models.User? _sharedCurrentUser;
   static Future<void>? _googleInitFuture;
+  static const String _lastAuthProviderKey = 'alive_last_auth_provider';
+  static const String _lastAuthEmailKey = 'alive_last_auth_email';
+
+  /// Persists the sign-in method (`google` or `email`) and email locally so
+  /// returning users can see how they previously signed in.
+  static Future<void> saveLastSignInMethod({
+    required String provider,
+    String? email,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastAuthProviderKey, provider);
+      final cleanEmail = email?.trim() ?? '';
+      if (cleanEmail.isNotEmpty) {
+        await prefs.setString(_lastAuthEmailKey, cleanEmail);
+      }
+    } catch (e) {
+      debugPrint('saveLastSignInMethod note: $e');
+    }
+  }
+
+  /// Reads the last used sign-in method (`google` or `email`) and email hint.
+  static Future<({String? provider, String? email})> getLastSignInMethod() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final provider = prefs.getString(_lastAuthProviderKey)?.trim();
+      final email = prefs.getString(_lastAuthEmailKey)?.trim();
+      return (
+        provider: (provider != null && provider.isNotEmpty) ? provider : null,
+        email: (email != null && email.isNotEmpty) ? email : null,
+      );
+    } catch (_) {
+      return (provider: null, email: null);
+    }
+  }
+
+  /// Resolves the active session's sign-in method (`google` or `email`) from
+  /// Appwrite's current session, falling back to the cached local hint.
+  Future<String> resolveActiveSignInProvider() async {
+    final cached = await getLastSignInMethod();
+    try {
+      final session = await _account
+          .getSession(sessionId: 'current')
+          .timeout(const Duration(seconds: 6));
+      final p = session.provider.toLowerCase().trim();
+      if (p.contains('google') || p.contains('oauth')) {
+        await saveLastSignInMethod(
+          provider: 'google',
+          email: _sharedCurrentUser?.email ?? cached.email,
+        );
+        return 'google';
+      }
+      if (p == 'email' || p == 'password') {
+        await saveLastSignInMethod(
+          provider: 'email',
+          email: _sharedCurrentUser?.email ?? cached.email,
+        );
+        return 'email';
+      }
+      // Native Google Sign-In creates an Appwrite `token` session via our
+      // googleNativeAuth function; preserve the cached `'google'` provider.
+      if (p == 'token' && cached.provider == 'google') {
+        return 'google';
+      }
+    } catch (_) {}
+    return cached.provider ?? 'email';
+  }
 
   static Future<void> _ensureGoogleSignInInitialized() async {
     final existing = _googleInitFuture;
@@ -304,6 +372,7 @@ class AppwriteAuthService {
         );
         await _syncAuthNameIfMissing(user, row);
         await verifyAndSyncAdminRights(user.$id);
+        await saveLastSignInMethod(provider: 'email', email: user.email);
       }
       return session;
     } catch (e) {
@@ -342,11 +411,21 @@ class AppwriteAuthService {
       debugPrint('Error clearing RoleAccessService cache: $e');
     }
 
+    // Preserve last sign-in method hint across logout so returning users
+    // remember whether they signed up with Google or Email & Password.
+    final preservedHint = await getLastSignInMethod();
+
     // 2. Flush user storage & secure storage (preserves device theme/language/etc.)
     try {
       await StorageHelper.clearUserData();
     } catch (e) {
       debugPrint('Error clearing StorageHelper user data: $e');
+    }
+    if (preservedHint.provider != null) {
+      await saveLastSignInMethod(
+        provider: preservedHint.provider!,
+        email: preservedHint.email,
+      );
     }
 
     // 3. Flush image memory cache so previous user's avatars/media are not retained in memory
@@ -548,6 +627,7 @@ class AppwriteAuthService {
     if (kIsWeb) {
       // Clear local cookie fallback synchronously and navigate in the exact
       // click tick so Safari/strict browsers never strip post-async navigation.
+      unawaited(saveLastSignInMethod(provider: 'google'));
       clearAppwriteCookieFallback();
       final origin = (Uri.base.hasScheme &&
               (Uri.base.scheme == 'https' || Uri.base.scheme == 'http') &&
@@ -680,6 +760,7 @@ class AppwriteAuthService {
           )
           .timeout(const Duration(seconds: 15));
       await _syncAuthNameIfMissing(user, row);
+      await saveLastSignInMethod(provider: 'google', email: user.email);
     }
   }
 

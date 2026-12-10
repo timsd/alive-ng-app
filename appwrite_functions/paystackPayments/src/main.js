@@ -808,7 +808,10 @@ export default async ({ req, res, log, error }) => {
     }
 
     const channels = Array.isArray(body.channels) ? body.channels : undefined;
-    const currency = typeof body.currency === 'string' && body.currency.trim() ? body.currency : 'NGN';
+    // Enforce platform-wide currency standard: only NGN or USD (any other
+    // foreign currency defaults cleanly to USD, matching the ALIVE main app).
+    const rawCurrency = typeof body.currency === 'string' ? body.currency.trim().toUpperCase() : '';
+    const currency = (!rawCurrency || rawCurrency === 'NGN') ? 'NGN' : 'USD';
     const metadata = {
       ...rawMeta,
       appwrite_user_id: userId,

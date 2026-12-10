@@ -13,6 +13,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/guest_provider.dart';
 import '../../constants/app_constants.dart';
+import '../../services/appwrite_auth_service.dart';
 import '../../services/biometric_auth_service.dart';
 import '../../services/admin_notification_service.dart';
 import '../../utils/responsive_utils.dart';
@@ -61,6 +62,8 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
   /// Tracks whether the current sign-in flow was email/password (vs Google/guest)
   /// so the biometric setup prompt only triggers for email/password logins.
   bool _isEmailPasswordSignIn = false;
+  String? _lastAuthProvider;
+  String? _lastAuthEmail;
   final BiometricAuthService _biometricService = BiometricAuthService.instance;
 
   @override
@@ -68,6 +71,7 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
     super.initState();
     debugPrint('AppwriteAuthScreen init');
     _checkBiometricAvailability();
+    _loadLastSignInMethod();
     if (kIsWeb) {
       final errParam = Uri.base.queryParameters['error']?.trim() ?? '';
       if (errParam.isNotEmpty) {
@@ -106,6 +110,28 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
     _financialCommitmentController.dispose();
     _availabilityController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadLastSignInMethod() async {
+    final hint = await AppwriteAuthService.getLastSignInMethod();
+    if (!mounted) return;
+    setState(() {
+      _lastAuthProvider = hint.provider;
+      _lastAuthEmail = hint.email;
+      if (hint.provider == 'email' &&
+          hint.email != null &&
+          hint.email!.isNotEmpty &&
+          _emailController.text.trim().isEmpty) {
+        _emailController.text = hint.email!;
+      }
+    });
+  }
+
+  String _maskEmailHint(String email) {
+    final parts = email.split('@');
+    if (parts.length != 2 || parts[0].length <= 2) return email;
+    final name = parts[0];
+    return '${name.substring(0, 2)}***@${parts[1]}';
   }
 
   Future<void> _checkBiometricAvailability() async {
@@ -275,6 +301,7 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             return;
           }
           ref.read(isGuestModeProvider.notifier).state = false;
+          final wasGoogleSignIn = _isGoogleSigningIn;
           if (_isEmailPasswordSignIn ||
               (_emailController.text.trim().isNotEmpty &&
                   _passwordController.text.isNotEmpty)) {
@@ -284,6 +311,11 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             );
           }
           _isEmailPasswordSignIn = false;
+          ToastUtils.showSuccess(
+            wasGoogleSignIn
+                ? 'Signed in with Google'
+                : 'Signed in with Email & Password',
+          );
           // Warm up offline Bible database immediately on login
           unawaited(OfflineBibleService().prewarmBundle());
           context.go(consumePostAuthRedirectOrHome(AppConstants.homeRoute));
@@ -321,6 +353,13 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
             if (isOffline) {
               displayMsg =
                   'You appear to be offline. If you enabled Biometrics, tap the fingerprint icon below to sign in offline, or tap "Continue As Guest".';
+            } else if (!_isGoogleSigningIn &&
+                !_isSignUp &&
+                _lastAuthProvider == 'google' &&
+                (rawError.contains('invalid credentials') ||
+                    rawError.contains('user_invalid_credentials'))) {
+              displayMsg =
+                  'Invalid email or password. You previously signed in with Google — try tapping "Continue with Google" below, or reset your password.';
             } else {
               displayMsg = ErrorHandler.getUserFriendlyMessage(
                 error,
@@ -394,6 +433,13 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
                                 desktop: 48.0,
                               ),
                       ),
+
+                      // Previous Sign-In Method Reminder Banner (like Google/Notion/GitHub)
+                      if (!_isSignUp && _lastAuthProvider != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildLastSignInHintBanner(context),
+                        ),
 
                       // Auth Form (Inputs + Submit Button immediately below!)
                       _buildAuthForm(context, translate, signInState),
@@ -1454,19 +1500,46 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
                       desktop: 24.0,
                     ),
                   ),
-            label: Text(
-              _isGoogleSigningIn
-                  ? 'Signing in...'
-                  : TextFormatter.formatAction(translate('continue_with_google')),
-              style: TextStyle(
-                fontSize: ResponsiveUtils.getResponsiveValue(
-                  context: context,
-                  mobile: 16.0,
-                  tablet: 18.0,
-                  desktop: 20.0,
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    _isGoogleSigningIn
+                        ? 'Signing in...'
+                        : TextFormatter.formatAction(translate('continue_with_google')),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: ResponsiveUtils.getResponsiveValue(
+                        context: context,
+                        mobile: 16.0,
+                        tablet: 18.0,
+                        desktop: 20.0,
+                      ),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                fontWeight: FontWeight.w600,
-              ),
+                if (!_isSignUp && _lastAuthProvider == 'google' && !_isGoogleSigningIn) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Last used',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
             style: OutlinedButton.styleFrom(
               padding: EdgeInsets.symmetric(
@@ -1477,11 +1550,57 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
                   desktop: 18.0,
                 ),
               ),
-              side: BorderSide(color: Theme.of(context).colorScheme.outline),
+              side: BorderSide(
+                color: (!_isSignUp && _lastAuthProvider == 'google')
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outline,
+                width: (!_isSignUp && _lastAuthProvider == 'google') ? 1.6 : 1.0,
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildLastSignInHintBanner(BuildContext context) {
+    final theme = Theme.of(context);
+    final isGoogle = _lastAuthProvider == 'google';
+    final emailSuffix = (_lastAuthEmail != null && _lastAuthEmail!.isNotEmpty)
+        ? ' (${_maskEmailHint(_lastAuthEmail!)})'
+        : '';
+    final label = isGoogle
+        ? 'You previously signed in with Google$emailSuffix'
+        : 'You previously signed in with Email & Password$emailSuffix';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isGoogle ? Icons.g_mobiledata_rounded : Icons.mark_email_read_outlined,
+            size: isGoogle ? 24 : 18,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

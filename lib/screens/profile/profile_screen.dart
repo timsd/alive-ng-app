@@ -16,6 +16,7 @@ import '../../l10n/supported_language.dart';
 import '../../providers/appwrite_auth_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/app_models.dart';
+import '../../services/appwrite_auth_service.dart';
 import '../../services/appwrite_profile_service.dart';
 import '../../services/appwrite_storage_service.dart';
 import '../../services/auth_service.dart';
@@ -471,6 +472,7 @@ class ProfileScreen extends ConsumerWidget {
             title: l10n.account_security,
             icon: Icons.security_rounded,
             children: [
+              _SignInMethodTile(email: profile.email ?? ''),
               _BiometricToggle(profile: profile),
               _ActionTile(
                 icon: Icons.lock_reset_rounded,
@@ -1934,6 +1936,87 @@ class _BirthdayGreetingCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SignInMethodTile extends StatefulWidget {
+  final String email;
+  const _SignInMethodTile({required this.email});
+
+  @override
+  State<_SignInMethodTile> createState() => _SignInMethodTileState();
+}
+
+class _SignInMethodTileState extends State<_SignInMethodTile> {
+  String? _provider;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProvider();
+  }
+
+  Future<void> _loadProvider() async {
+    final resolved = await AppwriteAuthService().resolveActiveSignInProvider();
+    if (mounted) {
+      setState(() => _provider = resolved);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isGoogle = _provider == 'google';
+    final label = _provider == null
+        ? 'Checking sign-in method...'
+        : isGoogle
+            ? 'Signed in with Google'
+            : 'Signed in with Email & Password';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: theme.colorScheme.primary.withValues(alpha: 0.2),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isGoogle ? Icons.g_mobiledata_rounded : Icons.mark_email_read_outlined,
+              color: theme.colorScheme.primary,
+              size: isGoogle ? 28 : 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (widget.email.isNotEmpty)
+                    Text(
+                      widget.email,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
