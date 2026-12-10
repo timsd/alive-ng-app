@@ -284,8 +284,15 @@ export default async ({ req, res, log, error }) => {
         ? (() => { try { return JSON.parse(data.metadata); } catch (_) { return {}; } })()
         : (data.metadata || {});
 
+    const refUpper = String(reference || '').toUpperCase();
+
     // Forward standalone ALIVE Meet subscription events cleanly without touching ministry donations
-    if (metaRaw.product === 'alive_meet' || String(reference).startsWith('MEET-')) {
+    if (
+      metaRaw.product === 'alive_meet' ||
+      metaRaw.app_id === 'alive_meet' ||
+      refUpper.startsWith('MEET-') ||
+      refUpper.startsWith('MEET_')
+    ) {
       const meetWebhookUrl = (
         process.env.ALIVE_MEET_WEBHOOK_URL ||
         'https://meet.alivenigeria.org/api/meet/paystack-webhook'
@@ -309,7 +316,12 @@ export default async ({ req, res, log, error }) => {
     }
 
     // Forward standalone Disciple Path partnership & team-seat events cleanly without touching ministry donations
-    if (metaRaw.app === 'disciple_path' || String(reference).startsWith('dp_part_')) {
+    if (
+      metaRaw.app === 'disciple_path' ||
+      metaRaw.app_id === 'disciple_path' ||
+      refUpper.startsWith('DP_PART_') ||
+      refUpper.startsWith('DP-')
+    ) {
       const dpWebhookUrl = (
         process.env.DISCIPLE_PATH_WEBHOOK_URL ||
         'https://dp-api.alivenigeria.org/v1/partnerships/paystack/webhook'
@@ -335,11 +347,15 @@ export default async ({ req, res, log, error }) => {
     const planName = String(data.plan?.name || data.plan_object?.name || '').trim();
     let isAppTx =
       metaRaw.app_id === 'alive_nigeria_app' ||
+      metaRaw.app_id === 'wonder_junction' ||
       metaRaw.source === 'alive_ng_app' ||
+      metaRaw.source === 'wonder_junction_app' ||
       metaRaw.source === 'web_donation_page' ||
       Boolean(metaRaw.donation_id) ||
       String(reference).startsWith('ALIVE') ||
       String(reference).startsWith('don_') ||
+      refUpper.startsWith('WJ-') ||
+      refUpper.startsWith('WJ_') ||
       planName.startsWith('ALIVE Monthly');
 
     if (!isAppTx) {

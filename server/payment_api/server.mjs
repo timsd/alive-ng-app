@@ -491,49 +491,50 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
   }
 
   if (nodeReq.method === 'GET' && pathname === '/payment/return') {
-    const appParam = String(url.searchParams.get('app') || '').trim().toLowerCase();
-    const ref = String(url.searchParams.get('reference') || url.searchParams.get('trxref') || '').trim();
-    const upperRef = ref.toUpperCase();
+    try {
+      const appParam = String(parsedUrl.searchParams.get('app') || '').trim().toLowerCase();
+      const ref = String(parsedUrl.searchParams.get('reference') || parsedUrl.searchParams.get('trxref') || '').trim();
+      const upperRef = ref.toUpperCase();
 
-    let appKey = appParam;
-    if (!appKey) {
-      if (upperRef.startsWith('WJ-') || upperRef.startsWith('WJ_')) appKey = 'wonder_junction';
-      else if (upperRef.startsWith('DP_PART_') || upperRef.startsWith('DP-')) appKey = 'disciple_path';
-      else if (upperRef.startsWith('MEET-')) appKey = 'alive_meet';
-      else appKey = 'alive_ng';
-    }
+      let appKey = appParam;
+      if (!appKey) {
+        if (upperRef.startsWith('WJ-') || upperRef.startsWith('WJ_')) appKey = 'wonder_junction';
+        else if (upperRef.startsWith('DP_PART_') || upperRef.startsWith('DP-')) appKey = 'disciple_path';
+        else if (upperRef.startsWith('MEET-')) appKey = 'alive_meet';
+        else appKey = 'alive_ng';
+      }
 
-    const targets = {
-      wonder_junction: {
-        name: 'Wonder Junction',
-        scheme: 'wonderjunction',
-        accent: '#0F766E',
-        bg: '#F0FDFA',
-      },
-      disciple_path: {
-        name: 'Disciple Path',
-        scheme: 'disciplepath',
-        accent: '#166534',
-        bg: '#F0FDF4',
-      },
-      alive_meet: {
-        name: 'ALIVE Meet',
-        scheme: 'alivemeet',
-        accent: '#1D4ED8',
-        bg: '#EFF6FF',
-      },
-      alive_ng: {
-        name: 'ALIVE Nigeria',
-        scheme: 'aliveng',
-        accent: '#1A365D',
-        bg: '#F8FAFC',
-      },
-    };
-    const cfg = targets[appKey] || targets.alive_ng;
-    const safeRef = ref.replace(/[^a-zA-Z0-9._-]/g, '');
-    const deepLink = `${cfg.scheme}://payment/callback?status=success${safeRef ? `&reference=${encodeURIComponent(safeRef)}` : ''}`;
+      const targets = {
+        wonder_junction: {
+          name: 'Wonder Junction',
+          scheme: 'wonderjunction',
+          accent: '#0F766E',
+          bg: '#F0FDFA',
+        },
+        disciple_path: {
+          name: 'Disciple Path',
+          scheme: 'disciplepath',
+          accent: '#166534',
+          bg: '#F0FDF4',
+        },
+        alive_meet: {
+          name: 'ALIVE Meet',
+          scheme: 'alivemeet',
+          accent: '#1D4ED8',
+          bg: '#EFF6FF',
+        },
+        alive_ng: {
+          name: 'ALIVE Nigeria',
+          scheme: 'aliveng',
+          accent: '#1A365D',
+          bg: '#F8FAFC',
+        },
+      };
+      const cfg = targets[appKey] || targets.alive_ng;
+      const safeRef = ref.replace(/[^a-zA-Z0-9._-]/g, '');
+      const deepLink = `${cfg.scheme}://payment/callback?status=success${safeRef ? `&reference=${encodeURIComponent(safeRef)}` : ''}`;
 
-    const html = `<!DOCTYPE html>
+      const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -565,11 +566,18 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
 </body>
 </html>`;
 
-    nodeRes.writeHead(200, {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'no-store',
-    });
-    nodeRes.end(html);
+      nodeRes.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      nodeRes.end(html);
+    } catch (err) {
+      console.error('[payment/return] Error:', err?.stack || err?.message || err);
+      if (!nodeRes.headersSent) {
+        nodeRes.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      }
+      nodeRes.end('Payment received. Please switch back to the app to confirm your gift.');
+    }
     return;
   }
 
@@ -736,6 +744,10 @@ server.listen(PORT, () => {
   // Start automatic 3-stage (7d, 1d, commencement) Event & Announcement reminder sweeper
   setTimeout(() => runProgramReminderSweep().catch(() => {}), 15_000);
   setInterval(() => runProgramReminderSweep().catch(() => {}), 10 * 60 * 1000);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[alive-api] Unhandled rejection:', reason?.stack || reason);
 });
 
 for (const sig of ['SIGTERM', 'SIGINT']) {

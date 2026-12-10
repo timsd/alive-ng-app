@@ -1276,13 +1276,18 @@ async function isAliveAppTransaction(txData, databases) {
   const ref = String(txData?.reference || '').trim();
   const planName = String(txData?.plan_object?.name || txData?.plan?.name || '').trim();
 
+  const refUpper = ref.toUpperCase();
   if (
     meta.app_id === 'alive_nigeria_app' ||
+    meta.app_id === 'wonder_junction' ||
     meta.source === 'alive_ng_app' ||
+    meta.source === 'wonder_junction_app' ||
     meta.source === 'web_donation_page' ||
     Boolean(meta.donation_id) ||
     ref.startsWith('ALIVE') ||
     ref.startsWith('don_') ||
+    refUpper.startsWith('WJ-') ||
+    refUpper.startsWith('WJ_') ||
     planName.startsWith('ALIVE Monthly')
   ) {
     return true;
