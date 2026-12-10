@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signing in to ALIVE Nigeria…</title>
+  <title>Signing in to ALIVE…</title>
   <style>
     body {
       margin: 0;
@@ -29,7 +29,7 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
-    p { font-size: 13px; color: rgba(255,255,255,0.65); margin: 0; }
+    p { font-size: 13px; color: rgba(255,255,255,0.65); margin: 0; max-width: 340px; line-height: 1.5; }
     .fallback-btn {
       display: inline-block;
       margin-top: 20px;
@@ -47,14 +47,33 @@
 </head>
 <body>
   <div class="spinner"></div>
-  <h1>Returning to ALIVE Nigeria…</h1>
+  <h1 id="heading">Returning to ALIVE Nigeria…</h1>
   <p>Completing your secure Google sign-in. If the app does not open automatically, tap below.</p>
   <a id="return-app-btn" class="fallback-btn" href="#">Open ALIVE Nigeria App</a>
   <script>
     (function () {
-      var target = "appwrite-callback-6a3bef53002f5090dedf://oauth" + window.location.search + window.location.hash;
+      // Normalize query string in case Appwrite appends a second "?" (e.g. ?app=alive_meet?userId=...&secret=...)
+      var rawSearch = (window.location.search || "").replace(/^\?/, "").replace(/\?/g, "&");
+      var params = new URLSearchParams(rawSearch);
+      var appKey = (params.get("app") || "alive_ng").toLowerCase().trim();
+
+      var appMap = {
+        alive_ng: { scheme: "aliveng", label: "ALIVE Nigeria" },
+        alive_meet: { scheme: "alivemeet", label: "ALIVE Meet" },
+        disciple_path: { scheme: "disciplepath", label: "Disciple Path" }
+      };
+      var cfg = appMap[appKey] || appMap.alive_ng;
+
+      document.title = "Signing in to " + cfg.label + "…";
+      var heading = document.getElementById("heading");
+      if (heading) heading.textContent = "Returning to " + cfg.label + "…";
+
+      var target = cfg.scheme + "://oauth" + (rawSearch ? ("?" + rawSearch) : "") + (window.location.hash || "");
       var btn = document.getElementById("return-app-btn");
-      if (btn) btn.setAttribute("href", target);
+      if (btn) {
+        btn.textContent = "Open " + cfg.label;
+        btn.setAttribute("href", target);
+      }
       window.location.replace(target);
     })();
   </script>

@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/enums.dart' as appwrite_enums;
 import 'package:appwrite/models.dart' as models;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -744,16 +744,44 @@ class AppwriteAuthService {
       }
     }
 
-    // Fallback for non-GMS devices (e.g. Huawei) or unconfigured Android SHA-1:
-    // Omit custom app.alivenigeria.org URL so Android App Links never hijacks
-    // the browser redirect before flutter_web_auth_2 receives the callback.
+    // Universal OAuth2 Token fallback (non-GMS devices or Credential Manager
+    // mismatch): routes through ALIVE's verified Google OAuth credentials and
+    // returns to ALIVE Nigeria's unique `aliveng://oauth` scheme (zero scheme
+    // collision with ALIVE Meet or Disciple Path).
     if (!nativeSucceeded) {
+      const successUrl =
+          'https://app.alivenigeria.org/oauth-callback.html?app=alive_ng';
+      const failureUrl =
+          'https://app.alivenigeria.org/oauth-callback.html?app=alive_ng&error=failed';
+      final oauthUrl =
+          '${AppwriteBackendConfig.endpoint}/account/tokens/oauth2/google'
+          '?project=${Uri.encodeComponent(AppwriteBackendConfig.projectId)}'
+          '&success=${Uri.encodeComponent(successUrl)}'
+          '&failure=${Uri.encodeComponent(failureUrl)}'
+          '&scopes%5B%5D=email&scopes%5B%5D=profile';
+      final String callbackResult;
+      try {
+        callbackResult = await FlutterWebAuth2.authenticate(
+          url: oauthUrl,
+          callbackUrlScheme: 'aliveng',
+        ).timeout(const Duration(seconds: 90));
+      } catch (e) {
+        if (e.toString().toLowerCase().contains('cancel')) {
+          throw Exception('user_canceled');
+        }
+        rethrow;
+      }
+      final callbackUri = Uri.parse(callbackResult);
+      final userId = callbackUri.queryParameters['userId']?.trim() ?? '';
+      final secret = callbackUri.queryParameters['secret']?.trim() ?? '';
+      if (userId.isEmpty || secret.isEmpty) {
+        throw Exception(
+          'Google sign-in could not be completed. Please try again.',
+        );
+      }
       await _account
-          .createOAuth2Session(
-            provider: appwrite_enums.OAuthProvider.google,
-            scopes: const ['email', 'profile'],
-          )
-          .timeout(const Duration(seconds: 60));
+          .createSession(userId: userId, secret: secret)
+          .timeout(const Duration(seconds: 15));
     }
 
     final user = await getCurrentUser();

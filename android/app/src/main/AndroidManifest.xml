@@ -257,6 +257,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aliveng" android:host="oauth" />
                 <data android:scheme="appwrite-callback-6a3bef53002f5090dedf" />
             </intent-filter>
         </activity>
