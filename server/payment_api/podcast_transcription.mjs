@@ -1,11 +1,11 @@
 /**
  * Automatic Podcast Audio -> Synchronized WebVTT (.vtt) Transcription Service
  *
- * Uses Groq Whisper (`whisper-large-v3-turbo` by default) to perform acoustic
- * forced-alignment on the real audio waveform so transcript cues remain 100%
- * locked to audio playback timestamps from 00:00 to the end of the episode.
+ * Uses Google Gemini AI (`gemini-3.5-flash-lite` by default, with OpenAI /
+ * Deepgram / Whisper fallbacks) to generate speech transcripts aligned to audio
+ * playback timestamps from 00:00 to the end of the episode.
  *
- * Long episodes (> 20 MB) are cleanly transcoded & split via `ffmpeg` into
+ * Long episodes (> 10–20 MB) are cleanly transcoded & split via `ffmpeg` into
  * 16kHz mono 48kbps MP3 segments (~3.5 MB per 10 min) and merged using exact
  * `ffprobe` durations per chunk so there is zero cumulative timestamp drift.
  */
@@ -392,6 +392,7 @@ async function downloadAudioToFile(audioUrl, targetPath, { appwriteApiKey, appwr
 
 function selectTranscriptionConfig() {
   const forced = String(process.env.TRANSCRIPTION_PROVIDER || 'auto').toLowerCase().trim();
+  const geminiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   const groqKey = String(process.env.GROQ_API_KEY || '').trim();
   const openaiKey = String(process.env.OPENAI_API_KEY || '').trim();
   const customUrl = String(process.env.WHISPER_API_URL || '').trim();
@@ -399,13 +400,29 @@ function selectTranscriptionConfig() {
   const deepgramKey = String(process.env.DEEPGRAM_API_KEY || '').trim();
 
   const configs = [];
-  if (groqKey && (forced === 'auto' || forced === 'groq')) {
+  if (geminiKey && (forced === 'auto' || forced === 'gemini')) {
+    const primaryGeminiModel =
+      String(process.env.GEMINI_TRANSCRIPTION_MODEL || process.env.GEMINI_MODEL || '').trim() ||
+      'gemini-3.5-flash-lite';
+    const baseGeminiUrl = String(
+      process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
+    )
+      .trim()
+      .replace(/\/+$/, '');
     configs.push({
-      provider: 'groq',
-      url: 'https://api.groq.com/openai/v1/audio/transcriptions',
-      apiKey: groqKey,
-      model: process.env.GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo',
+      provider: 'gemini',
+      url: `${baseGeminiUrl}/models/${encodeURIComponent(primaryGeminiModel)}:generateContent`,
+      apiKey: geminiKey,
+      model: primaryGeminiModel,
     });
+    if (primaryGeminiModel !== 'gemini-flash-lite-latest') {
+      configs.push({
+        provider: 'gemini',
+        url: `${baseGeminiUrl}/models/gemini-flash-lite-latest:generateContent`,
+        apiKey: geminiKey,
+        model: 'gemini-flash-lite-latest',
+      });
+    }
   }
   if (openaiKey && (forced === 'auto' || forced === 'openai')) {
     configs.push({
@@ -431,7 +448,95 @@ function selectTranscriptionConfig() {
       model: 'nova-2',
     });
   }
+  if (groqKey && (forced === 'auto' || forced === 'groq')) {
+    configs.push({
+      provider: 'groq',
+      url: 'https://api.groq.com/openai/v1/audio/transcriptions',
+      apiKey: groqKey,
+      model: process.env.GROQ_WHISPER_MODEL || 'whisper-large-v3-turbo',
+    });
+  }
   return configs;
+}
+
+async function transcribeSingleChunkGemini(chunkPath, cfg, { language, prompt, chunkDurationSec = 0 }) {
+  const bytes = await fsp.readFile(chunkPath);
+  const ext = path.extname(chunkPath).toLowerCase() || '.mp3';
+  const mimeMap = {
+    '.mp3': 'audio/mp3',
+    '.m4a': 'audio/mp4',
+    '.wav': 'audio/wav',
+    '.ogg': 'audio/ogg',
+    '.aac': 'audio/aac',
+    '.webm': 'audio/webm',
+    '.flac': 'audio/flac',
+  };
+  const mime = mimeMap[ext] || 'audio/mp3';
+  const langLabel = language && language !== 'auto' ? `language "${language}"` : 'the spoken language';
+  const durHint = chunkDurationSec > 0 ? ` (duration ~${chunkDurationSec.toFixed(1)}s)` : '';
+
+  const instruction = [
+    `Transcribe the attached audio accurately in ${langLabel}${durHint}.`,
+    'Split speech into natural 3-to-8 second caption cues with numeric `start` and `end` seconds starting from 0.0.',
+    'Use natural sentence case (never ALL CAPS), preserve accurate Scripture references and Nigerian names/cities, and label any purely instrumental, choir, or non-speech interval strictly as "[Music]".',
+    prompt ? `Context: ${prompt.slice(0, 400)}` : '',
+    'Return strictly valid JSON: {"language":"en","durationSeconds":0,"segments":[{"start":0.0,"end":4.5,"text":"..."}]}.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const res = await fetch(cfg.url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-goog-api-key': cfg.apiKey,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: instruction },
+            { inline_data: { mime_type: mime, data: bytes.toString('base64') } },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: 'application/json',
+      },
+    }),
+    signal: AbortSignal.timeout(180_000),
+  });
+
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`gemini (${cfg.model}) HTTP ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  const outer = JSON.parse(text);
+  const rawParts = outer?.candidates?.[0]?.content?.parts;
+  const rawText = Array.isArray(rawParts)
+    ? rawParts.map((p) => p?.text || '').join('\n').trim()
+    : '';
+  if (!rawText) {
+    throw new Error(`gemini (${cfg.model}) returned empty transcription payload`);
+  }
+
+  const parsed = JSON.parse(rawText);
+  const rawSegments = Array.isArray(parsed?.segments) ? parsed.segments : [];
+  const segments = rawSegments
+    .map((s) => ({
+      start: Number(s?.start ?? 0),
+      end: Number(s?.end ?? 0),
+      text: String(s?.text || '').trim(),
+    }))
+    .filter((s) => Number.isFinite(s.start) && s.text.length > 0);
+
+  return {
+    segments,
+    durationSeconds: Number(parsed?.durationSeconds) || chunkDurationSec || 0,
+    language: String(parsed?.language || language || 'en'),
+  };
 }
 
 async function transcribeSingleChunkOpenAiCompatible(chunkPath, cfg, { language, prompt }) {
@@ -562,7 +667,7 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
       {
         ok: false,
         code: 'transcription_not_configured',
-        error: 'Automatic transcription is not configured yet: add GROQ_API_KEY (or OPENAI_API_KEY / DEEPGRAM_API_KEY) on ALIVE Always-On Core API.',
+        error: 'Automatic transcription is not configured yet: add GEMINI_API_KEY (or OPENAI_API_KEY / DEEPGRAM_API_KEY) on ALIVE Always-On Core API.',
       },
       503,
     );
@@ -617,9 +722,12 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
     let chunkFiles = [];
     let totalDurationSec = 0;
 
+    const effectiveDirectLimitBytes =
+      providers[0]?.provider === 'gemini' ? 10 * 1024 * 1024 : DIRECT_UPLOAD_LIMIT_BYTES;
+
     if (ffmpegReady) {
       totalDurationSec = await probeDurationSeconds(rawFile);
-      if (downloadedBytes > DIRECT_UPLOAD_LIMIT_BYTES || extGuess === '.aac') {
+      if (downloadedBytes > effectiveDirectLimitBytes || extGuess === '.aac') {
         const pattern = path.join(tmpDir, 'chunk_%03d.mp3');
         log(`Splitting/compressing ${Math.round(downloadedBytes / 1024 / 1024)} MB audio via ffmpeg...`);
         await execFileAsync(
@@ -670,9 +778,15 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
         for (let i = 0; i < chunkFiles.length; i++) {
           const chunkPath = chunkFiles[i];
           const probedDur = ffmpegReady ? await probeDurationSeconds(chunkPath) : 0;
-          const result = cfg.provider === 'deepgram'
-            ? await transcribeChunkDeepgram(chunkPath, cfg, { language })
-            : await transcribeSingleChunkOpenAiCompatible(chunkPath, cfg, { language, prompt });
+          const result = cfg.provider === 'gemini'
+            ? await transcribeSingleChunkGemini(chunkPath, cfg, {
+                language,
+                prompt,
+                chunkDurationSec: probedDur,
+              })
+            : cfg.provider === 'deepgram'
+              ? await transcribeChunkDeepgram(chunkPath, cfg, { language })
+              : await transcribeSingleChunkOpenAiCompatible(chunkPath, cfg, { language, prompt });
           chunkOutputs.push({
             segments: result.segments,
             durationSeconds: probedDur > 0 ? probedDur : result.durationSeconds,
