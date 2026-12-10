@@ -105,7 +105,10 @@ class AppwriteProfileService {
     _subscribedUserId = null;
   }
 
-  Future<models.Row?> getUserProfile(String userId) async {
+  Future<models.Row?> getUserProfile(
+    String userId, {
+    bool createIfMissing = true,
+  }) async {
     try {
       return await _tables.getRow(
         databaseId: AppwriteBackendConfig.databaseId,
@@ -114,6 +117,7 @@ class AppwriteProfileService {
       );
     } on AppwriteException catch (e) {
       if (e.code == 404) {
+        if (!createIfMissing) return null;
         final currentAuthUser = AuthService.instance.currentUser;
         if (currentAuthUser != null && currentAuthUser.uid == userId) {
           try {
@@ -128,6 +132,7 @@ class AppwriteProfileService {
               rowId: userId,
               data: {
                 'email': currentAuthUser.email,
+                'fullName': name,
                 'full_name': name,
                 'role': 'member',
                 'is_approved': true,
@@ -396,8 +401,32 @@ class AppwriteProfileService {
     String role = 'member',
     Map<String, dynamic>? profileData,
   }) async {
-    final existing = await getUserProfile(userId);
-    if (existing != null) return existing;
+    // Do NOT auto-create a bare row inside getUserProfile before we have a
+    // chance to persist registration profileData (phone, chapter, etc.).
+    final existing = await getUserProfile(userId, createIfMissing: false);
+    if (existing != null) {
+      final existingName = (existing.data['full_name'] ??
+              existing.data['fullName'] ??
+              '')
+          .toString()
+          .trim();
+      final incomingName = fullName.trim();
+      final needsNameBackfill = existingName.isEmpty && incomingName.isNotEmpty;
+      final hasExtraProfileData =
+          profileData != null && profileData.isNotEmpty;
+      if (needsNameBackfill || hasExtraProfileData) {
+        try {
+          return await updateUserProfile(
+            userId: userId,
+            fullName: needsNameBackfill ? incomingName : null,
+            profileData: profileData,
+          );
+        } catch (e) {
+          debugPrint('ensureUserProfile merge note: $e');
+        }
+      }
+      return existing;
+    }
 
     final resolvedRole = (profileData != null && profileData['role'] != null)
         ? profileData['role'].toString()
@@ -470,6 +499,22 @@ class AppwriteProfileService {
       }
     }
 
+    // Keep Appwrite Auth account name in sync whenever the signed-in user updates their name.
+    final resolvedIncomingName = (fullName ??
+            normalizedProfileData['full_name'] ??
+            normalizedProfileData['fullName'] ??
+            '')
+        .toString()
+        .trim();
+    if (resolvedIncomingName.isNotEmpty &&
+        AuthService.instance.currentUser?.uid == userId) {
+      try {
+        await Account(appwriteClient).updateName(name: resolvedIncomingName);
+      } catch (e) {
+        debugPrint('Account name sync note: $e');
+      }
+    }
+
     final data = _buildProfileData(
       email: email,
       fullName: fullName,
@@ -477,6 +522,31 @@ class AppwriteProfileService {
       profileData: normalizedProfileData,
       includeDefaults: false,
     );
+
+    // Preserve existing additional_profile keys during partial updates so saving
+    // one field (e.g. bio or skills) never wipes sibling additional_profile data.
+    if (data['additional_profile'] is String) {
+      try {
+        final currentRow =
+            await getUserProfile(userId, createIfMissing: false);
+        final rawExistingAdd = currentRow?.data['additional_profile'];
+        Map<String, dynamic> existingAddMap = {};
+        if (rawExistingAdd is Map<String, dynamic>) {
+          existingAddMap = Map<String, dynamic>.from(rawExistingAdd);
+        } else if (rawExistingAdd is String &&
+            rawExistingAdd.trim().isNotEmpty) {
+          final dec = jsonDecode(rawExistingAdd);
+          if (dec is Map<String, dynamic>) existingAddMap = dec;
+        }
+        final incomingAdd = jsonDecode(data['additional_profile'] as String);
+        if (incomingAdd is Map<String, dynamic> && existingAddMap.isNotEmpty) {
+          data['additional_profile'] = jsonEncode({
+            ...existingAddMap,
+            ...incomingAdd,
+          });
+        }
+      } catch (_) {}
+    }
 
     try {
       return await _tables.updateRow(

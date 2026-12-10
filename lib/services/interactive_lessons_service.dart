@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/appwrite_backend_config.dart';
 import 'appwrite_client.dart';
@@ -21,6 +23,7 @@ class InteractiveLessonItem {
   final double progress;
   final bool isCompleted;
   final bool isActive;
+  final bool shareWithDisciplePath;
   final List<Map<String, dynamic>> interactiveSections;
   final Map<String, dynamic>? lessonJson;
 
@@ -38,6 +41,7 @@ class InteractiveLessonItem {
     this.progress = 0.0,
     this.isCompleted = false,
     this.isActive = true,
+    this.shareWithDisciplePath = true,
     this.interactiveSections = const [],
     this.lessonJson,
   });
@@ -56,6 +60,7 @@ class InteractiveLessonItem {
         'progress': progress,
         'isCompleted': isCompleted,
         'isActive': isActive,
+        'shareWithDisciplePath': shareWithDisciplePath,
         if (interactiveSections.isNotEmpty)
           'interactiveSections': interactiveSections,
         if (lessonJson != null) 'lessonJson': lessonJson,
@@ -80,6 +85,9 @@ class InteractiveLessonItem {
       progress: (json['progress'] as num?)?.toDouble() ?? 0.0,
       isCompleted: json['isCompleted'] as bool? ?? false,
       isActive: json['isActive'] as bool? ?? true,
+      shareWithDisciplePath: json['shareWithDisciplePath'] as bool? ??
+          json['share_with_disciple_path'] as bool? ??
+          true,
       interactiveSections: rawSections is List
           ? rawSections
               .whereType<Map>()
@@ -106,6 +114,7 @@ class InteractiveLessonItem {
     double? progress,
     bool? isCompleted,
     bool? isActive,
+    bool? shareWithDisciplePath,
     List<Map<String, dynamic>>? interactiveSections,
     Map<String, dynamic>? lessonJson,
   }) {
@@ -123,6 +132,8 @@ class InteractiveLessonItem {
       progress: progress ?? this.progress,
       isCompleted: isCompleted ?? this.isCompleted,
       isActive: isActive ?? this.isActive,
+      shareWithDisciplePath:
+          shareWithDisciplePath ?? this.shareWithDisciplePath,
       interactiveSections: interactiveSections ?? this.interactiveSections,
       lessonJson: lessonJson ?? this.lessonJson,
     );
@@ -326,6 +337,10 @@ class InteractiveLessonsService extends ChangeNotifier {
             progress: existing?.progress ?? 0.0,
             isCompleted: existing?.isCompleted ?? false,
             isActive: existing?.isActive ?? true,
+            shareWithDisciplePath: meta?['share_with_disciple_path'] as bool? ??
+                meta?['shareWithDisciplePath'] as bool? ??
+                existing?.shareWithDisciplePath ??
+                true,
             interactiveSections: parsedSections,
             lessonJson: parsedLessonJson,
           );
@@ -388,6 +403,10 @@ class InteractiveLessonsService extends ChangeNotifier {
             progress: prev?.progress ?? 0.0,
             isCompleted: prev?.isCompleted ?? false,
             isActive: data['is_active'] as bool? ?? prev?.isActive ?? true,
+            shareWithDisciplePath: meta['shareWithDisciplePath'] as bool? ??
+                meta['share_with_disciple_path'] as bool? ??
+                prev?.shareWithDisciplePath ??
+                true,
             interactiveSections: dynSections,
             lessonJson: dynLessonJson,
           );
@@ -519,6 +538,7 @@ class InteractiveLessonsService extends ChangeNotifier {
         'duration': lesson.duration,
         'tractId': lesson.tractId,
         'coverImage': lesson.coverImage,
+        'shareWithDisciplePath': lesson.shareWithDisciplePath,
         if (lesson.interactiveSections.isNotEmpty)
           'interactiveSections': lesson.interactiveSections,
         if (lesson.lessonJson != null) 'lessonJson': lesson.lessonJson,
@@ -592,6 +612,25 @@ class InteractiveLessonsService extends ChangeNotifier {
         } catch (_) {}
       }
     }
+
+    // Notify Disciple Path's public lesson cache to refresh immediately (non-blocking).
+    unawaited(_notifyDisciplePathLessonFeed());
+  }
+
+  static const String _disciplePathLessonsRefreshUrl = String.fromEnvironment(
+    'DP_LESSONS_REFRESH_URL',
+    defaultValue: 'https://dp-api.alivenigeria.org/v1/lessons?refresh=1',
+  );
+
+  Future<void> _notifyDisciplePathLessonFeed() async {
+    if (_disciplePathLessonsRefreshUrl.trim().isEmpty) return;
+    try {
+      await http
+          .get(Uri.parse(_disciplePathLessonsRefreshUrl))
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Strictly non-blocking: ALIVE Main App never depends on Disciple Path API.
+    }
   }
 
   Future<void> deleteLesson(String lessonId) async {
@@ -605,6 +644,7 @@ class InteractiveLessonsService extends ChangeNotifier {
         rowId: AppwriteIdUtils.toValidUid(lessonId),
       );
     } catch (_) {}
+    unawaited(_notifyDisciplePathLessonFeed());
   }
 
   Future<void> toggleFavorite(String lessonId) async {

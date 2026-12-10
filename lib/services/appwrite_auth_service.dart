@@ -194,7 +194,12 @@ class AppwriteAuthService {
           ...adminData,
           'user_id': userId,
           'email': email,
-          'full_name': email.split('@').first,
+          'fullName': (_sharedCurrentUser?.name.trim().isNotEmpty ?? false)
+              ? _sharedCurrentUser!.name.trim()
+              : email.split('@').first,
+          'full_name': (_sharedCurrentUser?.name.trim().isNotEmpty ?? false)
+              ? _sharedCurrentUser!.name.trim()
+              : email.split('@').first,
           'created_at': nowIso,
         },
       );
@@ -281,12 +286,23 @@ class AppwriteAuthService {
       );
       final user = await getCurrentUser();
       if (user != null) {
-        await _profileService.ensureUserProfile(
+        final fallbackName = user.name.trim().isNotEmpty
+            ? user.name.trim()
+            : ((profileData?['full_name'] ?? profileData?['fullName'] ?? '')
+                    .toString()
+                    .trim()
+                    .isNotEmpty
+                ? (profileData?['full_name'] ?? profileData?['fullName'])
+                    .toString()
+                    .trim()
+                : email.split('@').first);
+        final row = await _profileService.ensureUserProfile(
           userId: user.$id,
           email: user.email,
-          fullName: user.name.isEmpty ? email.split('@').first : user.name,
+          fullName: fallbackName,
           profileData: profileData,
         );
+        await _syncAuthNameIfMissing(user, row);
         await verifyAndSyncAdminRights(user.$id);
       }
       return session;
@@ -560,6 +576,7 @@ class AppwriteAuthService {
     // Primary mobile path: 100% Native Google Sign-In (zero browser tabs, zero Appwrite redirect screen)
     String? nativeIdToken;
     bool nativeSucceeded = false;
+    final nativeStartedAt = DateTime.now();
     try {
       await _ensureGoogleSignInInitialized();
 
@@ -570,43 +587,75 @@ class AppwriteAuthService {
       final googleAuth = googleUser.authentication;
       nativeIdToken = googleAuth.idToken;
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
+      final elapsedMs = DateTime.now().difference(nativeStartedAt).inMilliseconds;
+      final desc = (e.description ?? '').toLowerCase();
+      // Android Credential Manager (`google_sign_in` 7.x) maps several device /
+      // SHA-1 / NoCredential / reauth errors to `GoogleSignInExceptionCode.canceled`
+      // almost immediately (< 1.2s) before the user can even dismiss a picker.
+      // Only treat it as a true user cancel when the picker stayed open long
+      // enough for human dismissal and the description does not indicate a
+      // Credential Manager / OAuth configuration failure.
+      final isSystemOrConfigFailure = desc.contains('reauth') ||
+          desc.contains('no credential') ||
+          desc.contains('cannot find') ||
+          desc.contains('developer') ||
+          desc.contains('not configured') ||
+          desc.contains('sha') ||
+          desc.contains('signature') ||
+          desc.contains('play services') ||
+          desc.contains('client') ||
+          desc.contains('28444') ||
+          desc.contains('28436') ||
+          desc.contains('[16]') ||
+          desc.contains('16:') ||
+          elapsedMs < 1200;
+
+      if (e.code == GoogleSignInExceptionCode.canceled &&
+          !isSystemOrConfigFailure) {
         throw Exception('user_canceled');
       }
       debugPrint(
-        'Native Google Sign-In unavailable (${e.code}: ${e.description}); falling back to branded OAuth2 flow...',
+        'Native Google Sign-In unavailable (${e.code}, ${elapsedMs}ms: ${e.description}); falling back to OAuth2 flow...',
       );
     } catch (e) {
+      final elapsedMs = DateTime.now().difference(nativeStartedAt).inMilliseconds;
       final msg = e.toString().toLowerCase();
-      if (msg.contains('user_canceled') ||
-          msg.contains('canceled') ||
-          msg.contains('cancelled')) {
-        rethrow;
+      final isLikelyUserCancel = elapsedMs >= 1200 &&
+          (msg.contains('user_canceled') ||
+              msg.contains('activity is cancelled by the user'));
+      if (isLikelyUserCancel) {
+        throw Exception('user_canceled');
       }
       debugPrint(
-        'Native Google Sign-In unavailable ($e); falling back to branded OAuth2 flow...',
+        'Native Google Sign-In unavailable (${elapsedMs}ms: $e); falling back to OAuth2 flow...',
       );
     }
 
     if (nativeIdToken != null && nativeIdToken.isNotEmpty) {
-      final data = await _exchangeGoogleIdToken(nativeIdToken);
-      final userId = data['userId']?.toString() ?? '';
-      final secret = data['secret']?.toString() ?? '';
-      if (userId.isEmpty || secret.isEmpty) {
-        throw Exception('Google authentication did not return a session token.');
-      }
-
-      // Clear any stale current session before activating the new Google session
       try {
-        await _account
-            .deleteSession(sessionId: 'current')
-            .timeout(const Duration(seconds: 5));
-      } catch (_) {}
+        final data = await _exchangeGoogleIdToken(nativeIdToken);
+        final userId = data['userId']?.toString() ?? '';
+        final secret = data['secret']?.toString() ?? '';
+        if (userId.isEmpty || secret.isEmpty) {
+          throw Exception('Google authentication did not return a session token.');
+        }
 
-      await _account
-          .createSession(userId: userId, secret: secret)
-          .timeout(const Duration(seconds: 15));
-      nativeSucceeded = true;
+        // Clear any stale current session before activating the new Google session
+        try {
+          await _account
+              .deleteSession(sessionId: 'current')
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {}
+
+        await _account
+            .createSession(userId: userId, secret: secret)
+            .timeout(const Duration(seconds: 15));
+        nativeSucceeded = true;
+      } catch (e) {
+        debugPrint(
+          'Native Google token exchange failed ($e); falling back to OAuth2 flow...',
+        );
+      }
     }
 
     // Fallback for non-GMS devices (e.g. Huawei) or unconfigured Android SHA-1:
@@ -623,13 +672,36 @@ class AppwriteAuthService {
 
     final user = await getCurrentUser();
     if (user != null) {
-      await _profileService
+      final row = await _profileService
           .ensureUserProfile(
             userId: user.$id,
             email: user.email,
             fullName: user.name.isEmpty ? user.email.split('@').first : user.name,
           )
           .timeout(const Duration(seconds: 15));
+      await _syncAuthNameIfMissing(user, row);
+    }
+  }
+
+  /// Ensures Appwrite Auth `user.name` is never left blank when the user's DB
+  /// profile already has a display name (or email prefix fallback).
+  Future<void> _syncAuthNameIfMissing(
+    models.User user,
+    models.Row profileRow,
+  ) async {
+    if (user.name.trim().isNotEmpty) return;
+    final dbName = (profileRow.data['full_name'] ??
+            profileRow.data['fullName'] ??
+            '')
+        .toString()
+        .trim();
+    final targetName =
+        dbName.isNotEmpty ? dbName : user.email.split('@').first.trim();
+    if (targetName.isEmpty) return;
+    try {
+      _sharedCurrentUser = await _account.updateName(name: targetName);
+    } catch (e) {
+      debugPrint('Backfill Appwrite Auth name note: $e');
     }
   }
 

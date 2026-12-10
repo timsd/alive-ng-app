@@ -490,6 +490,89 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
     return;
   }
 
+  if (nodeReq.method === 'GET' && pathname === '/payment/return') {
+    const appParam = String(url.searchParams.get('app') || '').trim().toLowerCase();
+    const ref = String(url.searchParams.get('reference') || url.searchParams.get('trxref') || '').trim();
+    const upperRef = ref.toUpperCase();
+
+    let appKey = appParam;
+    if (!appKey) {
+      if (upperRef.startsWith('WJ-') || upperRef.startsWith('WJ_')) appKey = 'wonder_junction';
+      else if (upperRef.startsWith('DP_PART_') || upperRef.startsWith('DP-')) appKey = 'disciple_path';
+      else if (upperRef.startsWith('MEET-')) appKey = 'alive_meet';
+      else appKey = 'alive_ng';
+    }
+
+    const targets = {
+      wonder_junction: {
+        name: 'Wonder Junction',
+        scheme: 'wonderjunction',
+        accent: '#0F766E',
+        bg: '#F0FDFA',
+      },
+      disciple_path: {
+        name: 'Disciple Path',
+        scheme: 'disciplepath',
+        accent: '#166534',
+        bg: '#F0FDF4',
+      },
+      alive_meet: {
+        name: 'ALIVE Meet',
+        scheme: 'alivemeet',
+        accent: '#1D4ED8',
+        bg: '#EFF6FF',
+      },
+      alive_ng: {
+        name: 'ALIVE Nigeria',
+        scheme: 'aliveng',
+        accent: '#1A365D',
+        bg: '#F8FAFC',
+      },
+    };
+    const cfg = targets[appKey] || targets.alive_ng;
+    const safeRef = ref.replace(/[^a-zA-Z0-9._-]/g, '');
+    const deepLink = `${cfg.scheme}://payment/callback?status=success${safeRef ? `&reference=${encodeURIComponent(safeRef)}` : ''}`;
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Returning to ${cfg.name}</title>
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:${cfg.bg};font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px;color:#0f172a}
+    .card{background:#fff;max-width:420px;width:100%;border-radius:22px;padding:32px 26px;text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.12);border:1px solid #e2e8f0}
+    .check{width:68px;height:68px;border-radius:50%;background:#ecfdf5;color:#10b981;font-size:36px;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-weight:800}
+    h1{font-size:22px;margin:0 0 10px}
+    p{font-size:14.5px;color:#475569;line-height:1.55;margin:0 0 20px}
+    .ref{background:#f1f5f9;padding:8px 12px;border-radius:10px;font-family:monospace;font-size:12.5px;color:#334155;margin-bottom:20px;word-break:break-all}
+    a.btn{display:block;width:100%;box-sizing:border-box;padding:14px 20px;border-radius:14px;background:${cfg.accent};color:#fff;text-decoration:none;font-weight:700;font-size:15.5px}
+    .hint{font-size:12.5px;color:#94a3b8;margin-top:14px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="check">✓</div>
+    <h1>Payment Received</h1>
+    <p>Thank you! Returning you directly to <strong>${cfg.name}</strong> to finish confirming your gift.</p>
+    ${safeRef ? `<div class="ref">Ref: ${safeRef}</div>` : ''}
+    <a class="btn" id="open-app" href="${deepLink}">Return to ${cfg.name}</a>
+    <p class="hint">If the app did not open automatically, tap the button above or switch back to ${cfg.name}.</p>
+  </div>
+  <script>
+    setTimeout(function(){ window.location.href = ${JSON.stringify(deepLink)}; }, 650);
+  </script>
+</body>
+</html>`;
+
+    nodeRes.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    nodeRes.end(html);
+    return;
+  }
+
   if (
     (nodeReq.method === 'GET' || nodeReq.method === 'HEAD') &&
     (pathname === '/downloads/alive-ng-app.apk' || pathname === '/api/app/latest-apk')

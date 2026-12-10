@@ -241,6 +241,12 @@
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/verify-email" />
                 <data android:scheme="https" android:host="app.alivenigeria.org" android:pathPrefix="/admin-approve" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="aliveng" android:host="payment" />
+            </intent-filter>
         </activity>
 
         <!-- CallbackActivity required by flutter_web_auth_2 for Appwrite OAuth -->

@@ -123,29 +123,47 @@ if (!dbRes.ok) {
   console.log(`[OK] database ${databaseId}`);
 }
 
-// 2) List all tables/collections (paginated)
+// 2) List all tables/collections (paginated), falling back to per-table lookup
+// if a legacy/corrupted table record causes the list route to return HTTP 400.
 async function listAllCollections() {
   const all = [];
   let offset = 0;
   const limit = 100;
-  for (;;) {
-    const query = new URLSearchParams();
-    query.append('queries[]', JSON.stringify({ method: 'limit', values: [limit] }));
-    query.append('queries[]', JSON.stringify({ method: 'offset', values: [offset] }));
-    const res = await apiGet(
-      `/${databaseSegment}/${encodeURIComponent(databaseId)}/${collectionSegment}?${query}`,
-    );
-    if (!res.ok) {
-      if (res.status === 404) throw new Error('Table listing route was not found; this does not mean all tables are missing.');
-      throw new Error(`Failed to list ${collectionSegment}: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+  try {
+    for (;;) {
+      const query = new URLSearchParams();
+      query.append('queries[]', JSON.stringify({ method: 'limit', values: [limit] }));
+      query.append('queries[]', JSON.stringify({ method: 'offset', values: [offset] }));
+      const res = await apiGet(
+        `/${databaseSegment}/${encodeURIComponent(databaseId)}/${collectionSegment}?${query}`,
+      );
+      if (!res.ok) {
+        if (res.status === 404) throw new Error('Table listing route was not found; this does not mean all tables are missing.');
+        throw new Error(`Failed to list ${collectionSegment}: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+      }
+      const items = res.body?.[collectionSegment] || res.body?.collections || res.body?.tables || [];
+      all.push(...items);
+      const total = res.body?.total ?? all.length;
+      offset += limit;
+      if (offset >= total || items.length === 0) break;
     }
-    const items = res.body?.[collectionSegment] || res.body?.collections || res.body?.tables || [];
-    all.push(...items);
-    const total = res.body?.total ?? all.length;
-    offset += limit;
-    if (offset >= total || items.length === 0) break;
+    return all;
+  } catch (listErr) {
+    console.log(`[WARN] Bulk ${collectionSegment} listing failed (${listErr.message}); probing each schema table individually...`);
+    const targetTables = onlyTableId ? tables.filter((t) => t.id === onlyTableId) : tables;
+    const probed = [];
+    for (const table of targetTables) {
+      try {
+        const res = await apiGet(
+          `/${databaseSegment}/${encodeURIComponent(databaseId)}/${collectionSegment}/${encodeURIComponent(table.id)}`,
+        );
+        if (res.ok && res.body) probed.push(res.body);
+      } catch (tableErr) {
+        console.log(`[ERROR] Table ${table.id} probe failed: ${tableErr.message}`);
+      }
+    }
+    return probed;
   }
-  return all;
 }
 
 const liveCollections = report.databaseMissing ? [] : (await listAllCollections() || []);

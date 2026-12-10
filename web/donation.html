@@ -1137,9 +1137,28 @@
             statusEl.textContent = (payload.is_test ? '✓ [TEST] ' : '✓ ') + 'Payment verified! Thank you for your donation of ' + amtStr + '.';
             statusEl.className = 'status-message success';
             var meta = payload.metadata || {};
+            var appParam = String(query.get('app') || meta.app_id || meta.app || meta.product || '').toLowerCase();
+            var upperRef = String(ref || '').toUpperCase();
+            var isWonder = appParam === 'wonder_junction' || meta.project_id === 'wonder_junction' || upperRef.indexOf('WJ-') === 0 || upperRef.indexOf('WJ_') === 0;
+            var isDisciplePath = appParam === 'disciple_path' || upperRef.indexOf('DP_PART_') === 0;
+            var isAliveMeet = appParam === 'alive_meet' || upperRef.indexOf('MEET-') === 0;
             var isTract = Boolean(meta.donation_type === 'tractProduction' || meta.category === 'tract_production' || meta.material_id);
-            var redirUrl = isTract ? '/tracts?tab=downloaded' : '/';
-            var btnLbl = isTract ? 'View Downloaded Tract' : 'Return to Home Now';
+
+            var redirUrl = '/';
+            var btnLbl = 'Return to Home Now';
+            if (isWonder) {
+              redirUrl = 'wonderjunction://payment/callback?status=success&reference=' + encodeURIComponent(ref);
+              btnLbl = 'Return to Wonder Junction';
+            } else if (isDisciplePath) {
+              redirUrl = 'disciplepath://payment/callback?status=success&reference=' + encodeURIComponent(ref);
+              btnLbl = 'Return to Disciple Path';
+            } else if (isAliveMeet) {
+              redirUrl = 'alivemeet://payment/callback?status=success&reference=' + encodeURIComponent(ref);
+              btnLbl = 'Return to ALIVE Meet';
+            } else if (isTract) {
+              redirUrl = '/tracts?tab=downloaded';
+              btnLbl = 'View Downloaded Tract';
+            }
             showSuccessDialog(amtStr, ref, redirUrl, btnLbl);
           } else {
             var errMsg = (payload && (payload.error || payload.message)) || 'Payment could not be verified or was cancelled.';

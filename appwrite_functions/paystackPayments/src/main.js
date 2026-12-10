@@ -779,14 +779,41 @@ export default async ({ req, res, log, error }) => {
         : '';
     const userId = appwriteUserId || bodyUserId || 'guest';
     const isGuest = !appwriteUserId;
-    const callbackUrl = body.callback_url;
+    const rawMeta = body.metadata || {};
+    const refUpper = String(reference || '').toUpperCase();
+    const detectedAppId = (() => {
+      const explicit = String(rawMeta.app_id || rawMeta.app || '').trim().toLowerCase();
+      if (explicit) return explicit;
+      const src = String(rawMeta.source || rawMeta.project_id || '').trim().toLowerCase();
+      if (src.includes('wonder_junction') || refUpper.startsWith('WJ-') || refUpper.startsWith('WJ_')) {
+        return 'wonder_junction';
+      }
+      if (src.includes('disciple_path') || refUpper.startsWith('DP_PART_') || refUpper.startsWith('DP-')) {
+        return 'disciple_path';
+      }
+      if (src.includes('alive_meet') || refUpper.startsWith('MEET-') || refUpper.startsWith('MEET_')) {
+        return 'alive_meet';
+      }
+      return 'alive_nigeria_app';
+    })();
+
+    let callbackUrl = typeof body.callback_url === 'string' ? body.callback_url.trim() : '';
+    const hitsMainAppDomain = !callbackUrl || callbackUrl.includes('app.alivenigeria.org');
+    if (detectedAppId === 'wonder_junction' && hitsMainAppDomain) {
+      callbackUrl = 'https://pay.alivenigeria.org/payment/return?app=wonder_junction';
+    } else if (detectedAppId === 'disciple_path' && hitsMainAppDomain) {
+      callbackUrl = 'https://dp-api.alivenigeria.org/payment/callback';
+    } else if (detectedAppId === 'alive_meet' && hitsMainAppDomain) {
+      callbackUrl = 'https://meet.alivenigeria.org/payment/callback';
+    }
+
     const channels = Array.isArray(body.channels) ? body.channels : undefined;
     const currency = typeof body.currency === 'string' && body.currency.trim() ? body.currency : 'NGN';
     const metadata = {
-      ...(body.metadata || {}),
+      ...rawMeta,
       appwrite_user_id: userId,
-      app_id: 'alive_nigeria_app',
-      source: body.metadata?.source || 'alive_ng_app',
+      app_id: detectedAppId,
+      source: rawMeta.source || 'alive_ng_app',
       guest_donation: isGuest,
       reference,
     };

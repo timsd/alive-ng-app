@@ -308,6 +308,30 @@ export default async ({ req, res, log, error }) => {
       }
     }
 
+    // Forward standalone Disciple Path partnership & team-seat events cleanly without touching ministry donations
+    if (metaRaw.app === 'disciple_path' || String(reference).startsWith('dp_part_')) {
+      const dpWebhookUrl = (
+        process.env.DISCIPLE_PATH_WEBHOOK_URL ||
+        'https://dp-api.alivenigeria.org/v1/partnerships/paystack/webhook'
+      ).trim();
+      try {
+        const fwdRes = await fetch(dpWebhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-paystack-signature': String(signature || ''),
+          },
+          body: rawBody,
+          signal: AbortSignal.timeout(6000),
+        });
+        log(`Forwarded Disciple Path Paystack webhook (${type}) for ${reference} -> ${fwdRes.status}`);
+        return res.json({ ok: true, forwarded: 'disciple_path', status: fwdRes.status });
+      } catch (fwdErr) {
+        error(`Disciple Path webhook forward error for ${reference}: ${fwdErr.message}`);
+        return res.json({ ok: false, forwarded: 'disciple_path', error: fwdErr.message }, 502);
+      }
+    }
+
     const planName = String(data.plan?.name || data.plan_object?.name || '').trim();
     let isAppTx =
       metaRaw.app_id === 'alive_nigeria_app' ||

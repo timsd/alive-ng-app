@@ -18,8 +18,9 @@ if (fs.existsSync('.env')) {
 }
 
 const bucketId = 'app_releases';
-const defaultFileId = 'alive_ng_android_latest';
-let activeFileId = defaultFileId;
+const safeVersion = getAppVersion().replace(/[^a-zA-Z0-9._-]/g, '_');
+const buildNum = getBuildNumber();
+let activeFileId = `alive_ng_v${safeVersion}_${buildNum}`.slice(0, 36);
 const localArtifact = path.resolve('build/app/outputs/flutter-apk/app-release.apk');
 const artifactPath = process.env.ANDROID_RELEASE_ARTIFACT ?? localArtifact;
 
@@ -99,28 +100,44 @@ async function ensureReleaseBucket() {
   }
 }
 
-async function deleteExistingRelease() {
-  console.log(`Checking and deleting previous release ${defaultFileId}...`);
-  const delRes = await appwriteRequest(`/storage/buckets/${bucketId}/files/${defaultFileId}`, {
+async function prepareTargetFileId() {
+  // Remove any leftover/partial upload with the exact same versioned ID before uploading.
+  const delRes = await appwriteRequest(`/storage/buckets/${bucketId}/files/${activeFileId}`, {
     method: 'DELETE',
   });
   if (delRes.ok) {
-    console.log(`PREVIOUS_UPLOAD_DELETED: Existing release ${defaultFileId} deleted successfully.`);
-    activeFileId = defaultFileId;
-  } else if (delRes.status === 404) {
-    console.log(`No existing release ${defaultFileId} found (already deleted).`);
-    activeFileId = defaultFileId;
-  } else {
-    console.warn(`Delete returned status ${delRes.status}: ${await delRes.text()}`);
-    const safeVersion = getAppVersion().replace(/[^a-zA-Z0-9._-]/g, '_');
-    const buildNum = getBuildNumber();
-    activeFileId = `alive_ng_v${safeVersion}_${buildNum}`.slice(0, 36);
-    console.log(`Falling back to versioned Appwrite fileId: ${activeFileId}`);
-    // Ensure idempotency if a partial/previous versioned upload with the same ID exists
-    await appwriteRequest(`/storage/buckets/${bucketId}/files/${activeFileId}`, {
-      method: 'DELETE',
-    }).catch(() => null);
+    console.log(`Cleared existing file with matching ID ${activeFileId} before re-upload.`);
+  } else if (delRes.status !== 404) {
+    console.warn(`Pre-upload check for ${activeFileId} returned ${delRes.status}; proceeding.`);
   }
+}
+
+async function pruneOldReleases(keepFileId) {
+  console.log(`Pruning older APK releases from bucket ${bucketId} (keeping ${keepFileId})...`);
+  const qLimit = encodeURIComponent(JSON.stringify({ method: 'limit', values: [100] }));
+  const listRes = await appwriteRequest(`/storage/buckets/${bucketId}/files?queries[]=${qLimit}`);
+  if (!listRes.ok) {
+    console.warn(`Unable to list bucket ${bucketId} for cleanup: ${listRes.status} ${await listRes.text()}`);
+    return;
+  }
+  const data = await listRes.json();
+  const files = Array.isArray(data.files) ? data.files : [];
+  let deleted = 0;
+  let failed = 0;
+  for (const file of files) {
+    if (!file || !file.$id || file.$id === keepFileId) continue;
+    const delRes = await appwriteRequest(`/storage/buckets/${bucketId}/files/${file.$id}`, {
+      method: 'DELETE',
+    });
+    if (delRes.ok || delRes.status === 404) {
+      deleted++;
+      console.log(`  🗑️ Deleted old APK: ${file.$id} (${file.name})`);
+    } else {
+      failed++;
+      console.warn(`  ⚠️ Could not delete ${file.$id} (${file.name}): HTTP ${delRes.status}`);
+    }
+  }
+  console.log(`Cleanup complete: deleted=${deleted}, kept=1 (${keepFileId}), failed=${failed}.`);
 }
 
 function getAppVersion() {
@@ -311,6 +328,9 @@ async function uploadRelease() {
 
   await syncOtaAppVersionSetting(downloadUrl);
 
+  // Only prune older APKs AFTER the new APK is verified live and OTA metadata points to it
+  await pruneOldReleases(uploadResult.$id);
+
   console.log(`\n========================================`);
   console.log(`SUCCESS: Uploaded ${uploadResult.name} (${uploadResult.sizeOriginal || totalSize} bytes)`);
   console.log(`ANDROID_APK_URL=${downloadUrl}`);
@@ -319,13 +339,14 @@ async function uploadRelease() {
 
 async function main() {
   await ensureReleaseBucket();
-  await deleteExistingRelease();
 
-  if (process.argv.includes('--delete-only')) {
-    console.log('Finished delete-only action.');
+  if (process.argv.includes('--prune-only') || process.argv.includes('--delete-only')) {
+    await pruneOldReleases(activeFileId);
+    console.log('Finished prune-only action.');
     return;
   }
 
+  await prepareTargetFileId();
   await uploadRelease();
 }
 

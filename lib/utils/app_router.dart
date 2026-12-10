@@ -281,8 +281,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     // Always start from splash so web/mobile behavior is consistent.
     initialLocation: AppConstants.splashRoute,
     redirect: (context, state) async {
-      // Rewrite custom scheme payment callback (`aliveng://payment.callback?reference=...`)
-      if (state.uri.scheme == 'aliveng' && state.uri.host == 'payment.callback') {
+      // Rewrite custom scheme payment callback (`aliveng://payment/callback?...` or `aliveng://payment.callback?...`)
+      if (state.uri.scheme == 'aliveng' &&
+          (state.uri.host == 'payment.callback' || state.uri.host == 'payment')) {
         final q = state.uri.hasQuery ? '?${state.uri.query}' : '';
         return '/payment/callback$q';
       }

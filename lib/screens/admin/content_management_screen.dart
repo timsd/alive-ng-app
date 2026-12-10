@@ -1640,20 +1640,48 @@ class _ContentManagementScreenState extends State<ContentManagementScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: (lesson.isActive ? Colors.green : Colors.grey).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            lesson.isActive ? 'PUBLISHED' : 'HIDDEN',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: lesson.isActive ? Colors.green : Colors.grey,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: (lesson.isActive ? Colors.green : Colors.grey).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                lesson.isActive ? 'PUBLISHED' : 'HIDDEN',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: lesson.isActive ? Colors.green : Colors.grey,
+                                ),
+                              ),
                             ),
-                          ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: (lesson.shareWithDisciplePath
+                                        ? Colors.teal
+                                        : Colors.blueGrey)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                lesson.shareWithDisciplePath
+                                    ? 'DISCIPLE PATH'
+                                    : 'ALIVE ONLY',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: lesson.shareWithDisciplePath
+                                      ? Colors.teal
+                                      : Colors.blueGrey,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1716,6 +1744,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen>
     String selectedCategory = lesson?.category ?? 'Bible Study';
     String selectedLevel = lesson?.level ?? 'Beginner';
     bool isActive = lesson?.isActive ?? true;
+    bool shareWithDisciplePath = lesson?.shareWithDisciplePath ?? true;
 
     final categories = DefaultContentData.interactiveLessonCategories;
     final levels = DefaultContentData.interactiveLessonLevels;
@@ -1813,6 +1842,15 @@ class _ContentManagementScreenState extends State<ContentManagementScreen>
                     value: isActive,
                     onChanged: (v) => setDialogState(() => isActive = v),
                   ),
+                  SwitchListTile(
+                    title: const Text('Share with Disciple Path'),
+                    subtitle: const Text(
+                      'Turn off to keep this lesson private to the ALIVE main app only',
+                    ),
+                    value: shareWithDisciplePath,
+                    onChanged: (v) =>
+                        setDialogState(() => shareWithDisciplePath = v),
+                  ),
                 ],
               ),
             ),
@@ -1837,6 +1875,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen>
                   duration: durationController.text.trim(),
                   content: contentController.text.trim(),
                   isActive: isActive,
+                  shareWithDisciplePath: shareWithDisciplePath,
                   isFavorite: lesson?.isFavorite ?? false,
                   progress: lesson?.progress ?? 0.0,
                   isCompleted: lesson?.isCompleted ?? false,

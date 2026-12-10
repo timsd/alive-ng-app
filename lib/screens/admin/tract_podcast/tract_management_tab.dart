@@ -321,6 +321,7 @@ class _TractFormDialogState extends State<_TractFormDialog> {
   final List<String> _newAdditionalCoverNames = [];
   bool _isUploading = false;
   bool _createInteractiveLesson = true;
+  bool _shareWithDisciplePath = true;
 
   @override
   void initState() {
@@ -613,6 +614,20 @@ class _TractFormDialogState extends State<_TractFormDialog> {
                           });
                         },
                       ),
+                      if (_createInteractiveLesson)
+                        SwitchListTile(
+                          title: const Text('Share with Disciple Path (Global App)'),
+                          subtitle: const Text(
+                            'Turn off to keep this interactive lesson inside the ALIVE main app only',
+                          ),
+                          value: _shareWithDisciplePath,
+                          activeThumbColor: Colors.teal,
+                          onChanged: (value) {
+                            setState(() {
+                              _shareWithDisciplePath = value;
+                            });
+                          },
+                        ),
                       const SizedBox(height: 16),
 
                       // PDF Upload
@@ -1204,6 +1219,7 @@ class _TractFormDialogState extends State<_TractFormDialog> {
                         .map((s) => s.toJson())
                         .toList(),
                     'lesson_json': article.lessonJson,
+                    'share_with_disciple_path': _shareWithDisciplePath,
                   }),
                 },
               );
@@ -1253,6 +1269,7 @@ class _TractFormDialogState extends State<_TractFormDialog> {
               tractId: tract.id,
               coverImage: tract.coverImage,
               isActive: true,
+              shareWithDisciplePath: _shareWithDisciplePath,
               interactiveSections: extractedArticle?.interactiveSections
                       .map((s) => s.toJson())
                       .toList() ??
@@ -1329,6 +1346,7 @@ class _StandaloneLessonFormDialogState
 
   String _selectedCategory = 'What the Bible Says';
   String _selectedLevel = 'Beginner';
+  bool _shareWithDisciplePath = true;
   bool _isSaving = false;
 
   final List<String> _categories = [
@@ -1377,6 +1395,7 @@ class _StandaloneLessonFormDialogState
         duration: _durationController.text.trim(),
         content: _contentController.text.trim(),
         isActive: true,
+        shareWithDisciplePath: _shareWithDisciplePath,
       );
 
       await InteractiveLessonsService.instance.saveLesson(lesson);
@@ -1580,6 +1599,18 @@ class _StandaloneLessonFormDialogState
                             value == null || value.trim().isEmpty
                                 ? 'Please enter lesson content'
                                 : null,
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Share with Disciple Path (Global App)'),
+                        subtitle: const Text(
+                          'Turn off to keep this lesson private to the ALIVE main app only',
+                        ),
+                        value: _shareWithDisciplePath,
+                        activeThumbColor: Colors.teal,
+                        onChanged: (v) =>
+                            setState(() => _shareWithDisciplePath = v),
                       ),
                     ],
                   ),

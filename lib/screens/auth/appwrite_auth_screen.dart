@@ -1850,7 +1850,8 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
         return;
       }
       final signInState = ref.read(signInControllerProvider);
-      final user = ref.read(appwriteUserStreamProvider).value;
+      final user = ref.read(appwriteUserStreamProvider).value ??
+          ref.read(authGatewayProvider).currentUser;
       if (user != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

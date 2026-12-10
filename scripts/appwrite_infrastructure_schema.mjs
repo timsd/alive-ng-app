@@ -176,7 +176,7 @@ export const tables = [
     indexes: [{ key: 'message_tags_message_idx', type: 'key', columns: ['message_id'] }, { key: 'message_tags_value_idx', type: 'key', columns: ['value'] }],
   },
   {
-    id: 'approval_tokens',
+    id: 'approval_tokens_v2',
     name: 'Approval Tokens',
     columns: [s('token', 128, true), s('userId', 128, true), s('user_id', 128), s('email', 320), dt('expiresAt'), dt('expires_at'), b('used', false, false), dt('usedAt'), dt('createdAt'), dt('created_at')],
     indexes: [{ key: 'approval_tokens_user_idx', type: 'key', columns: ['userId'] }, { key: 'approval_tokens_expiry_idx', type: 'key', columns: ['expiresAt'] }],

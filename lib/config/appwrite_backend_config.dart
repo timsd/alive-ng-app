@@ -82,7 +82,7 @@ class AppwriteBackendConfig {
   static const String mobileOauthCallbackUrl =
       'https://app.alivenigeria.org/oauth-callback.html';
   static const String adminTeamId = '6a098ba2001455c27fdb';
-  static const String approvalTokensCollectionId = 'approval_tokens';
+  static const String approvalTokensCollectionId = 'approval_tokens_v2';
   static const String donationRecordsCollectionId = 'donation_records';
   static const String projectsCollectionId = 'projects';
   static const String downloadableMaterialsCollectionId =

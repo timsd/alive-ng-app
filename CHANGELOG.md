@@ -5,6 +5,23 @@ Format: [Semantic Versioning](https://semver.org) - `MAJOR.MINOR.PATCH+BUILD`
 
 ---
 
+## [2.0.19+30] - 2026-12-10
+
+### Fixed & Hardened
+- **Auth Display Names & Profile Data-Loss Prevention (`lib/services/appwrite_profile_service.dart`, `lib/services/appwrite_auth_service.dart`)**:
+  - Fixed a signup data-loss race where `getUserProfile` auto-created a bare-bones row before `ensureUserProfile` could persist registration details (`phone_number`, `local_chapter`, `commitment_type`, `bio`, `date_of_birth`, etc.).
+  - Fixed partial profile updates overwriting sibling keys inside `additional_profile` by reading and merging the existing JSON map before writing.
+  - Synced display name changes and missing Auth account names back to Appwrite Auth (`account.updateName`) on login and profile updates.
+- **Approval Tokens Table & Appwrite Infrastructure (`lib/config/appwrite_backend_config.dart`, `scripts/appwrite_infrastructure_schema.mjs`, `scripts/diagnose_appwrite_infrastructure.mjs`)**:
+  - Migrated email approval tokens to clean table `approval_tokens_v2` (replacing corrupted legacy `approval_tokens` metadata) and added per-table fallback probing in `diagnose_appwrite_infrastructure.mjs`.
+  - Enabled public read (`read("any")`) on `app_settings` for guest OTA checks and provisioned missing governance teams (`bod`, `trustees`, `directors`, `chapter_leaders`, `content_editors`, `moderators`).
+- **Automatic Old APK Cleanup (`scripts/upload_android_release.mjs`)**:
+  - Switched OTA uploads to versioned file IDs (`alive_ng_v<version>_<build>`) with zero-downtime replacement and automatic post-upload pruning of all older APK files in `app_releases` (plus `--prune-only` support).
+- **Deep Link & Payment/Content Updates**:
+  - Added `aliveng://payment` Android deep link intent filter, Paystack payment/webhook updates, and web legal/donation updates.
+
+---
+
 ## [2.0.18+29] - 2026-12-09
 
 ### Fixed & Hardened
