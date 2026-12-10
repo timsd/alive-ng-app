@@ -42,8 +42,30 @@ class NotificationSettingsService {
   static Future<NotificationSettings?> fetchSettings({bool silent = false}) async {
     try {
       final user = AuthService.instance.currentUser;
-      if (user == null) return null;
       final localGameStreak = await _getLocalGameStreakPref();
+      if (user == null) {
+        // Guests and offline cold-start sessions still get local reminders
+        // from cached preferences (or sane defaults if never customized).
+        final local = await StorageHelper.getNotificationSettings();
+        if (local != null) {
+          return NotificationSettings.fromJson({
+            ...local,
+            if (!local.containsKey('bible_game_streak_reminder'))
+              'bible_game_streak_reminder': localGameStreak,
+          });
+        }
+        return NotificationSettings(
+          userId: 'local_guest',
+          dailyVerseReminder: true,
+          prayerReminder: true,
+          healthTrackingReminder: true,
+          studyReminder: true,
+          missionReminder: true,
+          bibleGameStreakReminder: localGameStreak,
+          reminderTime: '07:00, 20:00',
+          pushNotificationsEnabled: true,
+        );
+      }
 
       try {
         final row = await _tables.getRow(
@@ -120,7 +142,14 @@ class NotificationSettingsService {
     return TimeOfDay(hour: hour, minute: minute);
   }
 
+  static TimeOfDay _offsetTime(TimeOfDay base, int addMinutes) {
+    final total = (base.hour * 60 + base.minute + addMinutes) % (24 * 60);
+    return TimeOfDay(hour: total ~/ 60, minute: total % 60);
+  }
+
   /// Synchronizes OS-level daily local reminders from [settings].
+  /// Staggers simultaneous morning/evening reminders slightly so Android Doze
+  /// never batches or drops multiple alarms competing for the exact same second.
   static Future<void> syncReminderSchedules(
     NotificationSettings settings,
   ) async {
@@ -149,14 +178,14 @@ class NotificationSettingsService {
         type: ReminderType.study,
         title: 'Study Reminder',
         body: 'Continue your Bible study progress today.',
-        time: morningTime,
+        time: _offsetTime(morningTime, 2),
         enabled: settings.pushNotificationsEnabled && settings.studyReminder,
       ),
       ReminderConfig(
         type: ReminderType.mission,
         title: 'Mission Reminder',
         body: 'Check your mission and outreach activities.',
-        time: morningTime,
+        time: _offsetTime(morningTime, 4),
         enabled: settings.pushNotificationsEnabled && settings.missionReminder,
       ),
       ReminderConfig(
@@ -170,7 +199,7 @@ class NotificationSettingsService {
         type: ReminderType.healthTracking,
         title: 'Health Reminder',
         body: 'Log your daily health and wellness check-in.',
-        time: eveningTime,
+        time: _offsetTime(eveningTime, 2),
         enabled:
             settings.pushNotificationsEnabled && settings.healthTrackingReminder,
       ),
@@ -179,7 +208,7 @@ class NotificationSettingsService {
         title: 'Keep Your Bible Game Streak Alive!',
         body:
             'Practice a memory verse today to keep your daily Bible Game momentum going.',
-        time: eveningTime,
+        time: _offsetTime(eveningTime, 4),
         enabled: settings.pushNotificationsEnabled &&
             settings.bibleGameStreakReminder,
       ),

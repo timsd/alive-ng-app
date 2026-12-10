@@ -92,6 +92,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
     final messenger = ScaffoldMessenger.of(context);
 
     try {
+      bool permissionGranted = true;
       if (newSettings.pushNotificationsEnabled &&
           (newSettings.dailyVerseReminder ||
               newSettings.prayerReminder ||
@@ -99,7 +100,8 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
               newSettings.missionReminder ||
               newSettings.healthTrackingReminder ||
               newSettings.bibleGameStreakReminder)) {
-        await ReminderService().requestPermission();
+        permissionGranted =
+            await ReminderService().requestPermission(requestExactAlarms: true);
       }
       await NotificationSettingsService.updateSettings(newSettings);
       if (!mounted) return;
@@ -107,7 +109,13 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
         _settings = newSettings;
       });
       messenger.showSnackBar(
-        const SnackBar(content: Text('Settings updated successfully')),
+        SnackBar(
+          content: Text(
+            permissionGranted
+                ? 'Reminder settings updated and scheduled.'
+                : 'Settings saved, but device notifications are disabled. Enable ALIVE Nigeria notifications in your phone Settings.',
+          ),
+        ),
       );
     } catch (e) {
       messenger.showSnackBar(

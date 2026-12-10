@@ -15,6 +15,7 @@ import '../../providers/theme_provider.dart';
 import '../../l10n/supported_language.dart';
 import '../../providers/appwrite_auth_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/profile_setup_provider.dart';
 import '../../models/app_models.dart';
 import '../../services/appwrite_auth_service.dart';
 import '../../services/appwrite_profile_service.dart';
@@ -838,20 +839,34 @@ class ProfileScreen extends ConsumerWidget {
                           }
                           await AuthService.instance.deleteAccount();
 
-                          // Immediately reset in-memory avatar overrides, session cache & providers
+                          // Immediately reset in-memory avatar overrides, biometrics,
+                          // profile setup cache, session cache & all auth providers.
                           ref.read(uploadedAvatarUrlProvider.notifier).state =
                               null;
                           ref.read(pendingAvatarBytesProvider.notifier).state =
                               null;
                           RoleAccessService.instance.clearCache();
+                          ProfileSetupCache.clear();
+                          try {
+                            await BiometricAuthService().disableBiometricAuth();
+                          } catch (_) {}
                           try {
                             await ref.read(authGatewayProvider).signOut();
                           } catch (_) {}
+                          ref.invalidate(profileSetupRequiredProvider);
+                          ref.invalidate(appwriteUserProvider);
                           ref.invalidate(currentUserProfileProvider);
                           ref.invalidate(currentUserProvider);
                           ref.invalidate(authStateProvider);
 
                           if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Your account has been permanently deleted.',
+                                ),
+                              ),
+                            );
                             context.go(AppConstants.authRoute);
                           }
                         } catch (e) {

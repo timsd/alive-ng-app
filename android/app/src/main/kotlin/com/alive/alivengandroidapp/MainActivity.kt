@@ -239,6 +239,9 @@ class MainActivity: AudioServiceFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler {
             call, result ->
             when (call.method) {
+                "getLocalTimeZone" -> {
+                    result.success(java.util.TimeZone.getDefault().id)
+                }
                 "openUrl" -> {
                     val url = call.argument<String>("url")
                     if (url != null) {

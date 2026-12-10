@@ -1,27 +1,10 @@
 /**
- * Deletes the caller's own Appwrite auth account.
+ * Deletes the caller's own Appwrite auth account, revokes ALL sessions across
+ * every ALIVE app, cascades cleanup to ALIVE Meet & Disciple Path, and purges
+ * all user-owned database rows (preserving historical `org_office_holders`).
  *
- * Why this exists: the Flutter `appwrite` SDK (26.x) does not expose
- * `Account.delete()`, and the REST `DELETE /account` call requires the
- * caller's session — so the app executes this function (which Appwrite
- * authenticates as the session user via the `x-appwrite-user-id` header) and
- * the function uses its API key to remove the user row server-side.
- *
- * Required env vars:
- *   APPWRITE_FUNCTION_API_KEY  - key with users.write scope
- *   APPWRITE_FUNCTION_API_ENDPOINT / APPWRITE_FUNCTION_PROJECT_ID (or the
- *   Appwrite-injected APPWRITE_FUNCTION_* equivalents)
- *   RESEND_API_KEY  - sends the account-closed confirmation
- *   SENDER_EMAIL / REPLY_TO_EMAIL  - optional, override the sender and the
- *   monitored reply-to mailbox
- *
- * Sends a confirmation email once the account is really gone. The member's
- * address is read from Appwrite *before* the delete, because afterwards the
- * account no longer exists to look up. A failure to send is logged but does not
- * fail the request, since the deletion itself has already succeeded.
- *
- * Safety: the function refuses to delete anyone other than the authenticated
- * caller (body `user_id` must equal the `x-appwrite-user-id` header).
+ * Safety: strictly refuses to delete anyone other than the authenticated caller
+ * (body `user_id` must equal the `x-appwrite-user-id` header).
  */
 export default async ({ req, res, log, error }) => {
   if (req.method !== 'POST') {
@@ -58,28 +41,30 @@ export default async ({ req, res, log, error }) => {
     process.env.APPWRITE_FUNCTION_API_KEY ||
     process.env.APPWRITE_API_KEY ||
     req.headers?.['x-appwrite-key'];
-  const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT || process.env.APPWRITE_ENDPOINT;
+  const endpoint = (
+    process.env.APPWRITE_FUNCTION_API_ENDPOINT ||
+    process.env.APPWRITE_ENDPOINT ||
+    ''
+  ).replace(/\/+$/, '');
   const project = process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID;
   if (!apiKey || !endpoint || !project) {
     error('deleteAccount is not configured (missing Appwrite credentials).');
     return res.json({ error: 'Account deletion service is not configured.' }, 500);
   }
 
-  // Capture the member's details BEFORE the delete, strictly from Appwrite
-  // Auth (never trust caller-supplied body.email so a throwaway account cannot
-  // send closure emails to arbitrary third-party addresses).
+  const authHeaders = {
+    'X-Appwrite-Project': project,
+    'X-Appwrite-Key': apiKey,
+    'Content-Type': 'application/json',
+  };
+
+  // Capture the member's details BEFORE the delete, strictly from Appwrite Auth
   let memberEmail = '';
   let memberName = '';
   try {
     const whoRes = await fetch(
       `${endpoint}/users/${encodeURIComponent(targetId)}`,
-      {
-        headers: {
-          'X-Appwrite-Project': project,
-          'X-Appwrite-Key': apiKey,
-          'Content-Type': 'application/json',
-        },
-      },
+      { headers: authHeaders },
     );
     if (whoRes.ok) {
       const who = await whoRes.json();
@@ -87,86 +72,134 @@ export default async ({ req, res, log, error }) => {
       memberName = String(who?.name || '').trim();
     }
   } catch (lookupErr) {
-    // Non-fatal: the account is still deleted, only the confirmation is lost.
     error(`Could not read the account before deletion: ${lookupErr?.message}`);
   }
 
+  // Best-effort cross-app backend purge BEFORE destroying the shared Auth user
+  // so ALIVE Meet and Disciple Path can verify the caller's JWT and wipe their
+  // isolated databases & split-project SSO records too.
+  const callerJwt = String(req.headers?.['x-appwrite-jwt'] || '').trim();
+  const skipMeetCascade = body.skipMeetCascade === true;
+  const skipDpCascade = body.skipDpCascade === true;
+  if (callerJwt) {
+    const cascadeTasks = [];
+    if (!skipMeetCascade) {
+      const meetUrl = (process.env.MEET_API_URL || 'https://meet.alivenigeria.org').replace(/\/+$/, '');
+      cascadeTasks.push(
+        fetch(`${meetUrl}/api/meet/cascade-delete-from-alive`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Appwrite-JWT': callerJwt,
+          },
+          body: JSON.stringify({}),
+          signal: AbortSignal.timeout(8000),
+        }).catch(() => null),
+      );
+    }
+    if (!skipDpCascade) {
+      const dpUrl = (process.env.DP_API_BASE_URL || 'https://dp-api.alivenigeria.org').replace(/\/+$/, '');
+      cascadeTasks.push(
+        fetch(`${dpUrl}/v1/auth/delete-account`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Appwrite-JWT': callerJwt,
+          },
+          body: JSON.stringify({ skipAliveDelete: true }),
+          signal: AbortSignal.timeout(7000),
+        }).catch(() => null),
+      );
+    }
+    if (cascadeTasks.length > 0) {
+      await Promise.allSettled(cascadeTasks);
+    }
+  }
+
+  // 1. Revoke ALL active sessions across every device and app FIRST
+  try {
+    await fetch(
+      `${endpoint}/users/${encodeURIComponent(targetId)}/sessions`,
+      { method: 'DELETE', headers: authHeaders },
+    );
+  } catch (sessErr) {
+    error(`Pre-delete session revocation note for ${targetId}: ${sessErr?.message}`);
+  }
+
+  // 2. Permanently delete the Appwrite Auth account
   const response = await fetch(
     `${endpoint}/users/${encodeURIComponent(targetId)}`,
-    {
-      method: 'DELETE',
-      headers: {
-        'X-Appwrite-Project': project,
-        'X-Appwrite-Key': apiKey,
-        'Content-Type': 'application/json',
-      },
-    },
+    { method: 'DELETE', headers: authHeaders },
   );
 
   if (response.ok || response.status === 404) {
     log(`Deleted auth account ${targetId}`);
 
-    // ── Server-side PII & privilege cascade cleanup (matches Privacy Policy §7.3) ──
+    // ── Server-side PII & user-data cascade cleanup (paginated, matches Privacy Policy §7.3) ──
     const dbId = process.env.APPWRITE_DATABASE_ID || '6a089307002e54291a32';
     const usersColId = process.env.APPWRITE_USERS_COLLECTION_ID || '6a08943100226f5b4963';
-    const base = endpoint.replace(/\/+$/, '');
-    const authHeaders = {
-      'X-Appwrite-Project': project,
-      'X-Appwrite-Key': apiKey,
-      'Content-Type': 'application/json',
-    };
+
     const deleteDocSafe = async (colId, docId) => {
       try {
         await fetch(
-          `${base}/databases/${dbId}/collections/${colId}/documents/${encodeURIComponent(docId)}`,
+          `${endpoint}/databases/${dbId}/collections/${colId}/documents/${encodeURIComponent(docId)}`,
           { method: 'DELETE', headers: authHeaders },
         );
       } catch (_) {}
     };
-    const listUserDocs = async (colId, attr = 'user_id') => {
-      try {
-        const q = encodeURIComponent(JSON.stringify({ method: 'equal', attribute: attr, values: [targetId] }));
-        const l = encodeURIComponent(JSON.stringify({ method: 'limit', values: [100] }));
-        const r = await fetch(
-          `${base}/databases/${dbId}/collections/${colId}/documents?queries[]=${q}&queries[]=${l}`,
-          { headers: authHeaders },
-        );
-        if (!r.ok) return [];
-        const data = await r.json();
-        return Array.isArray(data.documents) ? data.documents : [];
-      } catch (_) {
-        return [];
+
+    const purgeCollectionByAttr = async (colId, attr = 'user_id', predicate = null) => {
+      let rounds = 0;
+      while (rounds < 10) {
+        rounds++;
+        try {
+          const q = encodeURIComponent(JSON.stringify({ method: 'equal', attribute: attr, values: [targetId] }));
+          const l = encodeURIComponent(JSON.stringify({ method: 'limit', values: [100] }));
+          const r = await fetch(
+            `${endpoint}/databases/${dbId}/collections/${colId}/documents?queries[]=${q}&queries[]=${l}`,
+            { headers: authHeaders },
+          );
+          if (!r.ok) break;
+          const data = await r.json();
+          const docs = Array.isArray(data.documents) ? data.documents : [];
+          const matching = predicate ? docs.filter(predicate) : docs;
+          if (matching.length === 0) break;
+          for (const doc of matching) {
+            if (doc?.$id) await deleteDocSafe(colId, doc.$id);
+          }
+          if (docs.length < 100 || (predicate && matching.length < docs.length)) break;
+        } catch (_) {
+          break;
+        }
       }
     };
 
-    // 1. Delete profile row & notification_settings row
+    // Core profile & settings rows
     await deleteDocSafe(usersColId, targetId);
     await deleteDocSafe('notification_settings', targetId);
 
-    // 2. Remove push_tokens rows
-    for (const tokDoc of await listUserDocs('push_tokens')) {
-      await deleteDocSafe('push_tokens', tokDoc.$id);
-    }
+    // Purge user-owned records across all personal collections (preserving org_office_holders)
+    await Promise.allSettled([
+      purgeCollectionByAttr('push_tokens', 'user_id'),
+      purgeCollectionByAttr('reading_sessions', 'user_id'),
+      purgeCollectionByAttr('chapter_readings', 'user_id'),
+      purgeCollectionByAttr('study_progress', 'user_id'),
+      purgeCollectionByAttr('study_sessions', 'user_id'),
+      purgeCollectionByAttr('user_activities', 'user_id'),
+      purgeCollectionByAttr('user_missions', 'user_id'),
+      purgeCollectionByAttr('tract_progress', 'user_id'),
+      purgeCollectionByAttr('user_tract_answers', 'user_id'),
+      purgeCollectionByAttr('health_tracking', 'user_id'),
+      purgeCollectionByAttr('prayer_activities', 'user_id'),
+      purgeCollectionByAttr('private_prayer_rooms', 'host_user_id'),
+      purgeCollectionByAttr('chapter_members', 'user_id'),
+      purgeCollectionByAttr('memory_verses', 'user_id'),
+      purgeCollectionByAttr('prayer_requests', 'user_id', (doc) => doc.is_private === true),
+    ]);
 
-    // 3. Preserve `org_office_holders` rows intact for organizational/leadership
-    //    historical archive records (never deleted or wiped on account closure).
-
-    // 4. Delete private prayer requests authored by this user
-    for (const pDoc of await listUserDocs('prayer_requests')) {
-      if (pDoc.is_private === true) {
-        await deleteDocSafe('prayer_requests', pDoc.$id);
-      }
-    }
-
-    // ── Confirmation email ────────────────────────────────────────────────
-    // Sent after the delete succeeds, and only then: telling a member their
-    // account was closed when it was not would be worse than sending nothing.
-    //
-    // Failure is logged but does NOT fail the request. The account is already
-    // gone, so reporting an error would tell the member it failed when it
-    // succeeded, and there is nothing they could usefully do about it.
+    // ── Single confirmation email (sent strictly after delete succeeds) ──
     let emailSent = false;
-    if (memberEmail) {
+    if (memberEmail && process.env.RESEND_API_KEY) {
       try {
         const from =
           process.env.SENDER_EMAIL || 'ALIVE Nigeria App <msg@app.alivenigeria.org>';
@@ -194,7 +227,7 @@ export default async ({ req, res, log, error }) => {
             html: `
               <p>Hello ${greeting},</p>
               <p>Your ALIVE Nigeria account has been closed at your request.</p>
-              <p>Your profile and sign-in details have been removed. This also
+              <p>Your profile, sessions, and sign-in details have been removed across all connected ALIVE apps. This also
                  means you will no longer receive ministry reminders or updates
                  on this account.</p>
               <p>All associated profile data, reading history, and achievements have been permanently erased. Please note that this action is irreversible and no account restoration is possible.</p>
@@ -211,8 +244,6 @@ export default async ({ req, res, log, error }) => {
       } catch (mailErr) {
         error(`Confirmation email failed: ${mailErr?.message}`);
       }
-    } else {
-      error('No email address available for the confirmation message.');
     }
 
     return res.json({ ok: true, deleted: true, user_id: targetId, email_sent: emailSent });

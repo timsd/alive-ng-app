@@ -94,14 +94,46 @@ class NotificationService {
   static GlobalKey<NavigatorState> get navigatorKey => rootNavigatorKey;
 
   static bool _tzInitialized = false;
+  static String? _nativeTimeZoneId;
+  static const MethodChannel _nativeChannel =
+      MethodChannel('com.alive.alivengandroidapp/native');
+
+  /// Fetches the exact IANA timezone ID from the OS (e.g. `Africa/Lagos`,
+  /// `Europe/London`) so daily reminders fire at the exact wall-clock time
+  /// even across DST transitions, falling back to UTC-offset lookup if needed.
+  static Future<void> configureLocalTimeZoneAsync() async {
+    if (!_tzInitialized) {
+      tz.initializeTimeZones();
+      _tzInitialized = true;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final tzId = await _nativeChannel
+            .invokeMethod<String>('getLocalTimeZone')
+            .timeout(const Duration(seconds: 2));
+        if (tzId != null && tzId.trim().isNotEmpty) {
+          _nativeTimeZoneId = tzId.trim();
+          tz.setLocalLocation(tz.getLocation(_nativeTimeZoneId!));
+          return;
+        }
+      } catch (_) {}
+    }
+    configureLocalTimeZone();
+  }
 
   /// Initializes the timezone database and configures [tz.local] to match the
-  /// device's current UTC offset so daily [zonedSchedule] reminders fire at the
+  /// device's current timezone so daily [zonedSchedule] reminders fire at the
   /// exact local wall-clock time chosen by the user.
   static void configureLocalTimeZone() {
     if (!_tzInitialized) {
       tz.initializeTimeZones();
       _tzInitialized = true;
+    }
+    if (_nativeTimeZoneId != null && _nativeTimeZoneId!.isNotEmpty) {
+      try {
+        tz.setLocalLocation(tz.getLocation(_nativeTimeZoneId!));
+        return;
+      } catch (_) {}
     }
     try {
       final now = DateTime.now();
@@ -123,6 +155,7 @@ class NotificationService {
   }
 
   bool _isInitialized = false;
+  Future<void>? _initFuture;
   bool _fcmListenersAttached = false;
   bool _isRegisteringPush = false;
   bool _splashCompleted = false;
@@ -152,12 +185,19 @@ class NotificationService {
     }
   }
 
-  // Initialize notification service
-  Future<void> initialize() async {
-    if (_isInitialized) return;
+  // Initialize notification service (guarded against concurrent cold-start calls)
+  Future<void> initialize() {
+    if (_isInitialized) return Future.value();
+    return _initFuture ??= _doInitialize().whenComplete(() {
+      if (!_isInitialized) {
+        _initFuture = null;
+      }
+    });
+  }
 
+  Future<void> _doInitialize() async {
     try {
-      configureLocalTimeZone();
+      await configureLocalTimeZoneAsync();
 
       // Initialize local notifications
       const androidSettings =
@@ -274,6 +314,7 @@ class NotificationService {
             ('health_reminders', 'Health & Wellness Reminders', 'Water intake, sleep, and daily health habit reminders'),
             ('study_reminders', 'Bible Study Reminders', 'Interactive lesson and study guide reminders'),
             ('missions', 'Mission Reminders', 'Daily mission activity and outreach reminders'),
+            ('event_program_reminders', 'Event & Program Reminders', 'Automatic 1-week, 1-day, and commencement reminders for ALIVE Nigeria events and programs'),
           ]) {
             await androidPlugin.createNotificationChannel(
               AndroidNotificationChannel(
@@ -301,6 +342,12 @@ class NotificationService {
       await ensurePushRegistered(requestPermission: true);
 
       _isInitialized = true;
+
+      // Always ensure local daily reminders are scheduled on launch (including
+      // guest, offline cold-start, and returning users).
+      if (!kIsWeb) {
+        unawaited(_syncUserRemindersOnAuth());
+      }
     } catch (e) {
       _logger.error('Failed to initialize notifications', e);
     }
@@ -1442,42 +1489,74 @@ class NotificationService {
     return false;
   }
 
-  // Request notification permissions
-  Future<bool> requestPermissions() async {
-    return await _requestPermissions();
+  // Request notification permissions (Android 13+ POST_NOTIFICATIONS + optional exact alarm)
+  Future<bool> requestPermissions({bool requestExactAlarms = false}) async {
+    return await _requestPermissions(requestExactAlarms: requestExactAlarms);
   }
 
-  Future<bool> _requestPermissions() async {
-    if (!kIsWeb) {
+  Future<bool> _requestPermissions({bool requestExactAlarms = false}) async {
+    if (kIsWeb) return true;
+    bool granted = false;
+    try {
+      final notifSettings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
+      final status = notifSettings.authorizationStatus;
+      if (status == AuthorizationStatus.authorized ||
+          status == AuthorizationStatus.provisional) {
+        granted = true;
+      }
+    } catch (e) {
+      _logger.warning('FCM requestPermission fallback: $e');
+    }
+
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
       try {
-        final notifSettings = await FirebaseMessaging.instance.requestPermission(
-          alert: true,
-          badge: true,
-          sound: true,
-          provisional: false,
-        );
-        final status = notifSettings.authorizationStatus;
-        if (status == AuthorizationStatus.authorized ||
-            status == AuthorizationStatus.provisional) {
-          return true;
+        final androidGranted =
+            await androidPlugin.requestNotificationsPermission();
+        if (androidGranted != null) {
+          granted = androidGranted;
+        } else {
+          final enabled = await androidPlugin.areNotificationsEnabled();
+          if (enabled != null) granted = enabled;
         }
       } catch (e) {
-        _logger.warning('FCM requestPermission fallback: $e');
+        _logger.warning('Android requestNotificationsPermission note: $e');
+      }
+      if (granted && requestExactAlarms) {
+        try {
+          final canExact = await androidPlugin.canScheduleExactNotifications();
+          if (canExact == false) {
+            await androidPlugin.requestExactAlarmsPermission();
+          }
+        } catch (e) {
+          _logger.warning('Android exact alarm permission note: $e');
+        }
       }
     }
-    final android = await _localNotifications
+
+    final iosPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
-    final ios = await _localNotifications
-        .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>()
-        ?.requestPermissions(
+            IOSFlutterLocalNotificationsPlugin>();
+    if (iosPlugin != null) {
+      try {
+        final iosGranted = await iosPlugin.requestPermissions(
           alert: true,
           badge: true,
           sound: true,
         );
-    final granted = (android == true || ios == true);
+        if (iosGranted == true) granted = true;
+      } catch (e) {
+        _logger.warning('iOS requestPermissions note: $e');
+      }
+    }
+
     if (!granted) {
       _logger.warning('Notification permissions not granted');
     }

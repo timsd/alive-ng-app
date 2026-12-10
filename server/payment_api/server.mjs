@@ -677,6 +677,13 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
         break;
       case '/api/auth/delete-account':
         await deleteAccountHandler({ req: reqAdapter, res: resAdapter, log, error });
+        // Immediately evict deleted user from in-memory JWT cache (no 60s ghost window)
+        if (reqHeaders['x-appwrite-user-id']) {
+          const deletedUid = reqHeaders['x-appwrite-user-id'];
+          for (const [k, v] of _jwtCache.entries()) {
+            if (v?.uid === deletedUid) _jwtCache.delete(k);
+          }
+        }
         break;
       case '/api/push':
         await sendPushHandler({ req: reqAdapter, res: resAdapter, log, error });

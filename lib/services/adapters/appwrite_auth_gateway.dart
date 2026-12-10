@@ -17,11 +17,15 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/auth_models.dart';
+import '../../providers/profile_setup_provider.dart';
 import '../appwrite_auth_service.dart';
 import '../appwrite_push_service.dart';
+import '../biometric_auth_service.dart';
 import '../notification_service.dart';
 import '../ports/auth_gateway.dart';
+import '../reminder_service.dart';
 import '../role_access_service.dart';
+import '../storage_service.dart';
 
 /// Concrete [AuthGateway] backed by Appwrite.
 ///
@@ -108,6 +112,24 @@ class AppwriteAuthGateway implements AuthGateway {
     }
   }
 
+  Future<void> _purgeStaleLocalSession() async {
+    _cachedUser = null;
+    RoleAccessService.instance.clearCache();
+    ProfileSetupCache.clear();
+    await _clearPersistedOfflineUser();
+    try {
+      await BiometricAuthService().disableBiometricAuth();
+    } catch (_) {}
+    try {
+      await StorageHelper.clearUserData();
+    } catch (_) {}
+    if (!kIsWeb) {
+      try {
+        await ReminderService().clearAllReminders();
+      } catch (_) {}
+    }
+  }
+
   /// Refreshes [_cachedUser] from the service and emits on the stream.
   Future<void> _refreshCachedUser() async {
     try {
@@ -116,7 +138,12 @@ class AppwriteAuthGateway implements AuthGateway {
         _cachedUser = _mapSdkUserToAppUser(sdkUser);
         unawaited(_persistOfflineUser(_cachedUser!));
       } else {
-        _cachedUser = null;
+        final hadPersisted = await _loadPersistedOfflineUser() != null;
+        if (_cachedUser != null || hadPersisted) {
+          await _purgeStaleLocalSession();
+        } else {
+          _cachedUser = null;
+        }
       }
     } catch (e) {
       debugPrint('AppwriteAuthGateway: failed to refresh cached user: $e');
@@ -148,7 +175,15 @@ class AppwriteAuthGateway implements AuthGateway {
         _cachedUser = _mapSdkUserToAppUser(sdkUser);
         unawaited(_persistOfflineUser(_cachedUser!));
       } else {
-        _cachedUser = null;
+        if (previous != null) {
+          // Account was deleted or revoked in another app/device: wipe local
+          // session, biometrics, and offline cache immediately so next use
+          // starts completely clean.
+          await _purgeStaleLocalSession();
+        } else {
+          await _clearPersistedOfflineUser();
+          _cachedUser = null;
+        }
       }
     } catch (_) {
       // Offline fallback

@@ -457,8 +457,20 @@ class AppwriteAuthService {
   /// function verifies that the target matches the caller, and removes the
   /// user row server-side using its `users.write` scoped key.
   Future<void> deleteAuthAccount() async {
-    final user = _sharedCurrentUser;
-    if (user == null) return;
+    var user = _sharedCurrentUser;
+    if (user == null) {
+      try {
+        user = await _account.get().timeout(const Duration(seconds: 10));
+        _sharedCurrentUser = user;
+      } catch (_) {}
+    }
+    if (user == null) {
+      throw AppwriteException(
+        'Your session has expired. Please sign in again to delete your account.',
+        401,
+        'user_unauthorized',
+      );
+    }
 
     final resp = await AlwaysOnApiClient.instance.post(
       path: '/api/auth/delete-account',
@@ -467,7 +479,7 @@ class AppwriteAuthService {
         'user_id': user.$id,
         'email': user.email,
       },
-      timeout: const Duration(seconds: 20),
+      timeout: const Duration(seconds: 25),
     );
 
     if (!resp.isOk) {
@@ -477,6 +489,7 @@ class AppwriteAuthService {
         'delete_account_failed',
       );
     }
+    _sharedCurrentUser = null;
     AlwaysOnApiClient.instance.clearAuthCache();
     // Clear cached sign-in hint so a deleted account's email is not retained on /auth.
     try {

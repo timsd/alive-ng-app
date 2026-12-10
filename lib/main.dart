@@ -243,9 +243,11 @@ class _AliveAppState extends ConsumerState<AliveApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Whenever the user switches back into the app, check for Play Store updates
-      // and ensure mobile push registration succeeded (retries if offline/permission changed).
+      // Whenever the user switches back into the app, check for Play Store updates,
+      // verify the backend session is still valid (auto sign-out if deleted in
+      // another ALIVE app), and ensure mobile push registration succeeded.
       InAppUpdateService.checkForUpdates();
+      unawaited(ref.read(authGatewayProvider).getCurrentUser());
       if (!kIsWeb) {
         unawaited(NotificationService.instance.ensurePushRegistered());
       }

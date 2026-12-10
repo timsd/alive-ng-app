@@ -1,12 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/app_models.dart';
 import '../models/auth_models.dart';
+import '../providers/profile_setup_provider.dart';
 import '../utils/app_exception.dart';
 import '../utils/logger.dart';
 import 'appwrite_auth_service.dart';
 import 'appwrite_profile_service.dart';
+import 'appwrite_push_service.dart';
+import 'biometric_auth_service.dart';
 import 'email_service.dart';
+import 'reminder_service.dart';
 
 export '../models/auth_models.dart' show AppUser;
 
@@ -362,56 +368,45 @@ class AuthService {
     }
   }
 
-  /// Permanently deletes the signed-in member's profile data.
-  ///
-  /// A confirmation email is dispatched to the member *before* the profile is
-  /// removed (the address lives on the profile). Email delivery is best-effort:
-  /// a mail failure must never block the deletion the user explicitly asked for.
+  /// Permanently deletes the signed-in member's backend Auth account, sessions,
+  /// and profile data across all connected ALIVE apps, then wipes local state.
   Future<void> deleteAccount() async {
-    final user = currentUser;
-    if (user == null) return;
-
-    UserProfile? profile;
-    try {
-      profile = await getCurrentUserProfile();
-    } catch (e) {
-      _logger.warning('Could not load profile before account deletion: $e');
-    }
-
-    final recipientEmail = profile?.email ?? user.email;
-    final recipientName = profile?.fullName ?? user.displayName ?? '';
-
-    if (recipientEmail.trim().isNotEmpty) {
+    // 1. Clean up device push targets & privileged topic subscriptions BEFORE
+    //    destroying the backend session so Appwrite accepts the unsubscribe calls.
+    if (!kIsWeb) {
       try {
-        await _emailService.sendAccountDeletionEmail(
-          toEmail: recipientEmail.trim(),
-          toName: recipientName,
-        );
-        _logger.info('Account deletion email sent to $recipientEmail');
-      } catch (e) {
-        _logger.warning('Account deletion email failed for $recipientEmail: $e');
-      }
+        await Future.wait([
+          AppwritePushService.instance.unsubscribeCurrentTarget('admins'),
+          AppwritePushService.instance.unsubscribeCurrentTarget('approvals'),
+          AppwritePushService.instance.unsubscribeCurrentTarget('all_users'),
+        ]).timeout(const Duration(seconds: 4));
+      } catch (_) {}
+      try {
+        await AppwritePushService.instance
+            .deleteCurrentTarget()
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
+      AppwritePushService.instance.closeNativeAppwritePushFallback();
     }
 
-    await _profileService.deleteUserProfile(user.uid);
+    // 2. Delete the backend Appwrite Auth account + revoke all sessions + purge
+    //    DB collections + cascade to ALIVE Meet / Disciple Path + send the single
+    //    confirmation email. Propagate errors so the UI never fakes success.
+    await _appwriteAuth.deleteAuthAccount();
+    _logger.info('Backend auth account & data permanently deleted.');
 
-    // Remove the Appwrite auth account so a stale session / lingering user row
-    // can never make the "deleted" account reappear. Propagate failures (other
-    // than 404 already-deleted) so the UI does not falsely report success.
+    // 3. Clear biometrics, profile setup cache, local reminders & sign out locally.
+    ProfileSetupCache.clear();
     try {
-      await _appwriteAuth.deleteAuthAccount();
-      _logger.info('Auth account removed for ${user.uid}');
+      await BiometricAuthService().disableBiometricAuth();
     } catch (e) {
-      final msg = e.toString().toLowerCase();
-      if (!msg.contains('404') && !msg.contains('not found')) {
-        _logger.error('Auth account removal failed for ${user.uid}: $e');
-        rethrow;
-      }
+      _logger.warning('Biometric cleanup note: $e');
     }
-
-    // Best-effort local/session cleanup: once the auth account is deleted on
-    // the server, deleteSession('current') returns 401 and must not turn a
-    // successful deletion into a false error toast.
+    if (!kIsWeb) {
+      try {
+        await ReminderService().clearAllReminders();
+      } catch (_) {}
+    }
     try {
       await signOut();
     } catch (e) {

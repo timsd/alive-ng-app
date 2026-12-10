@@ -157,14 +157,45 @@ class ReminderService {
 
   Future<void> initialize() async {
     if (_isInitialized) return;
-    NotificationService.configureLocalTimeZone();
+    await NotificationService.configureLocalTimeZoneAsync();
     await NotificationService.instance.initialize();
     _isInitialized = true;
   }
 
-  Future<bool> requestPermission() async {
+  Future<bool> requestPermission({bool requestExactAlarms = false}) async {
     await initialize();
-    return NotificationService.instance.requestPermissions();
+    return NotificationService.instance.requestPermissions(
+      requestExactAlarms: requestExactAlarms,
+    );
+  }
+
+  /// Resolves the most reliable Android alarm mode: uses `exactAllowWhileIdle`
+  /// whenever exact alarms are permitted on Android 12–16, gracefully falling
+  /// back to `inexactAllowWhileIdle` so scheduling never crashes.
+  Future<AndroidScheduleMode> _resolveAndroidScheduleMode() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return AndroidScheduleMode.inexactAllowWhileIdle;
+    }
+    try {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final canExact = await androidPlugin?.canScheduleExactNotifications();
+      if (canExact == true) {
+        return AndroidScheduleMode.exactAllowWhileIdle;
+      }
+    } catch (_) {}
+    return AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
+  /// Deterministic FNV-1a 32-bit hash (unlike Dart's `String.hashCode`, which
+  /// is randomized per process restart and creates duplicate OS alarms).
+  static int _stableHash32(String input) {
+    int hash = 0x811c9dc5;
+    for (final unit in input.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7FFFFFFF;
+    }
+    return hash == 0 ? 1 : hash;
   }
 
   Future<bool> scheduleReminder(ReminderConfig config) async {
@@ -178,7 +209,7 @@ class ReminderService {
     await clearReminder(config.type.value);
 
     try {
-      NotificationService.configureLocalTimeZone();
+      await NotificationService.configureLocalTimeZoneAsync();
       final now = tz.TZDateTime.now(tz.local);
       var scheduledDate = tz.TZDateTime(
         tz.local,
@@ -319,29 +350,46 @@ class ReminderService {
       'route': _getRouteForType(config.type),
     });
 
-    try {
-      await _plugin.zonedSchedule(
+    final scheduleMode = await _resolveAndroidScheduleMode();
+
+    Future<void> runSchedule({
+      required bool includeLargeIcon,
+      required AndroidScheduleMode mode,
+    }) {
+      return _plugin.zonedSchedule(
         id: notificationIdFor(config.type),
         title: config.title,
         body: config.body,
         scheduledDate: scheduledDate,
-        notificationDetails: buildDetails(includeLargeIcon: true),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: buildDetails(includeLargeIcon: includeLargeIcon),
+        androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
         payload: payload,
       );
+    }
+
+    try {
+      await runSchedule(includeLargeIcon: true, mode: scheduleMode);
     } on PlatformException catch (e) {
-      if (e.code == 'invalid_large_icon') {
-        await _plugin.zonedSchedule(
-          id: notificationIdFor(config.type),
-          title: config.title,
-          body: config.body,
-          scheduledDate: scheduledDate,
-          notificationDetails: buildDetails(includeLargeIcon: false),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.time,
-          payload: payload,
-        );
+      if (e.code == 'exact_alarms_not_permitted' &&
+          scheduleMode == AndroidScheduleMode.exactAllowWhileIdle) {
+        try {
+          await runSchedule(
+            includeLargeIcon: true,
+            mode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+        } on PlatformException catch (e2) {
+          if (e2.code == 'invalid_large_icon') {
+            await runSchedule(
+              includeLargeIcon: false,
+              mode: AndroidScheduleMode.inexactAllowWhileIdle,
+            );
+          } else {
+            rethrow;
+          }
+        }
+      } else if (e.code == 'invalid_large_icon') {
+        await runSchedule(includeLargeIcon: false, mode: scheduleMode);
       } else {
         rethrow;
       }
@@ -587,7 +635,7 @@ class ReminderService {
           itemTitle: cleanTitle,
           locSuffix: locSuffix,
         );
-        final notifId = ('prog_rem_${kind}_${id}_$stage').hashCode & 0x7FFFFFFF;
+        final notifId = _stableHash32('prog_rem_${kind}_${id}_$stage');
         triggers.add(
           ProgramReminderTrigger(
             itemId: id,
@@ -724,31 +772,36 @@ class ReminderService {
 
       // Cap to 45 upcoming reminders to respect Android/iOS OS alarm limits
       final capped = triggers.take(45).toList();
+      final scheduleMode = await _resolveAndroidScheduleMode();
       int scheduled = 0;
 
       for (final trigger in capped) {
         final tzFire = tz.TZDateTime.from(trigger.fireAt, tz.local);
         if (!tzFire.isAfter(tz.TZDateTime.now(tz.local))) continue;
 
-        final androidDetails = _buildAndroidDetails(
-          channelId: soundEnabled
-              ? 'event_program_reminders'
-              : 'event_program_reminders_silent',
-          channelName: 'Event & Program Reminders',
-          channelDescription:
-              'Automatic 1-week, 1-day, and commencement reminders for ALIVE Nigeria events and programs',
-          importance: Importance.high,
-          priority: Priority.high,
-          showWhen: true,
-          autoCancel: true,
-          playSound: soundEnabled,
-          enableVibration: true,
-        );
-        final iosDetails = DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: true,
-          presentSound: soundEnabled,
-        );
+        NotificationDetails buildProgDetails({required bool includeLargeIcon}) {
+          final androidDetails = _buildAndroidDetails(
+            channelId: soundEnabled
+                ? 'event_program_reminders'
+                : 'event_program_reminders_silent',
+            channelName: 'Event & Program Reminders',
+            channelDescription:
+                'Automatic 1-week, 1-day, and commencement reminders for ALIVE Nigeria events and programs',
+            importance: Importance.high,
+            priority: Priority.high,
+            showWhen: true,
+            autoCancel: true,
+            playSound: soundEnabled,
+            enableVibration: true,
+            includeLargeIcon: includeLargeIcon,
+          );
+          final iosDetails = DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: soundEnabled,
+          );
+          return NotificationDetails(android: androidDetails, iOS: iosDetails);
+        }
         final payload = jsonEncode({
           'type': 'program_reminder',
           'kind': trigger.kind,
@@ -763,12 +816,37 @@ class ReminderService {
             title: trigger.title,
             body: trigger.body,
             scheduledDate: tzFire,
-            notificationDetails:
-                NotificationDetails(android: androidDetails, iOS: iosDetails),
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            notificationDetails: buildProgDetails(includeLargeIcon: true),
+            androidScheduleMode: scheduleMode,
             payload: payload,
           );
           scheduled++;
+        } on PlatformException catch (e) {
+          if (e.code == 'exact_alarms_not_permitted' ||
+              e.code == 'invalid_large_icon') {
+            try {
+              await _plugin.zonedSchedule(
+                id: trigger.notificationId,
+                title: trigger.title,
+                body: trigger.body,
+                scheduledDate: tzFire,
+                notificationDetails: buildProgDetails(
+                  includeLargeIcon: e.code != 'invalid_large_icon',
+                ),
+                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+                payload: payload,
+              );
+              scheduled++;
+            } catch (e2) {
+              _logger.warning(
+                'Could not schedule ${trigger.stage} reminder for ${trigger.itemId}: $e2',
+              );
+            }
+          } else {
+            _logger.warning(
+              'Could not schedule ${trigger.stage} reminder for ${trigger.itemId}: $e',
+            );
+          }
         } catch (e) {
           _logger.warning(
             'Could not schedule ${trigger.stage} reminder for ${trigger.itemId}: $e',
