@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/modern_dropdown.dart';
 import '../../services/file_picker_facade.dart';
 import '../../services/pdf_extractor_service.dart';
+import '../../services/pdf_ai_service.dart';
 import '../../services/appwrite_storage_service.dart';
 import '../../services/kids_content_service.dart';
 import '../../models/kids_missions.dart';
@@ -180,18 +181,35 @@ class _AdminKidsMissionsScreenState extends State<AdminKidsMissionsScreen>
 
       if (result != null && result.files.single.bytes != null) {
         setState(() => _isExtracting = true);
+        final fileBytes = result.files.single.bytes!;
+        final fileName = result.files.single.name;
 
-        final text = await _pdfExtractor.extractTextFromBytes(
-          result.files.single.bytes!,
-          result.files.single.name,
+        String localText = '';
+        try {
+          localText = await _pdfExtractor.extractTextFromBytes(
+            fileBytes,
+            fileName,
+          );
+        } catch (_) {}
+
+        final aiResult = await PdfAiService.instance.enhanceDocument(
+          contentType: 'kids_mission',
+          rawText: localText,
+          pdfBytes: fileBytes,
+          fileName: fileName,
+          existingTitle: _titleController.text.trim(),
         );
 
+        final finalBody = (aiResult != null && aiResult.formattedBody.isNotEmpty)
+            ? aiResult.formattedBody
+            : localText;
+
         if (!mounted) return;
-        if (text.trim().isEmpty) {
+        if (finalBody.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: const Text(
-                'No selectable text found in this document. If it is a scanned PDF, please run OCR or enter instructions manually.',
+                'No selectable text found in this document. Please check file size or enter instructions manually.',
               ),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
@@ -200,12 +218,21 @@ class _AdminKidsMissionsScreenState extends State<AdminKidsMissionsScreen>
         }
 
         setState(() {
-          _instructionsController.text = text;
+          _instructionsController.text = finalBody;
+          if (aiResult != null &&
+              _titleController.text.trim().isEmpty &&
+              aiResult.title.isNotEmpty) {
+            _titleController.text = aiResult.title;
+          }
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Document successfully extracted!'),
+          SnackBar(
+              content: Text(
+                aiResult != null
+                    ? 'Mission guide extracted & enhanced with Gemini AI!'
+                    : 'Document successfully extracted!',
+              ),
               backgroundColor: Colors.green),
         );
       }

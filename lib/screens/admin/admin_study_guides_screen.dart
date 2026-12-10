@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/modern_dropdown.dart';
 import '../../services/file_picker_facade.dart';
 import '../../services/pdf_extractor_service.dart';
+import '../../services/pdf_ai_service.dart';
 import '../../services/appwrite_storage_service.dart';
 import '../../services/appwrite_study_service.dart';
 import '../../models/app_models.dart';
@@ -150,18 +151,37 @@ class _AdminStudyGuidesScreenState extends State<AdminStudyGuidesScreen>
 
       if (result != null && result.files.single.bytes != null) {
         setState(() => _isExtracting = true);
+        final fileBytes = result.files.single.bytes!;
+        final fileName = result.files.single.name;
 
-        final text = await _pdfExtractor.extractTextFromBytes(
-          result.files.single.bytes!,
-          result.files.single.name,
+        String localText = '';
+        try {
+          localText = await _pdfExtractor.extractTextFromBytes(
+            fileBytes,
+            fileName,
+          );
+        } catch (_) {
+          // Scanned PDFs will fall through to Gemini PDF AI extraction.
+        }
+
+        final aiResult = await PdfAiService.instance.enhanceDocument(
+          contentType: 'study_guide',
+          rawText: localText,
+          pdfBytes: fileBytes,
+          fileName: fileName,
+          existingTitle: _titleController.text.trim(),
         );
 
+        final finalBody = (aiResult != null && aiResult.formattedBody.isNotEmpty)
+            ? aiResult.formattedBody
+            : localText;
+
         if (!mounted) return;
-        if (text.trim().isEmpty) {
+        if (finalBody.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: const Text(
-                'No selectable text found in this document. If it is a scanned PDF, please run OCR or enter curriculum content manually.',
+                'No selectable text found in this document. Please check file size or enter curriculum content manually.',
               ),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
@@ -170,12 +190,30 @@ class _AdminStudyGuidesScreenState extends State<AdminStudyGuidesScreen>
         }
 
         setState(() {
-          _lessonContentController.text = text;
+          _lessonContentController.text = finalBody;
+          if (aiResult != null) {
+            if (_titleController.text.trim().isEmpty &&
+                aiResult.title.isNotEmpty) {
+              _titleController.text = aiResult.title;
+            }
+            if (_descriptionController.text.trim().isEmpty &&
+                aiResult.description.isNotEmpty) {
+              _descriptionController.text = aiResult.description;
+            }
+            if (_keyVersesController.text.trim().isEmpty &&
+                aiResult.keyVerses.isNotEmpty) {
+              _keyVersesController.text = aiResult.keyVerses;
+            }
+          }
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: const Text('Curriculum successfully extracted!'),
+              content: Text(
+                aiResult != null
+                    ? 'Curriculum extracted & enhanced with Gemini AI!'
+                    : 'Curriculum successfully extracted!',
+              ),
               backgroundColor: Theme.of(context).colorScheme.tertiary),
         );
       }

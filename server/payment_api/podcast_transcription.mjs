@@ -242,7 +242,7 @@ export function isAllowedAudioUrl(rawUrl, extraAllowedHost = '') {
   }
 }
 
-async function authorizeMediaAdmin(callerUserId, endpoint, projectId, databaseId, apiKey) {
+export async function authorizeMediaAdmin(callerUserId, endpoint, projectId, databaseId, apiKey) {
   if (!callerUserId) {
     return { ok: false, status: 401, error: 'Authentication required. Please sign in again.' };
   }

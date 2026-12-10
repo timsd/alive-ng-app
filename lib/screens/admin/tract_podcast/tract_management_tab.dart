@@ -9,6 +9,7 @@ import '../../../utils/responsive_utils.dart';
 import '../../../services/appwrite_admin_content_service.dart';
 import '../../../services/appwrite_storage_compat_service.dart';
 import '../../../services/pdf_extractor_service.dart';
+import '../../../services/pdf_ai_service.dart';
 import '../../../services/interactive_lessons_service.dart';
 import 'tract_podcast_shared.dart';
 
@@ -934,6 +935,7 @@ class _TractFormDialogState extends State<_TractFormDialog> {
 
       ExtractedTractArticle? extracted;
       String? extractError;
+      bool usedAi = false;
       try {
         extracted = await PdfExtractorService().extractAndFormatArticle(
           bytes,
@@ -945,6 +947,21 @@ class _TractFormDialogState extends State<_TractFormDialog> {
       } catch (e) {
         extractError = ErrorHandler.getUserFriendlyMessage(e);
         debugPrint('Auto-extract preview failed: $e');
+      }
+
+      // Enhance via Gemini AI on Always-On Core API (also handles scanned PDFs)
+      final aiRes = await PdfAiService.instance.enhanceTractArticle(
+        bytes: bytes,
+        fileName: fileName,
+        localArticle: extracted,
+        fallbackTitle: _titleController.text.trim().isNotEmpty
+            ? _titleController.text.trim()
+            : null,
+      );
+      if (aiRes.usedAi && aiRes.article != null) {
+        extracted = aiRes.article;
+        usedAi = true;
+        extractError = null;
       }
 
       final detectedPages =
@@ -995,9 +1012,10 @@ class _TractFormDialogState extends State<_TractFormDialog> {
 
       if (extracted != null && extracted.interactiveSections.isNotEmpty && mounted) {
         final warnCount = extracted.reviewNotes.length;
+        final aiTag = usedAi ? ' · Gemini AI enhanced' : '';
         final msg = warnCount == 0
-            ? 'Extracted ${extracted.interactiveSections.length} interactive study sections from $fileName.'
-            : 'Extracted ${extracted.interactiveSections.length} sections with $warnCount lint warning(s): ${extracted.reviewNotes.first}';
+            ? 'Extracted ${extracted.interactiveSections.length} interactive study sections from $fileName$aiTag.'
+            : 'Extracted ${extracted.interactiveSections.length} sections$aiTag with $warnCount lint warning(s): ${extracted.reviewNotes.first}';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(msg),

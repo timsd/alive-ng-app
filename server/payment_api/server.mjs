@@ -60,6 +60,7 @@ import {
   handleSendVerification,
 } from './auth_mail.mjs';
 import { handlePodcastTranscribeRequest } from './podcast_transcription.mjs';
+import { handleAdminPdfEnhanceRequest } from './admin_pdf_ai.mjs';
 
 const PORT = Number(process.env.PORT || 4040);
 const APPWRITE_ENDPOINT = (
@@ -187,6 +188,7 @@ const ROUTES = [
   '/api/email',
   '/api/translate',
   '/api/podcasts/transcribe',
+  '/api/admin/extract-format-pdf',
   '/downloads/alive-ng-app.apk',
   '/api/app/latest-apk',
 ];
@@ -613,7 +615,10 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
   const error = (msg) => console.error(`[alive-api] ERROR: ${msg}`);
 
   try {
-    const rawBody = await readBody(nodeReq);
+    const bodyLimit = pathname === '/api/admin/extract-format-pdf'
+      ? 12 * 1024 * 1024
+      : 1024 * 1024;
+    const rawBody = await readBody(nodeReq, bodyLimit);
     const reqHeaders = { ...nodeReq.headers };
 
     // Verify caller JWT (never trust client-supplied x-appwrite-user-id or x-appwrite-trigger headers)
@@ -713,6 +718,13 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
           break;
         }
         await handlePodcastTranscribeRequest({ req: reqAdapter, res: resAdapter, log, error });
+        break;
+      case '/api/admin/extract-format-pdf':
+        if (nodeReq.method !== 'POST') {
+          resAdapter.json({ error: 'Method not allowed' }, 405);
+          break;
+        }
+        await handleAdminPdfEnhanceRequest({ req: reqAdapter, res: resAdapter, log, error });
         break;
       case '/':
       case '/api/paystack':

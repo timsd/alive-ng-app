@@ -212,7 +212,7 @@ class DailyVerseWidgetProvider : AppWidgetProvider() {
                 val statsText = if (streak > 0 || points > 0) {
                     "🔥 $streak  ⚡ $points"
                 } else {
-                    "ALIVE"
+                    ""
                 }
                 views.setTextViewText(R.id.widget_stats, statsText)
 
