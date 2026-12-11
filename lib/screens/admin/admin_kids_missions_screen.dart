@@ -230,7 +230,7 @@ class _AdminKidsMissionsScreenState extends State<AdminKidsMissionsScreen>
           SnackBar(
               content: Text(
                 aiResult != null
-                    ? 'Mission guide extracted & enhanced with Gemini AI!'
+                    ? 'Mission guide extracted & IDP formatted!'
                     : 'Document successfully extracted!',
               ),
               backgroundColor: Colors.green),

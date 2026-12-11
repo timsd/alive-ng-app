@@ -3,7 +3,7 @@
  *
  * Accepts locally extracted PDF/TXT text OR raw PDF bytes (base64) for scanned
  * PDFs, verifies Admin / Media Leader permissions via Appwrite, and uses
- * Google AI Studio (`gemini-3.5-flash-lite` + `gemini-flash-lite-latest` backup)
+ * AI extraction backend (`gemini-3.5-flash-lite` + `gemini-flash-lite-latest` backup)
  * to produce clean structured Markdown, Scripture references, and interactive
  * study sections matching `PdfExtractorService` templates.
  */

@@ -214,7 +214,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       // Save updated profile to database via AppwriteProfileService
       final profileService = ref.read(appwriteProfileServiceProvider);
       final profileData = profileService.userProfileToAppwriteData(updatedProfile);
-      profileData['date_of_birth'] = _dateOfBirth?.toUtc().toIso8601String();
+      // Store birthday at UTC noon so timezone offsets (e.g. WAT UTC+1) never shift the day by -1.
+      profileData['date_of_birth'] = _dateOfBirth != null
+          ? DateTime.utc(
+              _dateOfBirth!.year,
+              _dateOfBirth!.month,
+              _dateOfBirth!.day,
+              12,
+            ).toIso8601String()
+          : null;
       await profileService.updateUserProfile(
         userId: updatedProfile.id,
         fullName: updatedProfile.fullName,
@@ -560,7 +568,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               );
               if (picked != null) {
                 setState(() {
-                  _dateOfBirth = picked;
+                  _dateOfBirth = DateTime(picked.year, picked.month, picked.day);
                   _hasChanges = true;
                 });
               }

@@ -1012,7 +1012,7 @@ class _TractFormDialogState extends State<_TractFormDialog> {
 
       if (extracted != null && extracted.interactiveSections.isNotEmpty && mounted) {
         final warnCount = extracted.reviewNotes.length;
-        final aiTag = usedAi ? ' · Gemini AI enhanced' : '';
+        final aiTag = usedAi ? ' · IDP enhanced' : '';
         final msg = warnCount == 0
             ? 'Extracted ${extracted.interactiveSections.length} interactive study sections from $fileName$aiTag.'
             : 'Extracted ${extracted.interactiveSections.length} sections$aiTag with $warnCount lint warning(s): ${extracted.reviewNotes.first}';

@@ -388,9 +388,9 @@ async function main() {
               language: 'en-US',
               text:
                 `What's New in v${versionName}:\n` +
-                `• Sign-In Memory: Clearly reminds you whether you signed in with Google or Email & Password on the login screen and under Profile → Account & Security.\n` +
-                `• Android 15 & Stability: Full page-size alignment, cleaner background push handling, avatar upload polish, and broader email address support.\n` +
-                `• Account & Payments: Hardened account deletion verification and NGN/USD payment consistency.`,
+                `• 3-in-1 Home Widget: Widget with Daily Verse, Digital Clock & Date side stub.\n` +
+                `• Sign-In & Security: Shows your last sign-in method (Google or Email & Password)\n` +
+                `• Study Tools & Stability: Smart hybrid PDF extraction, NGN/USD payment consistency.`,
             },
           ],
         },

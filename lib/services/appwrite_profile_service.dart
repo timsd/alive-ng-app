@@ -617,7 +617,7 @@ class AppwriteProfileService {
       isEmailVerified: _boolValue(data, 'is_email_verified') ?? isEmailVerified,
       isAnonymous: _boolValue(data, 'is_anonymous') ?? isAnonymous,
       provider: _stringValue(data, 'provider') ?? 'appwrite',
-      dateOfBirth: _dateValue(data, 'date_of_birth'),
+      dateOfBirth: _calendarDateValue(data, 'date_of_birth'),
       phoneNumber: _stringValue(data, 'phone_number'),
       address: _stringValue(data, 'address'),
       bio: _stringValue(data, 'bio') ??
@@ -883,5 +883,16 @@ class AppwriteProfileService {
   DateTime? _dateValue(Map<String, dynamic> data, String key) {
     final value = data[key];
     return value is String ? DateTime.tryParse(value) : null;
+  }
+
+  /// Parses date-only calendar fields (like `date_of_birth`) in local time so
+  /// UTC midnight shifts (e.g. `2000-05-19T23:00:00Z` in UTC+1) restore the exact day.
+  DateTime? _calendarDateValue(Map<String, dynamic> data, String key) {
+    final raw = data[key];
+    if (raw is! String) return null;
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    final local = parsed.isUtc ? parsed.toLocal() : parsed;
+    return DateTime(local.year, local.month, local.day);
   }
 }

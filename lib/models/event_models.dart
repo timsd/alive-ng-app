@@ -43,7 +43,9 @@ class Event {
 
   static DateTime? _tryParseDate(dynamic value) {
     if (value == null) return null;
-    return DateTime.tryParse(value.toString());
+    final parsed = DateTime.tryParse(value.toString());
+    if (parsed == null) return null;
+    return parsed.isUtc ? parsed.toLocal() : parsed;
   }
 
   /// Sort key used by the service layer (newest first).
@@ -102,7 +104,9 @@ class Announcement {
 
   static DateTime? _tryParseDate(dynamic value) {
     if (value == null) return null;
-    return DateTime.tryParse(value.toString());
+    final parsed = DateTime.tryParse(value.toString());
+    if (parsed == null) return null;
+    return parsed.isUtc ? parsed.toLocal() : parsed;
   }
 
   /// Sort key used by the service layer (newest first).

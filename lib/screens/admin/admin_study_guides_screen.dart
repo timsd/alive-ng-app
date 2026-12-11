@@ -211,7 +211,7 @@ class _AdminStudyGuidesScreenState extends State<AdminStudyGuidesScreen>
           SnackBar(
               content: Text(
                 aiResult != null
-                    ? 'Curriculum extracted & enhanced with Gemini AI!'
+                    ? 'Curriculum extracted & IDP formatted!'
                     : 'Curriculum successfully extracted!',
               ),
               backgroundColor: Theme.of(context).colorScheme.tertiary),

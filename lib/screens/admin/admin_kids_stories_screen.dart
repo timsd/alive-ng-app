@@ -221,7 +221,7 @@ class _AdminKidsStoriesScreenState extends State<AdminKidsStoriesScreen>
           SnackBar(
               content: Text(
                 aiResult != null
-                    ? 'Story extracted & enhanced with Gemini AI!'
+                    ? 'Story extracted & IDP formatted!'
                     : 'Document successfully extracted!',
               ),
               backgroundColor: Theme.of(context).colorScheme.tertiary),

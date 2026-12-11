@@ -1,5 +1,13 @@
 // User and Profile Models
 class UserProfile {
+  static DateTime? _parseCalendarDate(dynamic raw) {
+    if (raw is! String) return null;
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    final local = parsed.isUtc ? parsed.toLocal() : parsed;
+    return DateTime(local.year, local.month, local.day);
+  }
+
   final String id;
   final String? email;
   final String? fullName;
@@ -142,9 +150,7 @@ class UserProfile {
       isEmailVerified: json['is_email_verified'] as bool?,
       isAnonymous: json['is_anonymous'] as bool?,
       provider: json['provider'] as String?,
-      dateOfBirth: json['date_of_birth'] != null
-          ? DateTime.parse(json['date_of_birth'] as String)
-          : null,
+      dateOfBirth: _parseCalendarDate(json['date_of_birth']),
       phoneNumber: json['phone_number'] as String?,
       address: json['address'] as String?,
       bio: json['bio'] as String?,
@@ -215,7 +221,14 @@ class UserProfile {
       'full_name': fullName,
       'avatar_url': avatarUrl,
       'photo_url': photoUrl ?? avatarUrl,
-      'date_of_birth': dateOfBirth?.toIso8601String(),
+      'date_of_birth': dateOfBirth != null
+          ? DateTime.utc(
+              dateOfBirth!.year,
+              dateOfBirth!.month,
+              dateOfBirth!.day,
+              12,
+            ).toIso8601String()
+          : null,
       'phone_number': phoneNumber,
       'address': address,
       'bio': bio,
