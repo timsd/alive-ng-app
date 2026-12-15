@@ -39,12 +39,18 @@ class MonthlyReminderOptOut {
 class MonthlyReminderConfig {
   final bool enabled;
   final int dayOfMonth;
+  final int secondDayOfMonth;
+  final bool endOfMonthEnabled;
+  final int endOfMonthDaysBefore;
   final int hourWat;
   final bool userToggleEnabled;
 
   const MonthlyReminderConfig({
     this.enabled = true,
     this.dayOfMonth = 1,
+    this.secondDayOfMonth = 10,
+    this.endOfMonthEnabled = true,
+    this.endOfMonthDaysBefore = 1,
     this.hourWat = 9,
     this.userToggleEnabled = false,
   });
@@ -52,12 +58,19 @@ class MonthlyReminderConfig {
   MonthlyReminderConfig copyWith({
     bool? enabled,
     int? dayOfMonth,
+    int? secondDayOfMonth,
+    bool? endOfMonthEnabled,
+    int? endOfMonthDaysBefore,
     int? hourWat,
     bool? userToggleEnabled,
   }) {
     return MonthlyReminderConfig(
       enabled: enabled ?? this.enabled,
-      dayOfMonth: (dayOfMonth ?? this.dayOfMonth).clamp(1, 31),
+      dayOfMonth: (dayOfMonth ?? this.dayOfMonth).clamp(1, 28),
+      secondDayOfMonth: (secondDayOfMonth ?? this.secondDayOfMonth).clamp(0, 28),
+      endOfMonthEnabled: endOfMonthEnabled ?? this.endOfMonthEnabled,
+      endOfMonthDaysBefore:
+          (endOfMonthDaysBefore ?? this.endOfMonthDaysBefore).clamp(0, 7),
       hourWat: (hourWat ?? this.hourWat).clamp(0, 23),
       userToggleEnabled: userToggleEnabled ?? this.userToggleEnabled,
     );
@@ -73,13 +86,26 @@ class MonthlyReminderConfig {
       final parsedDay = rawDay is num
           ? rawDay.toInt()
           : int.tryParse(rawDay?.toString() ?? '') ?? 1;
+      final rawSecondDay = data['second_day_of_month'];
+      final parsedSecondDay = rawSecondDay is num
+          ? rawSecondDay.toInt()
+          : int.tryParse(rawSecondDay?.toString() ?? '') ?? 10;
+      final rawBefore = data['end_of_month_days_before'];
+      final parsedBefore = rawBefore is num
+          ? rawBefore.toInt()
+          : int.tryParse(rawBefore?.toString() ?? '') ?? 1;
       final rawHour = data['hour_wat'];
       final parsedHour = rawHour is num
           ? rawHour.toInt()
           : int.tryParse(rawHour?.toString() ?? '') ?? 9;
       return MonthlyReminderConfig(
         enabled: data['enabled'] is bool ? data['enabled'] as bool : true,
-        dayOfMonth: parsedDay.clamp(1, 31),
+        dayOfMonth: parsedDay.clamp(1, 28),
+        secondDayOfMonth: parsedSecondDay.clamp(0, 28),
+        endOfMonthEnabled: data['end_of_month_enabled'] is bool
+            ? data['end_of_month_enabled'] as bool
+            : true,
+        endOfMonthDaysBefore: parsedBefore.clamp(0, 7),
         hourWat: parsedHour.clamp(0, 23),
         userToggleEnabled: data['user_toggle_enabled'] == true,
       );
@@ -91,7 +117,10 @@ class MonthlyReminderConfig {
 
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
-        'day_of_month': dayOfMonth.clamp(1, 31),
+        'day_of_month': dayOfMonth.clamp(1, 28),
+        'second_day_of_month': secondDayOfMonth.clamp(0, 28),
+        'end_of_month_enabled': endOfMonthEnabled,
+        'end_of_month_days_before': endOfMonthDaysBefore.clamp(0, 7),
         'hour_wat': hourWat.clamp(0, 23),
         'user_toggle_enabled': userToggleEnabled,
       };

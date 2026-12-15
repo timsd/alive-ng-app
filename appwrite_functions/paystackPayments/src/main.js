@@ -890,19 +890,12 @@ export default async ({ req, res, log, error }) => {
             : (paystackConfig.testPublicKey || publicKey);
         }
 
-        // 2. If Paystack rejects direct USD plan creation, fallback to NGN conversion
+        // 2. If Paystack rejects direct USD plan creation, fallback to authoritative server NGN conversion
         if (!planCode) {
           log('Paystack direct USD plan creation not available. Falling back to NGN conversion for recurring plan.');
-          const clientRate = Number(
-            body?.metadata?.exchange_rate_usd_ngn ?? body?.metadata?.exchange_rate,
-          );
-          let exchangeRate = clientRate;
-          let rateSource = 'client';
-          if (!isValidRate(exchangeRate)) {
-            const resolved = await getConfiguredUsdToNgnRate(log);
-            exchangeRate = resolved.rate;
-            rateSource = resolved.source;
-          }
+          const resolved = await getConfiguredUsdToNgnRate(log);
+          const exchangeRate = resolved.rate;
+          const rateSource = resolved.source;
           const usdAmount = planAmountMinor / 100;
           planAmountMinor = Math.round(usdAmount * exchangeRate * 100);
           planCurrency = 'NGN';
@@ -1083,20 +1076,10 @@ export default async ({ req, res, log, error }) => {
     let usdFallbackReason = null;
     if (isUsdChannelOrCurrencyRejection) {
       usdFallbackReason = json?.message || 'USD channel unavailable on merchant account';
-      // Prefer a client-supplied fresh rate, else resolve live on the server
-      // so the donor is billed at the current market rate — never stale.
-      // Web sends `exchange_rate`, the Flutter app sends
-      // `exchange_rate_usd_ngn`; accept either.
-      const clientRate = Number(
-        body?.metadata?.exchange_rate_usd_ngn ?? body?.metadata?.exchange_rate,
-      );
-      let exchangeRate = clientRate;
-      let rateSource = 'client';
-      if (!isValidRate(exchangeRate)) {
-        const resolved = await getConfiguredUsdToNgnRate(log);
-        exchangeRate = resolved.rate;
-        rateSource = resolved.source;
-      }
+      // Always use the authoritative server FX rate rather than trusting client-supplied rates.
+      const resolved = await getConfiguredUsdToNgnRate(log);
+      const exchangeRate = resolved.rate;
+      const rateSource = resolved.source;
 
       // For subscriptions with a USD plan that failed at init, we need to
       // replace the USD plan with an NGN plan. The original USD amount is in

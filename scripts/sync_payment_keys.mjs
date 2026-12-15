@@ -205,7 +205,8 @@ async function main() {
   }
 
   if (secretKey) {
-    await updateAppSettings('paystack_secret_key', secretKey);
+    // Secret keys stay strictly in Appwrite Function / Coolify secret env vars,
+    // never in client-queried app_settings.
     await updateFunctionVariable('paystack_payments', 'PAYSTACK_SECRET_KEY', secretKey, true);
     await updateFunctionVariable('paystack_webhook', 'PAYSTACK_SECRET_KEY', secretKey, true);
   }

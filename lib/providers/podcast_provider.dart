@@ -127,6 +127,60 @@ final podcastProvider = NotifierProvider<PodcastNotifier, List<Podcast>>(
   PodcastNotifier.new,
 );
 
+/// Synced podcast category names from Appwrite `podcast_categories`, merged
+/// with any categories already present on loaded podcasts so admin changes
+/// reflect immediately in the user-facing Podcasts screen.
+final podcastCategoriesProvider = FutureProvider<List<String>>((ref) async {
+  final podcasts = ref.watch(podcastProvider);
+  final seenLower = <String>{};
+  final result = <String>[];
+
+  void addCategory(String? raw) {
+    final clean = (raw ?? '').trim();
+    if (clean.isEmpty) return;
+    if (seenLower.add(clean.toLowerCase())) {
+      result.add(clean);
+    }
+  }
+
+  try {
+    final tables = TablesDB(appwriteClient);
+    final response = await tables
+        .listRows(
+          databaseId: AppwriteBackendConfig.databaseId,
+          tableId: AppwriteBackendConfig.podcastCategoriesCollectionId,
+          queries: [Query.orderAsc('order'), Query.limit(100)],
+        )
+        .timeout(const Duration(seconds: 10));
+    for (final row in response.rows) {
+      final isActive = row.data['is_active'];
+      if (isActive == false) continue;
+      addCategory(row.data['name']?.toString());
+    }
+  } catch (_) {}
+
+  for (final podcast in podcasts) {
+    addCategory(podcast.categoryDisplayName);
+  }
+
+  if (result.isEmpty) {
+    for (final fallback in [
+      'MEC',
+      'Devotional',
+      'Prophecy',
+      'Health',
+      'Youth',
+      'Family',
+      'Leadership',
+      'Evangelism',
+    ]) {
+      addCategory(fallback);
+    }
+  }
+
+  return result;
+});
+
 final podcastEpisodesProvider =
     FutureProvider.family<List<PodcastEpisode>, String>(
   (ref, podcastId) async {

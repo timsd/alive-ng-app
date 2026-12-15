@@ -1009,6 +1009,9 @@ class _AdminDashboardContentState extends State<_AdminDashboardContent>
 
     var reminderEnabled = current.enabled;
     var dayOfMonth = current.dayOfMonth;
+    var secondDayOfMonth = current.secondDayOfMonth;
+    var endOfMonthEnabled = current.endOfMonthEnabled;
+    var endOfMonthDaysBefore = current.endOfMonthDaysBefore;
     var hourWat = current.hourWat;
     var userToggleEnabled = current.userToggleEnabled;
     var isSaving = false;
@@ -1028,7 +1031,11 @@ class _AdminDashboardContentState extends State<_AdminDashboardContent>
                 children: [
                   Text(
                     reminderEnabled
-                        ? 'Scheduled for the ${_formatOrdinal(dayOfMonth)} of each month at ${_formatHourWat(hourWat)}.'
+                        ? 'Sends at ${_formatHourWat(hourWat)}: '
+                            '${endOfMonthEnabled ? "${endOfMonthDaysBefore == 0 ? "last day" : "$endOfMonthDaysBefore day(s) before month-end"}, " : ""}'
+                            '${_formatOrdinal(dayOfMonth)}'
+                            '${secondDayOfMonth > 0 ? " & ${_formatOrdinal(secondDayOfMonth)}" : ""} of the month. '
+                            'Members who already donated this month receive a Thank-You instead.'
                         : 'Monthly support reminders are currently paused.',
                     style: dialogTheme.textTheme.bodyMedium?.copyWith(
                       color: dialogTheme.colorScheme.onSurfaceVariant,
@@ -1036,16 +1043,6 @@ class _AdminDashboardContentState extends State<_AdminDashboardContent>
                       fontSize: 13,
                     ),
                   ),
-                  if (reminderEnabled && dayOfMonth > 28) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Months with fewer than $dayOfMonth days will send on their last day.',
-                      style: dialogTheme.textTheme.bodySmall?.copyWith(
-                        color: dialogTheme.colorScheme.primary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1071,17 +1068,70 @@ class _AdminDashboardContentState extends State<_AdminDashboardContent>
                         : (value) => setDialogState(() => reminderEnabled = value),
                   ),
                   const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'Pre-month-end reminder',
+                      style: dialogTheme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      endOfMonthEnabled
+                          ? (endOfMonthDaysBefore == 0
+                              ? 'Sends on the last day of each month'
+                              : 'Sends $endOfMonthDaysBefore day(s) before month-end')
+                          : 'Off',
+                      style: dialogTheme.textTheme.bodySmall?.copyWith(
+                        color: dialogTheme.colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                        fontSize: 12,
+                      ),
+                    ),
+                    value: endOfMonthEnabled,
+                    onChanged: !reminderEnabled || isSaving
+                        ? null
+                        : (value) =>
+                            setDialogState(() => endOfMonthEnabled = value),
+                  ),
+                  if (endOfMonthEnabled) ...[
+                    const SizedBox(height: 6),
+                    ModernDropdownFormField<int>(
+                      value: endOfMonthDaysBefore,
+                      isExpanded: true,
+                      enabled: reminderEnabled && !isSaving,
+                      sheetTitle: 'End-of-Month Timing',
+                      decoration: const InputDecoration(
+                        labelText: 'Month-End Reminder Timing',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 0, child: Text('Last day of month')),
+                        DropdownMenuItem(value: 1, child: Text('1 day before month-end')),
+                        DropdownMenuItem(value: 2, child: Text('2 days before month-end')),
+                        DropdownMenuItem(value: 3, child: Text('3 days before month-end')),
+                        DropdownMenuItem(value: 5, child: Text('5 days before month-end')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => endOfMonthDaysBefore = value);
+                        }
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   ModernDropdownFormField<int>(
                     value: dayOfMonth,
                     isExpanded: true,
                     enabled: reminderEnabled && !isSaving,
-                    sheetTitle: 'Reminder Day of Month',
+                    sheetTitle: '1st New-Month Reminder',
                     decoration: const InputDecoration(
-                      labelText: 'Day of Month',
+                      labelText: '1st New-Month Day',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    items: List.generate(31, (i) {
+                    items: List.generate(28, (i) {
                       final day = i + 1;
                       return DropdownMenuItem<int>(
                         value: day,
@@ -1091,6 +1141,36 @@ class _AdminDashboardContentState extends State<_AdminDashboardContent>
                     onChanged: (value) {
                       if (value != null) {
                         setDialogState(() => dayOfMonth = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  ModernDropdownFormField<int>(
+                    value: secondDayOfMonth,
+                    isExpanded: true,
+                    enabled: reminderEnabled && !isSaving,
+                    sheetTitle: '2nd New-Month Reminder',
+                    decoration: const InputDecoration(
+                      labelText: '2nd New-Month Day (Interval)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem<int>(
+                        value: 0,
+                        child: Text('Disabled (once in new month)'),
+                      ),
+                      ...List.generate(28, (i) {
+                        final day = i + 1;
+                        return DropdownMenuItem<int>(
+                          value: day,
+                          child: Text('${_formatOrdinal(day)} of every month'),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => secondDayOfMonth = value);
                       }
                     },
                   ),
@@ -1198,6 +1278,9 @@ class _AdminDashboardContentState extends State<_AdminDashboardContent>
                                   MonthlyReminderConfig(
                                     enabled: reminderEnabled,
                                     dayOfMonth: dayOfMonth,
+                                    secondDayOfMonth: secondDayOfMonth,
+                                    endOfMonthEnabled: endOfMonthEnabled,
+                                    endOfMonthDaysBefore: endOfMonthDaysBefore,
                                     hourWat: hourWat,
                                     userToggleEnabled: userToggleEnabled,
                                   ),

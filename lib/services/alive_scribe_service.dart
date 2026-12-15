@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../models/meeting_models.dart';
 import 'ports/meeting_gateway.dart';
 
 /// Lightweight transcript packet broadcasted over LiveKit Data Channel
@@ -179,6 +180,9 @@ class AliveScribeService {
   final Set<String> _attendees = {};
   final Map<String, String> _attendeeRoles = {};
   final Set<String> _speakingAttendees = {};
+  final Map<String, DateTime> _remoteScribePeerLastSeen = {};
+  ParticipantInfo? _lastRemoteActiveSpeaker;
+  DateTime? _lastRemoteSpeakingAt;
 
   final _transcriptStreamController =
       StreamController<List<ScribeTranscriptPacket>>.broadcast();
@@ -229,6 +233,18 @@ class AliveScribeService {
           break;
         }
       }
+      ParticipantInfo? loudestRemote;
+      for (final p in session.participants) {
+        if (!p.isLocal && p.isSpeaking) {
+          if (loudestRemote == null || p.audioLevel > loudestRemote.audioLevel) {
+            loudestRemote = p;
+          }
+        }
+      }
+      if (loudestRemote != null) {
+        _lastRemoteActiveSpeaker = loudestRemote;
+        _lastRemoteSpeakingAt = DateTime.now();
+      }
       if (!_isListening) return;
       if (_isLocalMicActive) {
         if (!_speechToText.isListening &&
@@ -249,8 +265,11 @@ class AliveScribeService {
   bool get _hasPendingSpeech =>
       _extractUncommittedDelta(_currentSessionWords).isNotEmpty;
 
+  static String _normalizeWordForMatch(String w) =>
+      w.toLowerCase().replaceAll(RegExp(r"[^\w']"), '');
+
   /// Word-aligned delta extraction so engine revisions (e.g. "two hundred" -> "200"
-  /// or trailing word corrections) never slice a word in half or skip words.
+  /// or earlier-word corrections) never slice a sentence short or drop trailing words.
   String _extractUncommittedDelta(String rawText) {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty) return '';
@@ -262,36 +281,113 @@ class AliveScribeService {
         ? currentWords.length
         : _committedSessionWords.length;
     while (matchCount < limit &&
-        currentWords[matchCount].toLowerCase() ==
-            _committedSessionWords[matchCount].toLowerCase()) {
+        _normalizeWordForMatch(currentWords[matchCount]) ==
+            _normalizeWordForMatch(_committedSessionWords[matchCount])) {
       matchCount++;
     }
 
-    final startIndex = matchCount > 0
-        ? matchCount
-        : _committedSessionWords.length.clamp(0, currentWords.length);
+    if (matchCount > 0) {
+      if (matchCount >= currentWords.length) return '';
+      return currentWords.sublist(matchCount).join(' ');
+    }
 
-    if (startIndex >= currentWords.length) return '';
-    return currentWords.sublist(startIndex).join(' ');
+    // If ASR revised an earlier word, find the trailing 2-3 committed words
+    // inside the revised sentence so we don't drop the tail of a long sentence.
+    final tailLen = _committedSessionWords.length >= 3
+        ? 3
+        : (_committedSessionWords.length >= 2 ? 2 : 1);
+    final tail = _committedSessionWords
+        .sublist(_committedSessionWords.length - tailLen)
+        .map(_normalizeWordForMatch)
+        .toList();
+    for (int i = currentWords.length - tailLen; i >= 0; i--) {
+      bool matched = true;
+      for (int j = 0; j < tailLen; j++) {
+        if (_normalizeWordForMatch(currentWords[i + j]) != tail[j]) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) {
+        final after = i + tailLen;
+        return after >= currentWords.length
+            ? ''
+            : currentWords.sublist(after).join(' ');
+      }
+    }
+
+    // Completely revised longer phrase: emit the new tail if longer, or full phrase.
+    if (currentWords.length > _committedSessionWords.length) {
+      return currentWords.sublist(_committedSessionWords.length).join(' ');
+    }
+    return '';
   }
 
-  /// Suppresses phantom STT triggers caused by remote speaker bleed when
-  /// remote participants are actively speaking and the local participant is
-  /// neither currently speaking nor spoke in the last 2.5 seconds.
-  bool get _isLikelyRemoteSpeakerBleed {
+  /// Resolves the true active speaker for locally captured STT packets,
+  /// preventing remote speakers' audio from being misattributed to the host.
+  ({String id, String name, String role, bool suppressBleed})
+      _resolveActiveSpeaker() {
     final session = _gateway.currentSession;
-    final localCurrentlySpeaking =
-        session.participants.any((p) => p.isLocal && p.isSpeaking);
-    if (localCurrentlySpeaking) return false;
+    ParticipantInfo? localParticipant;
+    ParticipantInfo? loudestRemote;
+    for (final p in session.participants) {
+      if (p.isLocal) {
+        localParticipant = p;
+      } else if (p.isSpeaking) {
+        if (loudestRemote == null || p.audioLevel > loudestRemote.audioLevel) {
+          loudestRemote = p;
+        }
+      }
+    }
 
-    final remoteSpeaking =
-        session.participants.any((p) => !p.isLocal && p.isSpeaking);
-    if (!remoteSpeaking) return false;
-
+    final now = DateTime.now();
+    final localSpeaking = localParticipant?.isSpeaking == true;
+    final localLevel = localParticipant?.audioLevel ?? 0.0;
     final localSpokeRecently = _lastLocalSpeakingAt != null &&
-        DateTime.now().difference(_lastLocalSpeakingAt!) <
-            const Duration(milliseconds: 2500);
-    return !localSpokeRecently;
+        now.difference(_lastLocalSpeakingAt!) <
+            const Duration(milliseconds: 2000);
+
+    final candidateRemote = loudestRemote ??
+        ((_lastRemoteActiveSpeaker != null &&
+                _lastRemoteSpeakingAt != null &&
+                now.difference(_lastRemoteSpeakingAt!) <
+                    const Duration(milliseconds: 2200))
+            ? _lastRemoteActiveSpeaker
+            : null);
+
+    if (candidateRemote != null) {
+      final remoteLevel = loudestRemote?.audioLevel ?? 0.15;
+      final remoteDominates =
+          (!localSpeaking && !localSpokeRecently) ||
+              (remoteLevel > localLevel * 1.25 && remoteLevel > 0.08);
+      if (remoteDominates) {
+        final peerLastSeen =
+            _remoteScribePeerLastSeen[candidateRemote.identity];
+        final peerHasOwnScribe = peerLastSeen != null &&
+            now.difference(peerLastSeen) < const Duration(seconds: 12);
+        if (peerHasOwnScribe && !localSpeaking) {
+          return (
+            id: candidateRemote.identity,
+            name: candidateRemote.name,
+            role: 'Participant',
+            suppressBleed: true,
+          );
+        }
+        return (
+          id: candidateRemote.identity,
+          name: candidateRemote.name,
+          role: 'Participant',
+          suppressBleed: false,
+        );
+      }
+    }
+
+    return (
+      id: localUserId,
+      name: localUserName,
+      role: localUserRole,
+      suppressBleed: false,
+    );
   }
 
   List<ScribeTranscriptPacket> get transcript => List.unmodifiable(_transcript);
@@ -320,6 +416,7 @@ class AliveScribeService {
           final packet = ScribeTranscriptPacket.fromJson(msg);
           // Do not duplicate packets sent by this local client
           if (packet.speakerId != localUserId) {
+            _remoteScribePeerLastSeen[packet.speakerId] = DateTime.now();
             _handleIncomingPacket(packet);
           }
         }
@@ -531,10 +628,10 @@ class AliveScribeService {
             }
           }
 
-          // Smart continuous commit: if user pauses speaking for ~1.8s, commit only
-          // the word-aligned uncommitted delta so revisions never slice or duplicate.
+          // Smart continuous commit: if user pauses speaking for ~750ms, commit only
+          // the word-aligned uncommitted delta so long sentences appear promptly.
           _speechPauseCommitTimer?.cancel();
-          _speechPauseCommitTimer = Timer(const Duration(milliseconds: 1800), () {
+          _speechPauseCommitTimer = Timer(const Duration(milliseconds: 750), () {
             if (!_isDisposed && _isListening && _hasPendingSpeech) {
               _commitPendingSpeech();
             }
@@ -589,11 +686,16 @@ class AliveScribeService {
       _clearInterimPreview();
       return;
     }
+    final speaker = _resolveActiveSpeaker();
+    if (speaker.suppressBleed) {
+      _clearInterimPreview();
+      return;
+    }
     _currentInterimPreview = ScribeTranscriptPacket(
-      id: 'interim_${localUserId}_${DateTime.now().millisecondsSinceEpoch}',
-      speakerId: localUserId,
-      speakerName: localUserName,
-      speakerRole: localUserRole,
+      id: 'interim_${speaker.id}_${DateTime.now().millisecondsSinceEpoch}',
+      speakerId: speaker.id,
+      speakerName: speaker.name,
+      speakerRole: speaker.role,
       text: clean,
       timestamp: DateTime.now(),
       isFinal: false,
@@ -618,8 +720,9 @@ class AliveScribeService {
     final pending = _extractUncommittedDelta(trimmed);
     if (pending.isEmpty) return;
 
-    if (_isLikelyRemoteSpeakerBleed) {
-      debugPrint('[AliveScribeService] Suppressed probable remote speaker bleed');
+    final speaker = _resolveActiveSpeaker();
+    if (speaker.suppressBleed) {
+      debugPrint('[AliveScribeService] Suppressed duplicate bleed for ${speaker.name}');
       _committedSessionWords = trimmed.split(RegExp(r'\s+'));
       return;
     }
@@ -631,9 +734,9 @@ class AliveScribeService {
 
     final packet = ScribeTranscriptPacket(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      speakerId: localUserId,
-      speakerName: localUserName,
-      speakerRole: localUserRole,
+      speakerId: speaker.id,
+      speakerName: speaker.name,
+      speakerRole: speaker.role,
       text: cleanText,
       timestamp: DateTime.now(),
       isFinal: true,
@@ -1508,7 +1611,7 @@ class AliveScribeService {
 
     for (final p in segment) {
       for (final s in _splitIntoSentences(p.text)) {
-        if (_isFacilitationOrNoise(s) || s.length < 24) continue;
+        if (_isFacilitationOrNoise(s) || s.length < 14) continue;
         final lower = s.toLowerCase();
         double score = 0;
         // High signal: numbers, Naira amounts, percentages, dates
@@ -1532,9 +1635,9 @@ class AliveScribeService {
       }
     }
 
-    // Pick top 4–6 highest-signal sentences and restore strict chronological order
+    // Pick top highest-signal sentences and restore strict chronological order
     scored.sort((a, b) => b.score.compareTo(a.score));
-    final selected = scored.take(5).toList()
+    final selected = scored.take(12).toList()
       ..sort((a, b) => a.index.compareTo(b.index));
 
     final lines = <String>[];

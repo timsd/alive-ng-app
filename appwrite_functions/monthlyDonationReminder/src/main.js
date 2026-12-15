@@ -1,55 +1,82 @@
 /**
  * Monthly Donation Reminder Function
  *
- * Sends localized push notifications (with email fallback) to all active
- * members on the 1st of each month. Tapping the notification deep-links to
- * the donation screen.
+ * Sends localized push notifications to active members:
+ *  - Once before the end of the month (configurable days before month-end, default 1 day before)
+ *  - Twice in the new month at configurable intervals (default 1st & 10th)
  *
- * SDK note: written for node-appwrite ^22.1.3 and verified against the
- * Messaging API in that version. Both calls use the OBJECT form so the
- * parameter order can never silently break (positional order changed
- * between SDK releases, which is exactly the bug class that is hardest to
- * spot in review).
+ * If a member has already completed a verified donation in the current month,
+ * they do NOT receive a donation prompt — instead they receive a warm localized
+ * "Thank you for donating for the ministry this month!" notification (once per month).
+ *
+ * SDK note: written for node-appwrite ^22.1.3 using the object form.
  */
 
 const sdk = require('node-appwrite');
 const { Client, Users, Messaging, Databases, Query, ID } = sdk;
 
-
-// Localized notification content.
-// NOTE: Have a native speaker confirm the Yoruba / Igbo / Hausa wording
-// before a live broadcast.
 const NOTIFICATION_MESSAGES = {
   en: {
     title: 'Ministry Support Reminder',
-    body: (name) =>
-      `Dear ${name}, a new month begins! Your support enables us to spread the Gospel and serve our community. Tap to give today.`,
+    body: (name, isEndOfMonth) => isEndOfMonth
+      ? `Dear ${name}, as this month draws to a close, thank you for standing with us. Tap if you would like to support the ministry before month-end.`
+      : `Dear ${name}, a new month is here! Your support enables us to spread the Gospel and serve our community. Tap to give today.`,
     action: 'Give Now',
   },
   yo: {
     title: 'Itaniji Iranlowo fun Ise Ihin Rere',
-    body: (name) =>
-      `${name}, Oolùfe. Oṣù tuntun miran ti bẹ̀rẹ̀! Atìlẹ́yìn rẹ ń fún wa lágbára lati tàn Ìròyìn Aayò kálẹ̀ kí á sì sìn àwùjọ wa. Tẹ ibí láti se itọrẹ lónìí.`,
+    body: (name, isEndOfMonth) => isEndOfMonth
+      ? `Olùfẹ́ ${name}, bí oṣù yìí ti ń parí lọ, o ṣeun fún ìtìlẹ́yìn rẹ. Tẹ ibí bí o bá fẹ́ ṣe ìtọrẹ fún iṣẹ́ ìhìnrere.`
+      : `${name}, Olùfẹ́. Oṣù tuntun ti bẹ̀rẹ̀! Atìlẹ́yìn rẹ ń fún wa lágbára láti tàn Ìròyìn Ayọ̀ kálẹ̀. Tẹ ibí láti ṣe ìtọrẹ lónìí.`,
     action: 'Fi Ore Ranse',
   },
   ig: {
     title: 'Ncheta Inye Aka na Ozi Oma',
-    body: (name) =>
-      `Ndeewo ${name}, onwa ohuru amaliteghalari! Inye aka gi na-enyere anyi aka isa Ozi Oma na ijere obodo anyi ozi. Tapa ebe a ka i nye onyinye gi taa.`,
+    body: (name, isEndOfMonth) => isEndOfMonth
+      ? `Ndeewo ${name}, ka onwa a na-eru n'isi njedebe, daalu maka nkwado gi. Tapa ebe a ma o buru na i choro inye onyinye maka ozi oma.`
+      : `Ndeewo ${name}, onwa ohuru amalitela! Inye aka gi na-enyere anyi aka isa Ozi Oma. Tapa ebe a ka i nye onyinye gi taa.`,
     action: 'Nye Onyinye Taa',
   },
   ha: {
     title: 'Tuna Maza da Tallafin Bada Wata',
-    body: (name) =>
-      `Barka da sabon wata ${name}! Tallafin ku yana taimaka mana wajen yada Linjila da hidimta wa al'umma. Danna nan don ba da gudummawa a yau.`,
+    body: (name, isEndOfMonth) => isEndOfMonth
+      ? `Barka ${name}, yayin da wannan wata ke karewa, mun gode da goyon bayan ku. Danna nan idan kuna son tallafawa hidimar.`
+      : `Barka da sabon wata ${name}! Tallafin ku yana taimaka mana wajen yada Linjila da hidimta wa al'umma. Danna nan don ba da gudummawa a yau.`,
     action: 'Ba da gudummawa',
   },
 };
 
-// Default to English if the language is not recognized.
-function getLocalizedMessage(languageCode) {
+const THANK_YOU_MESSAGES = {
+  en: {
+    title: 'Thank You for Giving This Month',
+    body: (name) =>
+      `Dear ${name}, thank you for donating for the ministry this month! Your generosity is advancing the Gospel and blessing lives.`,
+    action: 'View Impact',
+  },
+  yo: {
+    title: 'O Seun fun Itore Osu Yii',
+    body: (name) =>
+      `Olùfẹ́ ${name}, o ṣeun gan-an fún ìtọrẹ tí o ṣe fún iṣẹ́ ìhìnrere ní oṣù yìí! Ìfẹ́ àti ìtìlẹ́yìn rẹ ń mú ìbùkún wá.`,
+    action: 'Wo Ise Wa',
+  },
+  ig: {
+    title: 'Daalu Maka Onyinye Gi n\'Onwa A',
+    body: (name) =>
+      `Ndeewo ${name}, daalu nke ukwuu maka onyinye i nyere maka ozi oma n'onwa a! Obi oma gi na-agbasa Ozi Oma.`,
+    action: 'Lee Oru Anyi',
+  },
+  ha: {
+    title: 'Mun Gode da Gudummawar Wannan Wata',
+    body: (name) =>
+      `Barka ${name}, mun gode kwarai da gudummawar da kuka bayar ga hidimar a wannan wata! Alherin ku na ciyar da aikin gaba.`,
+    action: 'Duba Ayyuka',
+  },
+};
+
+function getLocalizedMessage(languageCode, isThankYou = false) {
   const code = (languageCode || 'en').toLowerCase().split('-')[0];
-  return NOTIFICATION_MESSAGES[code] || NOTIFICATION_MESSAGES.en;
+  const map = isThankYou ? THANK_YOU_MESSAGES : NOTIFICATION_MESSAGES;
+  return map[code] || map.en;
 }
 
 // Main function handler — called by Appwrite runtime on schedule or manual trigger.
@@ -102,6 +129,9 @@ module.exports = async ({ req, res, log, error }) => {
   let optedOutUserIds = new Set();
   let reminderEnabled = true;
   let dayOfMonth = 1;
+  let secondDayOfMonth = 10;
+  let endOfMonthEnabled = true;
+  let endOfMonthDaysBefore = 1;
   let hourWat = 9;
   let userToggleEnabled = false;
   try {
@@ -117,7 +147,22 @@ module.exports = async ({ req, res, log, error }) => {
     }
     const rawDay = Number(parsed?.day_of_month);
     if (Number.isFinite(rawDay) && rawDay >= 1) {
-      dayOfMonth = Math.min(31, Math.max(1, Math.trunc(rawDay)));
+      dayOfMonth = Math.min(28, Math.max(1, Math.trunc(rawDay)));
+    }
+    if (parsed?.second_day_of_month !== undefined) {
+      const rawSecond = Number(parsed.second_day_of_month);
+      if (Number.isFinite(rawSecond) && rawSecond >= 0) {
+        secondDayOfMonth = Math.min(28, Math.max(0, Math.trunc(rawSecond)));
+      }
+    }
+    if (typeof parsed?.end_of_month_enabled === 'boolean') {
+      endOfMonthEnabled = parsed.end_of_month_enabled;
+    }
+    if (parsed?.end_of_month_days_before !== undefined) {
+      const rawBefore = Number(parsed.end_of_month_days_before);
+      if (Number.isFinite(rawBefore) && rawBefore >= 0) {
+        endOfMonthDaysBefore = Math.min(7, Math.max(0, Math.trunc(rawBefore)));
+      }
     }
     const rawHour = Number(parsed?.hour_wat);
     if (Number.isFinite(rawHour) && rawHour >= 0) {
@@ -125,12 +170,10 @@ module.exports = async ({ req, res, log, error }) => {
     }
     userToggleEnabled = parsed?.user_toggle_enabled === true;
   } catch (e) {
-    // No flag document yet: default to enabled on the 1st at 09:00 WAT and
-    // admin-managed (members cannot opt out), matching the client defaults.
     if (e?.code !== 404) error(`Warning: could not read the monthly_reminder flag: ${e?.message}`);
   }
   log(
-    `Monthly reminder config: enabled=${reminderEnabled}, day_of_month=${dayOfMonth}, hour_wat=${hourWat}, user_toggle_enabled=${userToggleEnabled}`,
+    `Monthly reminder config: enabled=${reminderEnabled}, day_1=${dayOfMonth}, day_2=${secondDayOfMonth}, eom=${endOfMonthEnabled} (-${endOfMonthDaysBefore}d), hour_wat=${hourWat}, user_toggle_enabled=${userToggleEnabled}`,
   );
 
   let forceRun = false;
@@ -185,23 +228,30 @@ module.exports = async ({ req, res, log, error }) => {
     return res.json(summary);
   }
 
-  if (isScheduledTrigger && !forceRun) {
-    // Nigeria WAT is UTC+1 year-round (no DST).
-    const watNow = new Date(Date.now() + 60 * 60 * 1000);
-    const watYear = watNow.getUTCFullYear();
-    const watMonth = watNow.getUTCMonth();
-    const watDay = watNow.getUTCDate();
-    const watHour = watNow.getUTCHours();
-    const daysInMonth = new Date(Date.UTC(watYear, watMonth + 1, 0)).getUTCDate();
-    const effectiveTargetDay = Math.min(dayOfMonth, daysInMonth);
+  // Nigeria WAT is UTC+1 year-round (no DST).
+  const watNow = new Date(Date.now() + 60 * 60 * 1000);
+  const watYear = watNow.getUTCFullYear();
+  const watMonth = watNow.getUTCMonth();
+  const watDay = watNow.getUTCDate();
+  const watHour = watNow.getUTCHours();
+  const daysInMonth = new Date(Date.UTC(watYear, watMonth + 1, 0)).getUTCDate();
+  const endOfMonthTargetDay = Math.max(1, daysInMonth - endOfMonthDaysBefore);
+  const isEndOfMonthSlot = endOfMonthEnabled && watDay === endOfMonthTargetDay;
+  const isFirstNewMonthSlot = watDay === Math.min(dayOfMonth, daysInMonth);
+  const isSecondNewMonthSlot =
+    secondDayOfMonth > 0 && watDay === Math.min(secondDayOfMonth, daysInMonth);
+  const isMatchingDay =
+    isEndOfMonthSlot || isFirstNewMonthSlot || isSecondNewMonthSlot;
 
-    if (watDay !== effectiveTargetDay || watHour !== hourWat) {
+  if (isScheduledTrigger && !forceRun) {
+    if (!isMatchingDay || watHour !== hourWat) {
       const summary = {
         ok: true,
         skipped: true,
         reason: 'schedule_mismatch',
-        configuredDay: dayOfMonth,
-        effectiveTargetDay,
+        configuredDay1: dayOfMonth,
+        configuredDay2: secondDayOfMonth,
+        endOfMonthTargetDay: endOfMonthEnabled ? endOfMonthTargetDay : null,
         configuredHourWat: hourWat,
         currentWatDay: watDay,
         currentWatHour: watHour,
@@ -245,11 +295,82 @@ module.exports = async ({ req, res, log, error }) => {
     }
   }
 
-  // ── 2. Page through all registered users ──────────────────────────────────
+  // ── 2. Load verified donors for the current WAT month ──────────────────────
+  const DONATION_RECORDS_COLLECTION_ID =
+    process.env.APPWRITE_DONATION_RECORDS_COLLECTION_ID || 'donation_records';
+  const monthStartIso = new Date(
+    Date.UTC(watYear, watMonth, 1, 0, 0, 0) - 60 * 60 * 1000,
+  ).toISOString();
+  const monthEndIso = new Date(
+    Date.UTC(watYear, watMonth + 1, 1, 0, 0, 0) - 60 * 60 * 1000,
+  ).toISOString();
+  const monthKey = `${watYear}-${String(watMonth + 1).padStart(2, '0')}`;
+  const thankYouDocId = `monthly_thankyou_${monthKey}`;
+
+  const monthlyDonorUserIds = new Set();
+  const monthlyDonorEmails = new Set();
+  try {
+    let dCursor = null;
+    do {
+      const dQueries = [
+        Query.greaterThanEqual('$createdAt', monthStartIso),
+        Query.lessThan('$createdAt', monthEndIso),
+        Query.limit(100),
+      ];
+      if (dCursor) dQueries.push(Query.cursorAfter(dCursor));
+      const dPage = await databases.listDocuments(
+        DATABASE_ID,
+        DONATION_RECORDS_COLLECTION_ID,
+        dQueries,
+      );
+      if (!dPage.documents.length) break;
+      for (const dDoc of dPage.documents) {
+        const status = String(dDoc?.status || '').trim().toLowerCase();
+        if (['verified', 'success', 'completed', 'paid'].includes(status)) {
+          const uid = String(dDoc?.user_id || '').trim();
+          const email = String(dDoc?.donor_email || '').trim().toLowerCase();
+          if (uid && uid !== 'guest') monthlyDonorUserIds.add(uid);
+          if (email) monthlyDonorEmails.add(email);
+        }
+      }
+      dCursor = dPage.documents.at(-1)?.$id ?? null;
+    } while (dCursor);
+    log(
+      `Loaded ${monthlyDonorUserIds.size} donor user IDs and ${monthlyDonorEmails.size} donor emails for ${monthKey}.`,
+    );
+  } catch (e) {
+    error(`Warning: Could not load monthly donors for ${monthKey}: ${e?.message}`);
+  }
+
+  // Track which donors already received this month's thank-you so they are
+  // thanked once rather than repeated across multiple reminder slots.
+  const alreadyThankedIds = new Set();
+  try {
+    const tyDoc = await databases.getDocument(
+      DATABASE_ID,
+      APP_SETTINGS_COLLECTION_ID,
+      thankYouDocId,
+    );
+    const raw = tyDoc?.value ?? tyDoc?.data?.value;
+    const list = Array.isArray(raw)
+      ? raw
+      : typeof raw === 'string'
+      ? JSON.parse(raw)
+      : [];
+    for (const id of list) alreadyThankedIds.add(String(id));
+  } catch (e) {
+    if (e?.code !== 404) {
+      error(`Warning: Could not load ${thankYouDocId}: ${e?.message}`);
+    }
+  }
+
+  // ── 3. Page through all registered users ──────────────────────────────────
   let cursor = null;
   let totalSent = 0;
+  let totalThankYous = 0;
   let totalSkipped = 0;
   let totalErrors = 0;
+  const newlyThankedIds = [];
 
   log('Starting monthly donation reminder dispatch...');
 
@@ -261,14 +382,11 @@ module.exports = async ({ req, res, log, error }) => {
     if (!page.users.length) break;
 
     for (const user of page.users) {
-      // Never send personalized member reminders to the shared guest push bucket.
       if (user.$id === 'guest_push_devices') {
         totalSkipped++;
         continue;
       }
 
-      // Always honor global push opt-out (`push_notifications_enabled === false`),
-      // and honor per-user monthly opt-out when the member toggle is enabled.
       let optedOut = optedOutUserIds.has(user.$id);
       if (!optedOut) {
         optedOut = await isOptedOutPerUser(user.$id, userToggleEnabled);
@@ -278,16 +396,28 @@ module.exports = async ({ req, res, log, error }) => {
         continue;
       }
 
-      // Prefer the user's preferred language; fall back to English.
+      const userEmail = String(user.email || '').trim().toLowerCase();
+      const donatedThisMonth =
+        monthlyDonorUserIds.has(user.$id) ||
+        (userEmail.length > 0 && monthlyDonorEmails.has(userEmail));
+
+      if (donatedThisMonth && alreadyThankedIds.has(user.$id)) {
+        totalSkipped++;
+        continue;
+      }
+
       const lang = user.prefs?.language || user.prefs?.locale || 'en';
-      const messages = getLocalizedMessage(lang);
+      const messages = getLocalizedMessage(lang, donatedThisMonth);
       const displayName = user.name?.split(' ')[0] || 'Friend';
+      const bodyText = donatedThisMonth
+        ? messages.body(displayName)
+        : messages.body(displayName, isEndOfMonthSlot && !isFirstNewMonthSlot);
 
       try {
         await messaging.createPush({
           messageId: ID.unique(),
           title: messages.title,
-          body: messages.body(displayName),
+          body: bodyText,
           topics: [],
           users: [user.$id],
           targets: [],
@@ -295,31 +425,76 @@ module.exports = async ({ req, res, log, error }) => {
             route: '/donate',
             url: DONATION_DEEP_LINK,
             action: messages.action,
+            thank_you: donatedThisMonth ? 'true' : 'false',
           },
           action: DONATION_DEEP_LINK,
           icon: 'ic_notification',
           sound: 'default',
           color: '#0F9A07',
-          tag: 'monthly_donation_reminder',
+          tag: donatedThisMonth
+            ? 'monthly_donation_thankyou'
+            : 'monthly_donation_reminder',
           draft: false,
         });
         totalSent++;
+        if (donatedThisMonth) {
+          totalThankYous++;
+          alreadyThankedIds.add(user.$id);
+          newlyThankedIds.push(user.$id);
+        }
       } catch (sendErr) {
-        // Log but don't abort the whole batch for one user failure.
         error(`Failed to send notification to user ${user.$id}: ${sendErr?.message}`);
         totalErrors++;
       }
     }
 
     cursor = page.users.at(-1)?.$id ?? null;
-    log(`Processed batch of ${page.users.length}. Sent: ${totalSent}, Skipped: ${totalSkipped}, Errors: ${totalErrors}`);
+    log(`Processed batch of ${page.users.length}. Sent: ${totalSent} (Thank-yous: ${totalThankYous}), Skipped: ${totalSkipped}, Errors: ${totalErrors}`);
   } while (cursor);
+
+  if (newlyThankedIds.length > 0) {
+    try {
+      const encodedThanked = JSON.stringify(Array.from(alreadyThankedIds));
+      try {
+        await databases.updateDocument(
+          DATABASE_ID,
+          APP_SETTINGS_COLLECTION_ID,
+          thankYouDocId,
+          { value: encodedThanked, setting_value: encodedThanked },
+        );
+      } catch (uErr) {
+        if (uErr?.code === 404) {
+          await databases.createDocument(
+            DATABASE_ID,
+            APP_SETTINGS_COLLECTION_ID,
+            thankYouDocId,
+            {
+              key: thankYouDocId,
+              setting_key: thankYouDocId,
+              value: encodedThanked,
+              setting_value: encodedThanked,
+            },
+          );
+        } else {
+          throw uErr;
+        }
+      }
+    } catch (e) {
+      error(`Warning: Could not persist ${thankYouDocId}: ${e?.message}`);
+    }
+  }
 
   const summary = {
     ok: true,
     sent: totalSent,
+    thankYous: totalThankYous,
     skipped: totalSkipped,
     errors: totalErrors,
+    slot: isEndOfMonthSlot
+      ? 'end_of_month'
+      : isSecondNewMonthSlot
+      ? 'new_month_2'
+      : 'new_month_1',
     timestamp: new Date().toISOString(),
   };
   log(`Monthly donation reminder complete: ${JSON.stringify(summary)}`);

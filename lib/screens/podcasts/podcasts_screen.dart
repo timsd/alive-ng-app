@@ -233,27 +233,25 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
             },
           ),
 
-          // Category Filter
-          Container(
-            padding: ResponsiveUtils.getResponsivePaddingWithBase(context, 16),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildCategoryChip('all', 'All'),
-                  _buildCategoryChip('mec', 'MEC'),
-                  _buildCategoryChip('retreat', 'Retreat'),
-                  _buildCategoryChip('devotional', 'Devotional'),
-                  _buildCategoryChip('bibleStudy', 'Bible Study'),
-                  _buildCategoryChip('youth', 'Youth'),
-                  _buildCategoryChip('health', 'Health'),
-                  _buildCategoryChip('missions', 'Missions'),
-                  _buildCategoryChip('sabbathSchool', 'Sabbath School'),
-                  _buildCategoryChip('christianLiving', 'Christian Living'),
-                  _buildCategoryChip('prophecy', 'Prophecy'),
-                ],
-              ),
-            ),
+          // Category Filter (dynamically synced with admin podcast_categories)
+          Consumer(
+            builder: (context, ref, _) {
+              final categoriesAsync = ref.watch(podcastCategoriesProvider);
+              final categories = categoriesAsync.asData?.value ?? const <String>[];
+              return Container(
+                padding: ResponsiveUtils.getResponsivePaddingWithBase(context, 16),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildCategoryChip('all', 'All'),
+                      for (final cat in categories)
+                        _buildCategoryChip(cat.toLowerCase(), cat),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
 
           // Tab Content
@@ -354,7 +352,10 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
                       .any((tag) => tag.toLowerCase().contains(_searchQuery));
 
               final matchesCategory = _selectedCategory == 'all' ||
-                  podcast.category.name == _selectedCategory;
+                  podcast.categoryDisplayName.toLowerCase() ==
+                      _selectedCategory.toLowerCase() ||
+                  podcast.category.name.toLowerCase() ==
+                      _selectedCategory.toLowerCase();
 
               return matchesSearch && matchesCategory;
             }).toList();
@@ -435,7 +436,10 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
               podcast.tags
                   .any((tag) => tag.toLowerCase().contains(_searchQuery));
           final matchesCategory = _selectedCategory == 'all' ||
-              podcast.category.name == _selectedCategory;
+              podcast.categoryDisplayName.toLowerCase() ==
+                  _selectedCategory.toLowerCase() ||
+              podcast.category.name.toLowerCase() ==
+                  _selectedCategory.toLowerCase();
           return matchesSearch &&
               matchesCategory &&
               _isPodcastSubscribed(podcast);
