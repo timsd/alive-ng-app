@@ -364,13 +364,16 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
 
   Future<void> _loadFeaturedState(String podcastId) async {
     try {
-      final doc = await AppwriteAdminContentService.instance.getDocument(
+      final rows = await AppwriteAdminContentService.instance.listWhere(
         'featured_content',
-        'podcast_$podcastId',
+        'content_id',
+        podcastId,
+        limit: 5,
       );
-      if (mounted && doc != null) {
+      final match = rows.where((d) => d['content_type'] == 'podcast').firstOrNull;
+      if (mounted && match != null) {
         setState(() {
-          _isFeatured = doc['is_active'] != false;
+          _isFeatured = match['is_active'] != false;
         });
       }
     } catch (_) {}
@@ -703,16 +706,13 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: (_isUploading || _isTranscribing)
-                        ? null
-                        : () => Navigator.pop(context),
+                    onPressed:
+                        _isUploading ? null : () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
-                    onPressed: (_isUploading || _isTranscribing)
-                        ? null
-                        : _savePodcast,
+                    onPressed: _isUploading ? null : _savePodcast,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
                       foregroundColor: Colors.white,
