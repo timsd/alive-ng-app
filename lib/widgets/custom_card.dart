@@ -56,13 +56,13 @@ class CustomCard extends StatelessWidget {
     switch (variant) {
       case CardVariant.elevated:
         cardColor = color ?? colorScheme.surface;
-        cardElevation = elevation ?? 2;
+        cardElevation = elevation ?? 0;
         cardBorder = border ??
             Border.all(
-              color: colorScheme.outline.withValues(
-                alpha: theme.brightness == Brightness.dark ? 0.55 : 0.75,
+              color: colorScheme.outlineVariant.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.55 : 0.85,
               ),
-              width: 1,
+              width: 0.8,
             );
         break;
       case CardVariant.outlined:

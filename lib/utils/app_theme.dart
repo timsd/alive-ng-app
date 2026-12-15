@@ -15,11 +15,11 @@ class AppTheme {
   static const double spacingXl = 24.0;
   static const double spacingXxl = 32.0;
 
-  // ─── Radius tokens (matching shadcn --radius: 0.75rem) ───
-  static const double radiusSm = 8.0;   // calc(var(--radius) - 4px)
-  static const double radiusMd = 10.0;  // calc(var(--radius) - 2px)  — buttons, inputs
-  static const double radiusLg = 12.0;  // var(--radius)              — cards
-  static const double radiusXl = 16.0;  // dialogs
+  // ─── Radius tokens ───
+  static const double radiusSm = 8.0;
+  static const double radiusMd = 12.0;  // buttons, inputs, icon badges
+  static const double radiusLg = 16.0;  // cards
+  static const double radiusXl = 20.0;  // dialogs, bottom sheets
   static const double radiusFull = 9999.0; // badges, chips
 
   // ─── Component height tokens ───
@@ -268,16 +268,35 @@ class AppTheme {
       // Card Theme
       cardTheme: CardThemeData(
         color: lightCard,
-        elevation: 2,
-        shadowColor: lightPrimary.withValues(alpha: 0.15),
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(radiusLg),
           side: const BorderSide(
             color: lightBorder,
-            width: 1,
+            width: 0.8,
           ),
         ),
         margin: const EdgeInsets.all(8),
+      ),
+
+      // Filled Button Theme
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: lightPrimary,
+          foregroundColor: lightPrimaryForeground,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          minimumSize: const Size(48, buttonHeightMd),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
+          ),
+        ),
       ),
 
       // Elevated Button Theme
@@ -285,9 +304,8 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: lightPrimary,
           foregroundColor: lightPrimaryForeground,
-          elevation: 2,
-          shadowColor: lightPrimary.withValues(alpha: 0.3),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           minimumSize: const Size(48, buttonHeightMd),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
@@ -295,7 +313,7 @@ class AppTheme {
           ),
           side: const BorderSide(
             color: lightBorder,
-            width: 1,
+            width: 0.8,
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -309,11 +327,11 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: lightPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           minimumSize: const Size(48, 44),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusSm),
+            borderRadius: BorderRadius.circular(radiusMd),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -327,8 +345,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: lightPrimary,
-          side: const BorderSide(color: lightBorder, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          side: const BorderSide(color: lightBorder, width: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           minimumSize: const Size(48, buttonHeightMd),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
@@ -433,7 +451,7 @@ class AppTheme {
         showDragHandle: false,
         constraints: BoxConstraints(maxWidth: 860),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusXl)),
           side: BorderSide.none,
         ),
       ),
@@ -657,16 +675,35 @@ class AppTheme {
       // Card Theme
       cardTheme: CardThemeData(
         color: darkCard,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.3),
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(radiusLg),
           side: const BorderSide(
             color: darkBorder,
-            width: 1,
+            width: 0.8,
           ),
         ),
         margin: const EdgeInsets.all(8),
+      ),
+
+      // Filled Button Theme
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: darkPrimary,
+          foregroundColor: darkPrimaryForeground,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          minimumSize: const Size(48, buttonHeightMd),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
+          ),
+        ),
       ),
 
       // Elevated Button Theme
@@ -674,9 +711,8 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: darkPrimary,
           foregroundColor: darkPrimaryForeground,
-          elevation: 3,
-          shadowColor: darkPrimary.withValues(alpha: 0.3),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           minimumSize: const Size(48, buttonHeightMd),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
@@ -684,7 +720,7 @@ class AppTheme {
           ),
           side: const BorderSide(
             color: darkBorder,
-            width: 1,
+            width: 0.8,
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -698,11 +734,11 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: darkPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           minimumSize: const Size(48, 44),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusSm),
+            borderRadius: BorderRadius.circular(radiusMd),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -716,8 +752,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: darkPrimary,
-          side: const BorderSide(color: darkPrimary, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          side: BorderSide(color: darkPrimary.withValues(alpha: 0.55), width: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           minimumSize: const Size(48, buttonHeightMd),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
@@ -817,7 +853,7 @@ class AppTheme {
         showDragHandle: false,
         constraints: BoxConstraints(maxWidth: 860),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusXl)),
           side: BorderSide.none,
         ),
       ),

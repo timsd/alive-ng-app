@@ -84,11 +84,11 @@ class CustomAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 subtitle: Text(language.code.toUpperCase()),
                 trailing: isSelected
                     ? Icon(
-                        Icons.check_circle,
+                        Icons.check_circle_rounded,
                         color: theme.colorScheme.primary,
                       )
                     : Icon(
-                        Icons.circle_outlined,
+                        Icons.radio_button_unchecked_rounded,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                 selected: isSelected,
@@ -221,15 +221,15 @@ class CustomAppBar extends ConsumerWidget implements PreferredSizeWidget {
 
       switch (themeMode) {
         case ThemeMode.system:
-          themeIcon = Icons.brightness_auto;
+          themeIcon = Icons.brightness_auto_rounded;
           themeTooltip = 'Auto Theme';
           break;
         case ThemeMode.light:
-          themeIcon = Icons.light_mode;
+          themeIcon = Icons.light_mode_rounded;
           themeTooltip = 'Light Mode';
           break;
         case ThemeMode.dark:
-          themeIcon = Icons.dark_mode;
+          themeIcon = Icons.dark_mode_rounded;
           themeTooltip = 'Dark Mode';
           break;
       }
@@ -635,7 +635,7 @@ class _SearchAppBarState extends State<SearchAppBar> {
           suffixIcon: _controller.text.isNotEmpty
               ? IconButton(
                   icon: LayoutFixUtils.responsiveIcon(
-                    Icons.clear,
+                    Icons.close_rounded,
                     context: context,
                   ),
                   onPressed: _clearSearch,
@@ -819,7 +819,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
           radius: 20,
           backgroundColor: theme.colorScheme.primary,
           foregroundColor: theme.colorScheme.onPrimary,
-          fallbackIcon: Icons.person,
+          fallbackIcon: Icons.person_rounded,
         );
 
     if (onAvatarTap != null) {
@@ -833,7 +833,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
       leading: showBackButton
           ? IconButton(
               icon: LayoutFixUtils.responsiveIcon(
-                Icons.chevron_left,
+                Icons.chevron_left_rounded,
                 context: context,
               ),
               onPressed: onBackPressed ?? () => Navigator.of(context).pop(),

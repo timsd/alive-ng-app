@@ -134,18 +134,23 @@ class CustomButton extends StatelessWidget {
         if ((icon != null || isLoading) && text.isNotEmpty)
           const SizedBox(width: 8),
         if (text.isNotEmpty)
-          Text(
-            TextFormatter.formatAction(text),
-            style: textStyle?.copyWith(
-                  color: foregroundColor,
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w600,
-                ) ??
-                TextStyle(
-                  color: foregroundColor,
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w600,
-                ),
+          Flexible(
+            child: Text(
+              TextFormatter.formatAction(text),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: textStyle?.copyWith(
+                    color: foregroundColor,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                  ) ??
+                  TextStyle(
+                    color: foregroundColor,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
           ),
       ],
     );
