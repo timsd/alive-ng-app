@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#060B10" />
-    <corners
-        android:bottomLeftRadius="10dp"
-        android:bottomRightRadius="10dp"
-        android:topLeftRadius="0dp"
-        android:topRightRadius="0dp" />
-    <stroke
-        android:width="1dp"
-        android:color="#4DFACC15" />
-</shape>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="8dp"
+    android:viewportWidth="16"
+    android:viewportHeight="8">
+    <!-- Semicircle notch cutout at top edge with crisp gold rim -->
+    <path
+        android:fillColor="#091015"
+        android:pathData="M0,0 A8,8 0 0,0 16,0 Z" />
+    <path
+        android:pathData="M0.7,0.2 A7.3,7.3 0 0,0 15.3,0.2"
+        android:strokeWidth="1.1"
+        android:strokeColor="#66FACC15" />
+</vector>

@@ -216,20 +216,25 @@ class DailyVerseWidgetProvider : AppWidgetProvider() {
                 }
                 views.setTextViewText(R.id.widget_stats, statsText)
 
-                // Adapt max lines smoothly when the user resizes the widget taller
+                // Adapt layout cleanly for single-row, double-row, and triple-row Pixel sizes
                 val options = optionsOverride ?: try {
                     appWidgetManager.getAppWidgetOptions(appWidgetId)
                 } catch (_: Exception) {
                     null
                 }
                 val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) ?: 110
+                val isSingleRow = minHeightDp < 95
                 val dynamicMaxLines = when {
-                    minHeightDp >= 260 -> 14
-                    minHeightDp >= 180 -> 9
-                    minHeightDp >= 130 -> 6
-                    else -> 4
+                    minHeightDp >= 250 -> 12
+                    minHeightDp >= 175 -> 8
+                    minHeightDp >= 95 -> 4
+                    else -> 2
                 }
                 views.setInt(R.id.widget_verse_text, "setMaxLines", dynamicMaxLines)
+                views.setViewVisibility(
+                    R.id.widget_footer,
+                    if (isSingleRow) android.view.View.GONE else android.view.View.VISIBLE
+                )
 
                 // Launch app when user taps the widget
                 val launchIntent = Intent(context, MainActivity::class.java).apply {

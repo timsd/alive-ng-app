@@ -76,32 +76,30 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- TICKET PERFORATION DIVIDER WITH TOP & BOTTOM NOTCHES (Flipped Stub on Right) -->
+    <!-- TICKET PERFORATION DIVIDER WITH TOP & BOTTOM SEMICIRCLE BEVEL NOTCHES -->
     <LinearLayout
-        android:layout_width="14dp"
+        android:layout_width="16dp"
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
         <ImageView
-            android:layout_width="12dp"
-            android:layout_height="6dp"
+            android:layout_width="16dp"
+            android:layout_height="8dp"
             android:contentDescription="@null"
             android:src="@drawable/ticket_notch_top" />
 
         <ImageView
             android:layout_width="4dp"
             android:layout_height="0dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
             android:layout_weight="1"
             android:contentDescription="@null"
             android:scaleType="fitXY"
             android:src="@drawable/ticket_perforation_line" />
 
         <ImageView
-            android:layout_width="12dp"
-            android:layout_height="6dp"
+            android:layout_width="16dp"
+            android:layout_height="8dp"
             android:contentDescription="@null"
             android:src="@drawable/ticket_notch_bottom" />
     </LinearLayout>
