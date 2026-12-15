@@ -294,6 +294,7 @@
         <service
             android:name="com.alive.alivengandroidapp.MediaProjectionForegroundService"
             android:foregroundServiceType="mediaProjection"
+            android:stopWithTask="true"
             android:exported="false" />
 
         <!-- Background audio playback service for ALIVE Podcasts (just_audio_background) -->

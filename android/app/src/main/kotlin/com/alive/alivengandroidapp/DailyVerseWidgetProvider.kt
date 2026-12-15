@@ -6,6 +6,16 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -236,6 +246,14 @@ class DailyVerseWidgetProvider : AppWidgetProvider() {
                     if (isSingleRow) android.view.View.GONE else android.view.View.VISIBLE
                 )
 
+                val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280) ?: 280
+                val ticketBmp = buildTicketBackgroundBitmap(
+                    context = context,
+                    widthDp = minWidthDp.coerceAtLeast(180),
+                    heightDp = minHeightDp.coerceAtLeast(56),
+                )
+                views.setImageViewBitmap(R.id.widget_bg_image, ticketBmp)
+
                 // Launch app when user taps the widget
                 val launchIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -252,6 +270,66 @@ class DailyVerseWidgetProvider : AppWidgetProvider() {
             } catch (e: Exception) {
                 Log.w(TAG, "Error updating Daily Verse widget $appWidgetId", e)
             }
+        }
+
+        private fun buildTicketBackgroundBitmap(
+            context: Context,
+            widthDp: Int,
+            heightDp: Int
+        ): Bitmap {
+            val density = context.resources.displayMetrics.density.coerceIn(1.0f, 3.5f)
+            val w = (widthDp * density).toInt().coerceIn(360, 1400)
+            val h = (heightDp * density).toInt().coerceIn(112, 1200)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+
+            val cornerR = 18f * density
+            val strokeW = 1f * density
+            val halfStroke = strokeW / 2f
+            val notchR = 8f * density
+            // Align notch center with the 16dp perforation divider right before the 92dp right stub
+            val notchCenterX = (w - (92f + 8f) * density).coerceIn(cornerR + notchR + 4f, w - cornerR - notchR - 4f)
+
+            val outerRect = RectF(halfStroke, halfStroke, w - halfStroke, h - halfStroke)
+            val ticketPath = Path().apply {
+                addRoundRect(outerRect, cornerR, cornerR, Path.Direction.CW)
+            }
+            val topNotchPath = Path().apply {
+                addCircle(notchCenterX, 0f, notchR, Path.Direction.CW)
+            }
+            val bottomNotchPath = Path().apply {
+                addCircle(notchCenterX, h.toFloat(), notchR, Path.Direction.CW)
+            }
+            ticketPath.op(topNotchPath, Path.Op.DIFFERENCE)
+            ticketPath.op(bottomNotchPath, Path.Op.DIFFERENCE)
+
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                shader = LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    Color.parseColor("#0D1F1A"),
+                    Color.parseColor("#111827"),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawPath(ticketPath, bgPaint)
+
+            // Crisp gold border tracing outer corners AND both semicircle notches
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokeW
+                color = Color.parseColor("#33FACC15")
+            }
+            canvas.drawPath(ticketPath, strokePaint)
+
+            // Ensure notch interiors stay 100% alpha=0 transparent
+            val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+            }
+            canvas.drawCircle(notchCenterX, 0f, (notchR - halfStroke).coerceAtLeast(1f), clearPaint)
+            canvas.drawCircle(notchCenterX, h.toFloat(), (notchR - halfStroke).coerceAtLeast(1f), clearPaint)
+
+            return bmp
         }
     }
 }

@@ -25,6 +25,7 @@ class MediaProjectionForegroundService : Service() {
         const val ACTION_STOP = "com.alive.alivengandroidapp.ACTION_STOP_SCREEN_SHARE"
 
         private val isForegroundReady = AtomicBoolean(false)
+        private val userInitiatedGrant = AtomicBoolean(false)
         private val pendingCallbacks = CopyOnWriteArrayList<(Boolean) -> Unit>()
         private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -33,6 +34,7 @@ class MediaProjectionForegroundService : Service() {
                 onReady?.let { cb -> mainHandler.post { cb(true) } }
                 return
             }
+            userInitiatedGrant.set(true)
 
             if (onReady != null) {
                 val invoked = AtomicBoolean(false)
@@ -88,7 +90,7 @@ class MediaProjectionForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        if (intent?.action != ACTION_START || !userInitiatedGrant.getAndSet(false)) {
             isForegroundReady.set(false)
             stopForegroundCompat()
             stopSelf()

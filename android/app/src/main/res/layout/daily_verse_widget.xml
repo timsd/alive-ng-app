@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/daily_verse_widget_bg"
-    android:orientation="horizontal">
+    android:layout_height="match_parent">
+
+    <!-- Programmatic ticket background with true transparent top & bottom semicircle cutouts -->
+    <ImageView
+        android:id="@+id/widget_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/daily_verse_widget_bg" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
 
     <!-- LEFT MAIN TICKET BODY: Today's Scripture Verse + Reference + Footer -->
     <LinearLayout
@@ -76,18 +88,16 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- TICKET PERFORATION DIVIDER WITH TOP & BOTTOM SEMICIRCLE BEVEL NOTCHES -->
+    <!-- TICKET PERFORATION DIVIDER ALIGNED WITH TRANSPARENT SEMICIRCLE NOTCHES -->
     <LinearLayout
         android:layout_width="16dp"
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <ImageView
+        <View
             android:layout_width="16dp"
-            android:layout_height="8dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ticket_notch_top" />
+            android:layout_height="9dp" />
 
         <ImageView
             android:layout_width="4dp"
@@ -97,11 +107,9 @@
             android:scaleType="fitXY"
             android:src="@drawable/ticket_perforation_line" />
 
-        <ImageView
+        <View
             android:layout_width="16dp"
-            android:layout_height="8dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ticket_notch_bottom" />
+            android:layout_height="9dp" />
     </LinearLayout>
 
     <!-- RIGHT COMPACT STUB: Digital Clock (Top) + Date (Bottom) -->
@@ -125,8 +133,11 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.14"
-                android:text="ALIVE"
+                android:layout_marginBottom="4dp"
+                android:gravity="center"
+                android:letterSpacing="0.10"
+                android:maxLines="1"
+                android:text="ALIVE-NG"
                 android:textColor="#94A3B8"
                 android:textSize="9sp"
                 android:textStyle="bold" />
@@ -213,4 +224,5 @@
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>

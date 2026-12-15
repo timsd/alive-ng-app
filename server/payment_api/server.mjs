@@ -501,6 +501,7 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
       let appKey = appParam;
       if (!appKey) {
         if (upperRef.startsWith('WJ-') || upperRef.startsWith('WJ_')) appKey = 'wonder_junction';
+        else if (upperRef.startsWith('KOTK-') || upperRef.startsWith('KOTK_')) appKey = 'keepers_of_the_kingdom';
         else if (upperRef.startsWith('DP_PART_') || upperRef.startsWith('DP-')) appKey = 'disciple_path';
         else if (upperRef.startsWith('MEET-')) appKey = 'alive_meet';
         else appKey = 'alive_ng';
@@ -512,6 +513,12 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
           scheme: 'wonderjunction',
           accent: '#0F766E',
           bg: '#F0FDFA',
+        },
+        keepers_of_the_kingdom: {
+          name: 'Keepers of the Kingdom',
+          scheme: 'keepers',
+          accent: '#D97706',
+          bg: '#FFFBEB',
         },
         disciple_path: {
           name: 'Disciple Path',
