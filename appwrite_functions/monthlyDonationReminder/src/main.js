@@ -46,29 +46,70 @@ const NOTIFICATION_MESSAGES = {
   },
 };
 
+function formatCurrencyAmount(amount, currency = 'NGN') {
+  const cur = String(currency || 'NGN').trim().toUpperCase();
+  const num = Number(amount) || 0;
+  const formatted = Number.isInteger(num)
+    ? num.toLocaleString('en-US')
+    : num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (cur === 'NGN') return `₦${formatted}`;
+  if (cur === 'USD') return `$${formatted}`;
+  return `${cur} ${formatted}`;
+}
+
+function buildDonorSummaryText(summary) {
+  if (!summary) return '';
+  const totalParts = Object.entries(summary.totalsByCurrency)
+    .filter(([, amt]) => amt > 0)
+    .map(([cur, amt]) => formatCurrencyAmount(amt, cur));
+  if (totalParts.length === 0) return '';
+
+  const splitParts = [];
+  for (const [designation, curMap] of Object.entries(summary.byDesignation)) {
+    for (const [cur, amt] of Object.entries(curMap)) {
+      if (amt > 0) {
+        splitParts.push(`${formatCurrencyAmount(amt, cur)} (${designation})`);
+      }
+    }
+  }
+
+  const totalLabel = totalParts.join(' + ');
+  if (splitParts.length > 1) {
+    return `${splitParts.join(', ')} — Total: ${totalLabel}`;
+  }
+  if (splitParts.length === 1) {
+    return `${splitParts[0]} (Total: ${totalLabel})`;
+  }
+  return `Total: ${totalLabel}`;
+}
+
 const THANK_YOU_MESSAGES = {
   en: {
     title: 'Thank You for Giving This Month',
-    body: (name) =>
-      `Dear ${name}, thank you for donating for the ministry this month! Your generosity is advancing the Gospel and blessing lives.`,
+    body: (name, summaryText) => summaryText
+      ? `Dear ${name}, thank you for donating this month: ${summaryText}. Your generosity is advancing the Gospel and blessing lives.`
+      : `Dear ${name}, thank you for donating for the ministry this month! Your generosity is advancing the Gospel and blessing lives.`,
     action: 'View Impact',
   },
   yo: {
     title: 'O Seun fun Itore Osu Yii',
-    body: (name) =>
-      `Olùfẹ́ ${name}, o ṣeun gan-an fún ìtọrẹ tí o ṣe fún iṣẹ́ ìhìnrere ní oṣù yìí! Ìfẹ́ àti ìtìlẹ́yìn rẹ ń mú ìbùkún wá.`,
+    body: (name, summaryText) => summaryText
+      ? `Olùfẹ́ ${name}, o ṣeun fún ìtọrẹ oṣù yìí: ${summaryText}. Ìtìlẹ́yìn rẹ ń mú ìbùkún wá.`
+      : `Olùfẹ́ ${name}, o ṣeun gan-an fún ìtọrẹ tí o ṣe fún iṣẹ́ ìhìnrere ní oṣù yìí! Ìfẹ́ àti ìtìlẹ́yìn rẹ ń mú ìbùkún wá.`,
     action: 'Wo Ise Wa',
   },
   ig: {
     title: 'Daalu Maka Onyinye Gi n\'Onwa A',
-    body: (name) =>
-      `Ndeewo ${name}, daalu nke ukwuu maka onyinye i nyere maka ozi oma n'onwa a! Obi oma gi na-agbasa Ozi Oma.`,
+    body: (name, summaryText) => summaryText
+      ? `Ndeewo ${name}, daalu maka onyinye gi n'onwa a: ${summaryText}. Obi oma gi na-agbasa Ozi Oma.`
+      : `Ndeewo ${name}, daalu nke ukwuu maka onyinye i nyere maka ozi oma n'onwa a! Obi oma gi na-agbasa Ozi Oma.`,
     action: 'Lee Oru Anyi',
   },
   ha: {
     title: 'Mun Gode da Gudummawar Wannan Wata',
-    body: (name) =>
-      `Barka ${name}, mun gode kwarai da gudummawar da kuka bayar ga hidimar a wannan wata! Alherin ku na ciyar da aikin gaba.`,
+    body: (name, summaryText) => summaryText
+      ? `Barka ${name}, mun gode da gudummawar wannan wata: ${summaryText}. Alherin ku na ciyar da aikin gaba.`
+      : `Barka ${name}, mun gode kwarai da gudummawar da kuka bayar ga hidimar a wannan wata! Alherin ku na ciyar da aikin gaba.`,
     action: 'Duba Ayyuka',
   },
 };
@@ -309,6 +350,69 @@ module.exports = async ({ req, res, log, error }) => {
 
   const monthlyDonorUserIds = new Set();
   const monthlyDonorEmails = new Set();
+  const donorSummaries = new Map();
+  const processedDonationIds = new Set();
+
+  function addDonationToSummary(key, currency, amount, designation) {
+    if (!key) return;
+    let entry = donorSummaries.get(key);
+    if (!entry) {
+      entry = { totalsByCurrency: {}, byDesignation: {} };
+      donorSummaries.set(key, entry);
+    }
+    entry.totalsByCurrency[currency] =
+      (entry.totalsByCurrency[currency] || 0) + amount;
+    if (!entry.byDesignation[designation]) {
+      entry.byDesignation[designation] = {};
+    }
+    entry.byDesignation[designation][currency] =
+      (entry.byDesignation[designation][currency] || 0) + amount;
+  }
+
+  function extractSplitsFromRecord(dDoc, totalAmount) {
+    let meta = {};
+    try {
+      meta = typeof dDoc?.metadata === 'string'
+        ? JSON.parse(dDoc.metadata)
+        : (dDoc?.metadata && typeof dDoc.metadata === 'object' ? dDoc.metadata : {});
+    } catch (_) {
+      meta = {};
+    }
+    const rawAllocations =
+      meta?.allocations || meta?.fund_allocations || meta?.splits || meta?.items;
+    if (Array.isArray(rawAllocations) && rawAllocations.length > 0) {
+      const parsed = rawAllocations
+        .map((item) => {
+          const label = String(
+            item?.designation || item?.purpose || item?.title || item?.name || '',
+          ).trim();
+          const amt = Number(item?.amount ?? item?.value ?? 0);
+          return label && Number.isFinite(amt) && amt > 0 ? { label, amt } : null;
+        })
+        .filter(Boolean);
+      if (parsed.length > 0) return parsed;
+    }
+
+    const fundDesignations = Array.isArray(meta?.fund_designations)
+      ? meta.fund_designations.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    if (fundDesignations.length > 1 && totalAmount > 0) {
+      const perItem = Number((totalAmount / fundDesignations.length).toFixed(2));
+      return fundDesignations.map((label) => ({ label, amt: perItem }));
+    }
+
+    const singleLabel = String(
+      dDoc?.purpose ||
+        dDoc?.project_title ||
+        meta?.fund_designation ||
+        fundDesignations[0] ||
+        'Ministry Support',
+    )
+      .replace(/^Split donation:\s*/i, '')
+      .trim() || 'Ministry Support';
+    return [{ label: singleLabel, amt: totalAmount }];
+  }
+
   try {
     let dCursor = null;
     do {
@@ -325,12 +429,38 @@ module.exports = async ({ req, res, log, error }) => {
       );
       if (!dPage.documents.length) break;
       for (const dDoc of dPage.documents) {
+        if (processedDonationIds.has(dDoc.$id)) continue;
         const status = String(dDoc?.status || '').trim().toLowerCase();
         if (['verified', 'success', 'completed', 'paid'].includes(status)) {
+          processedDonationIds.add(dDoc.$id);
           const uid = String(dDoc?.user_id || '').trim();
-          const email = String(dDoc?.donor_email || '').trim().toLowerCase();
-          if (uid && uid !== 'guest') monthlyDonorUserIds.add(uid);
-          if (email) monthlyDonorEmails.add(email);
+          const email = String(
+            dDoc?.donor_email || dDoc?.user_email || dDoc?.email || '',
+          )
+            .trim()
+            .toLowerCase();
+          const currency = String(dDoc?.currency || 'NGN').trim().toUpperCase();
+          const rawAmount = Number(dDoc?.amount);
+          const amount =
+            Number.isFinite(rawAmount) && rawAmount > 0
+              ? rawAmount
+              : (Number(dDoc?.amount_kobo) || 0) / 100;
+          const splits = extractSplitsFromRecord(dDoc, amount);
+
+          if (uid && uid !== 'guest') {
+            monthlyDonorUserIds.add(uid);
+            for (const sp of splits) {
+              addDonationToSummary(`uid:${uid}`, currency, sp.amt, sp.label);
+            }
+          }
+          if (email) {
+            monthlyDonorEmails.add(email);
+            if (!uid || uid === 'guest') {
+              for (const sp of splits) {
+                addDonationToSummary(`email:${email}`, currency, sp.amt, sp.label);
+              }
+            }
+          }
         }
       }
       dCursor = dPage.documents.at(-1)?.$id ?? null;
@@ -409,8 +539,12 @@ module.exports = async ({ req, res, log, error }) => {
       const lang = user.prefs?.language || user.prefs?.locale || 'en';
       const messages = getLocalizedMessage(lang, donatedThisMonth);
       const displayName = user.name?.split(' ')[0] || 'Friend';
+      const summaryObj =
+        donorSummaries.get(`uid:${user.$id}`) ||
+        (userEmail ? donorSummaries.get(`email:${userEmail}`) : null);
+      const summaryText = donatedThisMonth ? buildDonorSummaryText(summaryObj) : '';
       const bodyText = donatedThisMonth
-        ? messages.body(displayName)
+        ? messages.body(displayName, summaryText)
         : messages.body(displayName, isEndOfMonthSlot && !isFirstNewMonthSlot);
 
       try {
