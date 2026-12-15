@@ -348,14 +348,18 @@ export default async ({ req, res, log, error }) => {
     let isAppTx =
       metaRaw.app_id === 'alive_nigeria_app' ||
       metaRaw.app_id === 'wonder_junction' ||
+      metaRaw.app_id === 'keepers_of_the_kingdom' ||
       metaRaw.source === 'alive_ng_app' ||
       metaRaw.source === 'wonder_junction_app' ||
+      metaRaw.source === 'keepers_app' ||
       metaRaw.source === 'web_donation_page' ||
       Boolean(metaRaw.donation_id) ||
       String(reference).startsWith('ALIVE') ||
       String(reference).startsWith('don_') ||
       refUpper.startsWith('WJ-') ||
       refUpper.startsWith('WJ_') ||
+      refUpper.startsWith('KOTK-') ||
+      refUpper.startsWith('KOTK_') ||
       planName.startsWith('ALIVE Monthly');
 
     if (!isAppTx) {
