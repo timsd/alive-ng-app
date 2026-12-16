@@ -9,6 +9,7 @@ import '../../../services/appwrite_admin_content_service.dart';
 import '../../../services/appwrite_storage_compat_service.dart';
 import '../../../services/podcast_transcription_service.dart';
 import '../../../widgets/custom_image.dart';
+import '../../../widgets/podcast_transcript_field.dart';
 import '../podcast_episode_form_dialog.dart' show PodcastEpisodeFormDialog;
 import 'tract_podcast_shared.dart';
 
@@ -328,6 +329,7 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
   final _descriptionController = TextEditingController();
   final _tagsController = TextEditingController();
   final _notesController = TextEditingController();
+  final _transcriptController = TextEditingController();
 
   // Dynamic podcast categories from Appwrite with robust defaults
   List<String> _podcastCategories =
@@ -341,6 +343,10 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
   String? _selectedCoverImageName;
   String? _pendingPodcastId;
   bool _isUploading = false;
+  bool _isTranscribing = false;
+  bool _autoTranscribeOnSave = true;
+  String? _transcribeStatus;
+  bool _transcribeStatusIsError = false;
 
   @override
   void initState() {
@@ -353,6 +359,8 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
       _descriptionController.text = widget.podcast!.description;
       _tagsController.text = widget.podcast!.tags.join(', ');
       _notesController.text = widget.podcast!.notes ?? '';
+      _transcriptController.text = widget.podcast!.transcript ?? '';
+      _autoTranscribeOnSave = _transcriptController.text.trim().isEmpty;
       _selectedCategory = widget.podcast!.category;
       _selectedPodcastCategoryName = widget.podcast!.categoryDisplayName;
       _loadFeaturedState(widget.podcast!.id);
@@ -426,6 +434,7 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
     _descriptionController.dispose();
     _tagsController.dispose();
     _notesController.dispose();
+    _transcriptController.dispose();
     super.dispose();
   }
 
@@ -622,6 +631,24 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
                       ),
                       const SizedBox(height: 16),
 
+                      // Audio Transcript (WebVTT .vtt)
+                      PodcastTranscriptField(
+                        controller: _transcriptController,
+                        hasAudioSource:
+                            (widget.podcast?.audioUrl ?? '').trim().isNotEmpty,
+                        isBusy: _isUploading,
+                        isTranscribing: _isTranscribing,
+                        autoTranscribeOnSave: _autoTranscribeOnSave,
+                        onAutoTranscribeOnSaveChanged: (value) {
+                          setState(() => _autoTranscribeOnSave = value);
+                        },
+                        onAutoGeneratePressed: _autoGenerateShowTranscript,
+                        labelText: 'Audio Transcript (WebVTT .vtt)',
+                        statusMessage: _transcribeStatus,
+                        statusIsError: _transcribeStatusIsError,
+                      ),
+                      const SizedBox(height: 16),
+
                       // Featured toggle
                       SwitchListTile(
                         title: const Text('Featured Podcast'),
@@ -761,6 +788,63 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
     }
   }
 
+  Future<void> _autoGenerateShowTranscript() async {
+    final audioUrl = (widget.podcast?.audioUrl ?? '').trim();
+    if (audioUrl.isEmpty) {
+      setState(() {
+        _transcribeStatus =
+            'No show audio is attached. You can paste WebVTT/SRT above or auto-generate per episode.';
+        _transcribeStatusIsError = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _isTranscribing = true;
+      _transcribeStatus = 'Generating synced WebVTT (.vtt)...';
+      _transcribeStatusIsError = false;
+    });
+
+    try {
+      final result =
+          await PodcastTranscriptionService.instance.transcribeAudioToWebVtt(
+        audioUrl: audioUrl,
+        podcastId: _pendingPodcastId ?? widget.podcast?.id ?? '',
+        collection: 'podcasts',
+        title: _titleController.text.trim(),
+        speaker: _hostController.text.trim(),
+        saveToAppwrite: false,
+      );
+      if (!mounted) return;
+      if (result.ok) {
+        setState(() {
+          _transcriptController.text = result.webvtt;
+          _autoTranscribeOnSave = false;
+          _transcribeStatus =
+              'Generated ${result.segmentsCount} synced WebVTT cues'
+              '${result.provider.isNotEmpty ? ' via ${result.provider}' : ''}.';
+          _transcribeStatusIsError = false;
+        });
+      } else {
+        setState(() {
+          _transcribeStatus =
+              result.errorMessage ?? 'Unable to transcribe audio.';
+          _transcribeStatusIsError = true;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _transcribeStatus = ErrorHandler.getUserFriendlyMessage(e);
+        _transcribeStatusIsError = true;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isTranscribing = false);
+      }
+    }
+  }
+
   void _savePodcast() async {
     if (_formKey.currentState!.validate()) {
       setState(() {
@@ -810,7 +894,9 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
           notes: _notesController.text.trim().isNotEmpty
               ? _notesController.text.trim()
               : widget.podcast?.notes,
-          transcript: widget.podcast?.transcript,
+          transcript: _transcriptController.text.trim().isNotEmpty
+              ? _transcriptController.text.trim()
+              : widget.podcast?.transcript,
         );
 
         final payload = podcastPayload(
@@ -818,7 +904,9 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
           category:
               _selectedPodcastCategoryName ?? podcast.categoryDisplayName,
           notes: _notesController.text.trim(),
-          transcript: widget.podcast?.transcript,
+          transcript: _transcriptController.text.trim().isNotEmpty
+              ? _transcriptController.text.trim()
+              : widget.podcast?.transcript,
         );
         await contentService.upsertDocument(
           'podcasts',
