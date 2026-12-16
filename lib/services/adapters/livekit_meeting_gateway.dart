@@ -1345,9 +1345,25 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
               maxFramerate: 30,
               maxBitrate: 1500000,
             ),
+            screenShareEncoding: lk.VideoEncoding(
+              maxFramerate: 15,
+              maxBitrate: 3500000,
+            ),
+            degradationPreference: lk.DegradationPreference.maintainResolution,
+            screenShareSimulcastLayers: [
+              lk.VideoParametersPresets.screenShareH720FPS15,
+              lk.VideoParametersPresets.screenShareH1080FPS15,
+            ],
           ),
           defaultScreenShareCaptureOptions: lk.ScreenShareCaptureOptions(
             captureScreenAudio: true,
+            params: lk.VideoParameters(
+              dimensions: lk.VideoDimensionsPresets.h1080_169,
+              encoding: lk.VideoEncoding(
+                maxBitrate: 3500000,
+                maxFramerate: 15,
+              ),
+            ),
           ),
           // Enable adaptive stream for better connection quality
           adaptiveStream: true,
@@ -1663,13 +1679,21 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
         _isScreenShareEnabled = false;
       }
       try {
-        // Standard conferencing: stream screen video AND computer/tab audio together
+        // Standard conferencing: stream crisp 1080p text-detail screen video AND computer/tab audio together
+        const crispScreenParams = lk.VideoParameters(
+          dimensions: lk.VideoDimensionsPresets.h1080_169,
+          encoding: lk.VideoEncoding(
+            maxBitrate: 3500000,
+            maxFramerate: 15,
+          ),
+        );
         await participant
             .setScreenShareEnabled(
               shouldEnable,
               captureScreenAudio: true,
               screenShareCaptureOptions: const lk.ScreenShareCaptureOptions(
                 captureScreenAudio: true,
+                params: crispScreenParams,
               ),
             )
             .timeout(const Duration(seconds: 12));
@@ -1683,10 +1707,22 @@ class LiveKitMeetingGateway with ChangeNotifier implements MeetingGateway {
       } catch (e) {
         debugPrint('[LiveKitMeetingGateway] toggleScreenShare with audio note: $e');
         if (shouldEnable) {
-          // Fallback: If browser/platform denies screen audio capture, continue with video share
+          // Fallback: If browser/platform denies screen audio capture, continue with crisp 1080p video share
           try {
             await participant
-                .setScreenShareEnabled(shouldEnable)
+                .setScreenShareEnabled(
+                  shouldEnable,
+                  screenShareCaptureOptions: const lk.ScreenShareCaptureOptions(
+                    captureScreenAudio: false,
+                    params: lk.VideoParameters(
+                      dimensions: lk.VideoDimensionsPresets.h1080_169,
+                      encoding: lk.VideoEncoding(
+                        maxBitrate: 3500000,
+                        maxFramerate: 15,
+                      ),
+                    ),
+                  ),
+                )
                 .timeout(const Duration(seconds: 12));
             _isScreenShareEnabled = true;
             await MeetingPipService.instance.setRequestingScreenShare(false);
