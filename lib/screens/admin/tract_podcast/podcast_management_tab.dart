@@ -992,6 +992,9 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
         setState(() {
           _transcriptController.text = result.webvtt;
           _autoTranscribeOnSave = false;
+          if ((result.optimizedAudioUrl ?? '').trim().isNotEmpty) {
+            _uploadedAudioUrl = result.optimizedAudioUrl!.trim();
+          }
           _transcribeStatus =
               'Generated ${result.segmentsCount} synced WebVTT cues'
               '${result.provider.isNotEmpty ? ' via ${result.provider}' : ''}.';

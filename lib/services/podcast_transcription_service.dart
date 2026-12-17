@@ -14,6 +14,7 @@ class PodcastTranscriptionResult {
   final String durationFormatted;
   final bool savedToAppwrite;
   final bool notConfigured;
+  final String? optimizedAudioUrl;
   final String? errorMessage;
 
   const PodcastTranscriptionResult({
@@ -26,6 +27,7 @@ class PodcastTranscriptionResult {
     this.durationFormatted = '',
     this.savedToAppwrite = false,
     this.notConfigured = false,
+    this.optimizedAudioUrl,
     this.errorMessage,
   });
 }
@@ -115,6 +117,7 @@ class PodcastTranscriptionService {
           durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
           durationFormatted: data['durationFormatted']?.toString() ?? '',
           savedToAppwrite: data['savedToAppwrite'] == true,
+          optimizedAudioUrl: data['optimizedAudioUrl']?.toString(),
           errorMessage: vtt.trim().isEmpty
               ? 'Server returned an empty WebVTT transcript.'
               : null,

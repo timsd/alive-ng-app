@@ -24,8 +24,9 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 const DIRECT_UPLOAD_LIMIT_BYTES = 20 * 1024 * 1024; // Keep well below Groq/OpenAI 25 MB limit
-const MAX_AUDIO_DOWNLOAD_BYTES = 220 * 1024 * 1024; // Matches Flutter Admin 200 MB cap + margin
+const MAX_AUDIO_DOWNLOAD_BYTES = 460 * 1024 * 1024; // Matches Flutter Admin 450 MB cap + margin
 const CHUNK_DURATION_SECONDS = 600; // 10 minutes per speech chunk (~3.5 MB at 48kbps)
+const OPTIMIZE_THRESHOLD_BYTES = 12 * 1024 * 1024; // Compress >12 MB or non-M4A/MP3 uploads to 80kbps M4A (AAC-LC)
 
 const TRUSTED_DOWNLOAD_HOSTS = new Set([
   'api.alivenigeria.org',
@@ -366,7 +367,7 @@ async function downloadAudioToFile(audioUrl, targetPath, { appwriteApiKey, appwr
   }
   const declaredLen = Number(res.headers.get('content-length') || 0);
   if (declaredLen > MAX_AUDIO_DOWNLOAD_BYTES) {
-    throw new Error('Audio file exceeds 220 MB transcription limit.');
+    throw new Error('Audio file exceeds 460 MB processing limit.');
   }
 
   let downloaded = 0;
@@ -377,8 +378,8 @@ async function downloadAudioToFile(audioUrl, targetPath, { appwriteApiKey, appwr
   nodeStream.on('data', (chunk) => {
     downloaded += chunk.length;
     if (downloaded > MAX_AUDIO_DOWNLOAD_BYTES) {
-      nodeStream.destroy(new Error('Audio stream exceeded 220 MB transcription limit.'));
-      limiter.destroy(new Error('Audio stream exceeded 220 MB transcription limit.'));
+      nodeStream.destroy(new Error('Audio stream exceeded 460 MB processing limit.'));
+      limiter.destroy(new Error('Audio stream exceeded 460 MB processing limit.'));
       return;
     }
     limiter.push(chunk);
@@ -388,6 +389,112 @@ async function downloadAudioToFile(audioUrl, targetPath, { appwriteApiKey, appwr
 
   await pipeline(limiter, fs.createWriteStream(targetPath));
   return downloaded;
+}
+
+function parseAppwriteStorageUrl(audioUrl, endpointHost) {
+  try {
+    const u = new URL(audioUrl);
+    if (!endpointHost || u.hostname.toLowerCase() !== endpointHost.toLowerCase()) return null;
+    const m = u.pathname.match(/\/storage\/buckets\/([^/]+)\/files\/([^/]+)\/(?:view|download)/);
+    if (!m) return null;
+    return { bucketId: decodeURIComponent(m[1]), fileId: decodeURIComponent(m[2]) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compresses oversized or heavy-format podcast audio (e.g. .mpeg/.wav) to
+ * Spotify/Apple-standard 80 kbps AAC-LC (.m4a, 44.1 kHz, +faststart) in
+ * Appwrite Storage and replaces the original oversized file safely.
+ */
+async function optimizeStoredPodcastAudio({
+  rawFile,
+  downloadedBytes,
+  extGuess,
+  audioUrl,
+  endpoint,
+  endpointHost,
+  projectId,
+  apiKey,
+  tmpDir,
+  log,
+}) {
+  const ref = parseAppwriteStorageUrl(audioUrl, endpointHost);
+  if (!ref || ref.bucketId !== 'podcast_media' || !apiKey) return null;
+
+  const isHeavyExt = !['.m4a', '.mp3'].includes(extGuess);
+  if (!isHeavyExt && downloadedBytes <= OPTIMIZE_THRESHOLD_BYTES) return null;
+
+  const outPath = path.join(tmpDir, 'optimized_podcast.m4a');
+  await execFileAsync(
+    'ffmpeg',
+    [
+      '-y',
+      '-i', rawFile,
+      '-vn',
+      '-ac', '1',
+      '-ar', '44100',
+      '-c:a', 'aac',
+      '-b:a', '80k',
+      '-movflags', '+faststart',
+      outPath,
+    ],
+    { timeout: 240_000 },
+  );
+
+  const stat = await fsp.stat(outPath).catch(() => null);
+  if (!stat || stat.size <= 0 || stat.size >= downloadedBytes * 0.85) {
+    return null;
+  }
+
+  const bytes = await fsp.readFile(outPath);
+  const form = new FormData();
+  form.append('fileId', 'unique()');
+  form.append('file', new Blob([bytes], { type: 'audio/mp4' }), `${Date.now()}_podcast_optimized.m4a`);
+  form.append('permissions[]', 'read("any")');
+
+  const uploadRes = await fetch(`${endpoint}/storage/buckets/${encodeURIComponent(ref.bucketId)}/files`, {
+    method: 'POST',
+    headers: {
+      'X-Appwrite-Project': projectId,
+      'X-Appwrite-Key': apiKey,
+    },
+    body: form,
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!uploadRes.ok) {
+    log(`Audio optimization upload skipped (HTTP ${uploadRes.status})`);
+    return null;
+  }
+  const uploaded = await uploadRes.json();
+  const newFileId = uploaded?.$id;
+  if (!newFileId) return null;
+
+  const optimizedUrl = `${endpoint}/storage/buckets/${encodeURIComponent(ref.bucketId)}/files/${encodeURIComponent(newFileId)}/view?project=${encodeURIComponent(projectId)}`;
+
+  // Delete old oversized file only after the optimized .m4a is safely stored.
+  await fetch(
+    `${endpoint}/storage/buckets/${encodeURIComponent(ref.bucketId)}/files/${encodeURIComponent(ref.fileId)}`,
+    {
+      method: 'DELETE',
+      headers: {
+        'X-Appwrite-Project': projectId,
+        'X-Appwrite-Key': apiKey,
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  ).catch(() => {});
+
+  log(
+    `Optimized podcast audio: ${(downloadedBytes / 1024 / 1024).toFixed(1)} MB (${extGuess}) -> ` +
+    `${(stat.size / 1024 / 1024).toFixed(1)} MB (.m4a 80kbps AAC)`,
+  );
+  return {
+    optimizedAudioUrl: optimizedUrl,
+    originalBytes: downloadedBytes,
+    optimizedBytes: stat.size,
+  };
 }
 
 function selectTranscriptionConfig() {
@@ -811,6 +918,25 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
       chunkFiles = [rawFile];
     }
 
+    let optimizedInfo = null;
+    const optimizePromise = ffmpegReady
+      ? optimizeStoredPodcastAudio({
+          rawFile,
+          downloadedBytes,
+          extGuess,
+          audioUrl,
+          endpoint,
+          endpointHost,
+          projectId,
+          apiKey,
+          tmpDir,
+          log,
+        }).catch((optErr) => {
+          log(`Notice optimizing stored audio: ${optErr?.message || optErr}`);
+          return null;
+        })
+      : Promise.resolve(null);
+
     let chosenProvider = providers[0];
     let lastErr = null;
     let finalSegments = null;
@@ -854,6 +980,8 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
       throw lastErr || new Error('All transcription providers failed.');
     }
 
+    optimizedInfo = await optimizePromise;
+
     const webvtt = segmentsToWebVtt(finalSegments, { speaker });
     if (!webvtt) {
       return {
@@ -869,7 +997,10 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
     let savedToAppwrite = false;
     if (saveToAppwrite && targetDocId) {
       try {
-        const updatePayload = { transcript: webvtt };
+        const updatePayload = {
+          transcript: webvtt,
+          ...(optimizedInfo?.optimizedAudioUrl ? { audio_url: optimizedInfo.optimizedAudioUrl } : {}),
+        };
         if (collection === 'podcast_episodes') {
           const existingRes = await fetch(
             `${endpoint}/databases/${databaseId}/collections/${collection}/documents/${encodeURIComponent(targetDocId)}`,
@@ -929,6 +1060,7 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
         durationFormatted: formatDurationShort(effectiveDurationSec),
         savedToAppwrite,
         webvtt,
+        ...(optimizedInfo || {}),
       },
     };
   } finally {

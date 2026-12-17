@@ -235,6 +235,9 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
         setState(() {
           _transcriptController.text = result.webvtt;
           _autoTranscribeOnSave = false;
+          if ((result.optimizedAudioUrl ?? '').trim().isNotEmpty) {
+            _uploadedAudioUrl = result.optimizedAudioUrl!.trim();
+          }
           if (_durationController.text.trim().isEmpty &&
               result.durationFormatted.isNotEmpty) {
             _durationController.text = result.durationFormatted;
