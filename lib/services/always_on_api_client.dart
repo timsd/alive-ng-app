@@ -162,6 +162,49 @@ class AlwaysOnApiClient {
     );
   }
 
+  /// Performs an authenticated GET request against the always-on Coolify Node API.
+  Future<AlwaysOnResponse> get({
+    required String path,
+    bool includeAuth = true,
+    Duration timeout = const Duration(seconds: 12),
+  }) async {
+    if (!isConfigured) {
+      return const AlwaysOnResponse(
+        statusCode: 503,
+        rawBody: '',
+        data: {'error': 'Always-on API is not configured.'},
+        fromAlwaysOn: false,
+      );
+    }
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'X-Appwrite-Project': AppwriteBackendConfig.projectId,
+    };
+    if (includeAuth) {
+      final jwt = await _getJwt();
+      if (jwt != null && jwt.isNotEmpty) {
+        headers['X-Appwrite-JWT'] = jwt;
+      }
+    }
+    final uri = Uri.parse('$baseUrl$normalizedPath');
+    http.Response response =
+        await http.get(uri, headers: headers).timeout(timeout);
+    if (response.statusCode == 401 && includeAuth && _cachedJwt != null) {
+      final freshJwt = await _getJwt(forceRefresh: true);
+      if (freshJwt != null && freshJwt.isNotEmpty) {
+        headers['X-Appwrite-JWT'] = freshJwt;
+        response = await http.get(uri, headers: headers).timeout(timeout);
+      }
+    }
+    return AlwaysOnResponse(
+      statusCode: response.statusCode,
+      rawBody: response.body,
+      data: _tryDecodeMap(response.body),
+      fromAlwaysOn: true,
+    );
+  }
+
   /// Fire-and-forget variant for non-blocking background notifications/pushes.
   Future<void> postFireAndForget({
     required String path,

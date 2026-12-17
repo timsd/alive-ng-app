@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../utils/error_handler.dart';
 import 'always_on_api_client.dart';
 
 /// Result returned by automatic podcast audio -> WebVTT (.vtt) transcription.
@@ -45,7 +46,7 @@ class PodcastTranscriptionService {
     String? speaker,
     String language = 'en',
     bool saveToAppwrite = true,
-    Duration timeout = const Duration(minutes: 4),
+    Duration timeout = const Duration(minutes: 6),
   }) async {
     final cleanUrl = audioUrl.trim();
     if (cleanUrl.isEmpty) {
@@ -71,12 +72,39 @@ class PodcastTranscriptionService {
             'speaker': speaker.trim(),
           'language': language,
           'saveToAppwrite': saveToAppwrite,
+          'async': true,
         },
-        timeout: timeout,
+        timeout: const Duration(seconds: 25),
       );
 
-      final data = resp.data;
-      if (resp.isOk && data['ok'] == true) {
+      var finalResp = resp;
+      final jobId = resp.data['jobId']?.toString().trim() ?? '';
+      if ((resp.statusCode == 202 || resp.data['async'] == true) &&
+          jobId.isNotEmpty) {
+        final deadline = DateTime.now().add(timeout);
+        while (DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(seconds: 3));
+          final poll = await AlwaysOnApiClient.instance.get(
+            path: '/api/podcasts/transcribe?jobId=${Uri.encodeQueryComponent(jobId)}',
+            timeout: const Duration(seconds: 15),
+          );
+          final status = poll.data['status']?.toString() ?? '';
+          if (status == 'done' || status == 'error' || poll.statusCode >= 400) {
+            finalResp = poll;
+            break;
+          }
+        }
+        if (finalResp.data['status'] == 'processing') {
+          return const PodcastTranscriptionResult(
+            ok: false,
+            errorMessage:
+                'Transcription is taking longer than expected. Please try again shortly.',
+          );
+        }
+      }
+
+      final data = finalResp.data;
+      if (finalResp.isOk && data['ok'] == true) {
         final vtt = data['webvtt']?.toString() ?? '';
         return PodcastTranscriptionResult(
           ok: vtt.trim().isNotEmpty,
@@ -97,17 +125,17 @@ class PodcastTranscriptionService {
       final err = data['error']?.toString().trim();
       return PodcastTranscriptionResult(
         ok: false,
-        notConfigured:
-            resp.statusCode == 503 || code == 'transcription_not_configured',
+        notConfigured: finalResp.statusCode == 503 ||
+            code == 'transcription_not_configured',
         errorMessage: (err != null && err.isNotEmpty)
             ? err
-            : 'Transcription failed (HTTP ${resp.statusCode}).',
+            : 'Transcription failed (HTTP ${finalResp.statusCode}).',
       );
     } catch (e) {
       debugPrint('PodcastTranscriptionService error: $e');
       return PodcastTranscriptionResult(
         ok: false,
-        errorMessage: e.toString(),
+        errorMessage: ErrorHandler.getUserFriendlyMessage(e),
       );
     }
   }

@@ -656,6 +656,7 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
     const reqAdapter = {
       method: nodeReq.method,
       path: pathname,
+      url: nodeReq.url,
       headers: reqHeaders,
       body: rawBody,
       bodyRaw: rawBody,
@@ -720,7 +721,7 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
         break;
       }
       case '/api/podcasts/transcribe':
-        if (nodeReq.method !== 'POST') {
+        if (nodeReq.method !== 'POST' && nodeReq.method !== 'GET') {
           resAdapter.json({ error: 'Method not allowed' }, 405);
           break;
         }

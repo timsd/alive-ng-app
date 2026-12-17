@@ -632,6 +632,18 @@ function formatDurationShort(totalSeconds) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+const _transcriptionJobs = new Map();
+const _JOB_TTL_MS = 30 * 60 * 1000;
+
+function _pruneTranscriptionJobs() {
+  const now = Date.now();
+  for (const [id, job] of _transcriptionJobs.entries()) {
+    if (now - job.updatedAt > _JOB_TTL_MS) {
+      _transcriptionJobs.delete(id);
+    }
+  }
+}
+
 export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
   const endpoint = (
     process.env.APPWRITE_ENDPOINT ||
@@ -652,6 +664,30 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
     : await authorizeMediaAdmin(callerUserId, endpoint, projectId, databaseId, apiKey);
   if (!auth.ok) {
     return res.json({ ok: false, error: auth.error }, auth.status);
+  }
+
+  _pruneTranscriptionJobs();
+
+  if (String(req?.method || 'POST').toUpperCase() === 'GET') {
+    let jobId = '';
+    try {
+      const parsedUrl = new URL(String(req.url || req.path || ''), 'http://localhost');
+      jobId = String(parsedUrl.searchParams.get('jobId') || '').trim();
+    } catch (_) {}
+    if (!jobId) {
+      return res.json({ ok: false, error: 'jobId query parameter is required.' }, 400);
+    }
+    const job = _transcriptionJobs.get(jobId);
+    if (!job || (!isInternalAdmin && job.ownerUserId && job.ownerUserId !== callerUserId)) {
+      return res.json({ ok: false, error: 'Transcription job not found or expired.' }, 404);
+    }
+    if (job.status === 'done') {
+      return res.json({ ok: true, status: 'done', ...job.result }, 200);
+    }
+    if (job.status === 'error') {
+      return res.json({ ok: false, status: 'error', error: job.error || 'Transcription failed.' }, 200);
+    }
+    return res.json({ ok: true, status: job.status || 'processing', jobId }, 200);
   }
 
   let body = {};
@@ -699,8 +735,9 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
     );
   }
 
-  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'alive-stt-'));
-  try {
+  const runJob = async () => {
+    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'alive-stt-'));
+    try {
     const extGuess = (() => {
       try {
         const cleanPath = new URL(audioUrl).pathname;
@@ -774,24 +811,30 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
 
     for (const cfg of providers) {
       try {
-        const chunkOutputs = [];
-        for (let i = 0; i < chunkFiles.length; i++) {
-          const chunkPath = chunkFiles[i];
-          const probedDur = ffmpegReady ? await probeDurationSeconds(chunkPath) : 0;
-          const result = cfg.provider === 'gemini'
-            ? await transcribeSingleChunkGemini(chunkPath, cfg, {
-                language,
-                prompt,
-                chunkDurationSec: probedDur,
-              })
-            : cfg.provider === 'deepgram'
-              ? await transcribeChunkDeepgram(chunkPath, cfg, { language })
-              : await transcribeSingleChunkOpenAiCompatible(chunkPath, cfg, { language, prompt });
-          chunkOutputs.push({
-            segments: result.segments,
-            durationSeconds: probedDur > 0 ? probedDur : result.durationSeconds,
-          });
-        }
+        const chunkOutputs = new Array(chunkFiles.length);
+        const concurrency = chunkFiles.length > 1 ? 3 : 1;
+        let nextIndex = 0;
+        const worker = async () => {
+          while (nextIndex < chunkFiles.length) {
+            const i = nextIndex++;
+            const chunkPath = chunkFiles[i];
+            const probedDur = ffmpegReady ? await probeDurationSeconds(chunkPath) : 0;
+            const result = cfg.provider === 'gemini'
+              ? await transcribeSingleChunkGemini(chunkPath, cfg, {
+                  language,
+                  prompt,
+                  chunkDurationSec: probedDur,
+                })
+              : cfg.provider === 'deepgram'
+                ? await transcribeChunkDeepgram(chunkPath, cfg, { language })
+                : await transcribeSingleChunkOpenAiCompatible(chunkPath, cfg, { language, prompt });
+            chunkOutputs[i] = {
+              segments: result.segments,
+              durationSeconds: probedDur > 0 ? probedDur : result.durationSeconds,
+            };
+          }
+        };
+        await Promise.all(Array.from({ length: concurrency }, () => worker()));
         finalSegments = mergeChunkSegments(chunkOutputs);
         chosenProvider = cfg;
         break;
@@ -807,10 +850,10 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
 
     const webvtt = segmentsToWebVtt(finalSegments, { speaker });
     if (!webvtt) {
-      return res.json(
-        { ok: false, error: 'No speech segments could be detected in the uploaded audio.' },
-        422,
-      );
+      return {
+        status: 422,
+        payload: { ok: false, error: 'No speech segments could be detected in the uploaded audio.' },
+      };
     }
 
     const effectiveDurationSec = totalDurationSec > 0
@@ -867,8 +910,9 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
       `${chunkFiles.length} chunk(s), savedToAppwrite=${savedToAppwrite}).`,
     );
 
-    return res.json(
-      {
+    return {
+      status: 200,
+      payload: {
         ok: true,
         format: 'webvtt',
         provider: chosenProvider.provider,
@@ -880,15 +924,57 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
         savedToAppwrite,
         webvtt,
       },
-      200,
-    );
+    };
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+  };
+
+  if (body.async === true) {
+    const jobId = `stt_${crypto.randomUUID()}`;
+    _transcriptionJobs.set(jobId, {
+      status: 'processing',
+      ownerUserId: callerUserId,
+      updatedAt: Date.now(),
+    });
+    void runJob()
+      .then((outcome) => {
+        if (outcome.status === 200 && outcome.payload?.ok) {
+          _transcriptionJobs.set(jobId, {
+            status: 'done',
+            ownerUserId: callerUserId,
+            result: outcome.payload,
+            updatedAt: Date.now(),
+          });
+        } else {
+          _transcriptionJobs.set(jobId, {
+            status: 'error',
+            ownerUserId: callerUserId,
+            error: outcome.payload?.error || 'Podcast transcription failed.',
+            updatedAt: Date.now(),
+          });
+        }
+      })
+      .catch((err) => {
+        error(`Async podcast transcription failed (${jobId}): ${err?.stack || err?.message || err}`);
+        _transcriptionJobs.set(jobId, {
+          status: 'error',
+          ownerUserId: callerUserId,
+          error: err?.message || 'Podcast transcription failed.',
+          updatedAt: Date.now(),
+        });
+      });
+    return res.json({ ok: true, async: true, status: 'processing', jobId }, 202);
+  }
+
+  try {
+    const outcome = await runJob();
+    return res.json(outcome.payload, outcome.status);
   } catch (err) {
     error(`Podcast transcription failed: ${err?.stack || err?.message || err}`);
     return res.json(
       { ok: false, error: err?.message || 'Podcast transcription failed.' },
       500,
     );
-  } finally {
-    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
