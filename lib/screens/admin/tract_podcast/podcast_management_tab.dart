@@ -1057,6 +1057,22 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
           payload,
         );
 
+        PodcastTranscriptionResult? autoResult;
+        if (audioUrl != null &&
+            audioUrl.trim().isNotEmpty &&
+            _transcriptController.text.trim().isEmpty &&
+            _autoTranscribeOnSave) {
+          autoResult = await PodcastTranscriptionService.instance
+              .transcribeAudioToWebVtt(
+            audioUrl: audioUrl,
+            podcastId: podcast.id,
+            collection: 'podcasts',
+            title: podcast.title,
+            speaker: podcast.host,
+            saveToAppwrite: true,
+          );
+        }
+
         try {
           if (_isFeatured) {
             await contentService.upsertDocument(
@@ -1083,14 +1099,20 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
 
         if (!mounted) return;
         navigator.pop(podcast);
+        final baseMsg = widget.podcast == null
+            ? 'Podcast created successfully!'
+            : 'Podcast updated successfully!';
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              widget.podcast == null
-                  ? 'Podcast created successfully!'
-                  : 'Podcast updated successfully!',
+              autoResult != null
+                  ? (autoResult.ok
+                      ? '$baseMsg WebVTT synced (${autoResult.segmentsCount} cues).'
+                      : '$baseMsg Auto-WebVTT note: ${autoResult.errorMessage ?? "unavailable"}')
+                  : baseMsg,
             ),
-            backgroundColor: Colors.green,
+            backgroundColor:
+                autoResult != null && !autoResult.ok ? Colors.orange : Colors.green,
           ),
         );
         // Second notification removed to avoid duplication
