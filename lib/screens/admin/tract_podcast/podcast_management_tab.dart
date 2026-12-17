@@ -863,15 +863,32 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
   Future<void> _selectAudioFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['mp3', 'm4a', 'wav', 'aac', 'ogg'],
+      allowedExtensions: [
+        'mp3',
+        'mpeg',
+        'mpga',
+        'm4a',
+        'mp4',
+        'wav',
+        'aac',
+        'ogg',
+        'oga',
+        'opus',
+        'webm',
+        'flac',
+        'amr',
+        '3gp',
+        'wma',
+        'aiff',
+      ],
       withData: true,
     );
     if (result != null && result.files.single.bytes != null) {
       final bytes = result.files.single.bytes!;
-      if (bytes.lengthInBytes > 200000000) {
+      if (bytes.lengthInBytes > 450000000) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Audio file is too large (max 200 MB).')),
+          const SnackBar(content: Text('Audio file is too large (max 450 MB).')),
         );
         return;
       }
@@ -910,13 +927,28 @@ class _PodcastFormDialogState extends State<_PodcastFormDialog> {
     final ext = fileName.split('.').last.toLowerCase();
     switch (ext) {
       case 'm4a':
+      case 'mp4':
         return 'audio/mp4';
       case 'wav':
         return 'audio/wav';
       case 'aac':
         return 'audio/aac';
       case 'ogg':
+      case 'oga':
+      case 'opus':
         return 'audio/ogg';
+      case 'webm':
+        return 'audio/webm';
+      case 'flac':
+        return 'audio/flac';
+      case 'amr':
+        return 'audio/amr';
+      case '3gp':
+        return 'audio/3gpp';
+      case 'wma':
+        return 'audio/x-ms-wma';
+      case 'aiff':
+        return 'audio/aiff';
       default:
         return 'audio/mpeg';
     }

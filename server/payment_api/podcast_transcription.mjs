@@ -742,7 +742,12 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
       try {
         const cleanPath = new URL(audioUrl).pathname;
         const ext = path.extname(cleanPath).toLowerCase();
-        return ['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.webm', '.flac'].includes(ext) ? ext : '.mp3';
+        return [
+          '.mp3', '.mpeg', '.mpga', '.m4a', '.mp4', '.wav', '.ogg', '.oga',
+          '.opus', '.aac', '.webm', '.flac', '.amr', '.3gp', '.wma', '.aiff',
+        ].includes(ext)
+          ? ext
+          : '.mp3';
       } catch {
         return '.mp3';
       }
@@ -761,10 +766,11 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
 
     const effectiveDirectLimitBytes =
       providers[0]?.provider === 'gemini' ? 10 * 1024 * 1024 : DIRECT_UPLOAD_LIMIT_BYTES;
+    const needsTranscodeForGemini = !['.mp3', '.m4a', '.wav', '.ogg', '.flac', '.webm'].includes(extGuess);
 
     if (ffmpegReady) {
       totalDurationSec = await probeDurationSeconds(rawFile);
-      if (downloadedBytes > effectiveDirectLimitBytes || extGuess === '.aac') {
+      if (downloadedBytes > effectiveDirectLimitBytes || needsTranscodeForGemini) {
         const pattern = path.join(tmpDir, 'chunk_%03d.mp3');
         log(`Splitting/compressing ${Math.round(downloadedBytes / 1024 / 1024)} MB audio via ffmpeg...`);
         await execFileAsync(

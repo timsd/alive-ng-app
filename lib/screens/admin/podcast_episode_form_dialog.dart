@@ -24,10 +24,16 @@ String formatFileSize(int bytes) {
 String audioContentType(String fileName) {
   final extension = fileName.split('.').last.toLowerCase();
   return switch (extension) {
-    'm4a' => 'audio/mp4',
+    'm4a' || 'mp4' => 'audio/mp4',
     'wav' => 'audio/wav',
     'aac' => 'audio/aac',
-    'ogg' => 'audio/ogg',
+    'ogg' || 'oga' || 'opus' => 'audio/ogg',
+    'webm' => 'audio/webm',
+    'flac' => 'audio/flac',
+    'amr' => 'audio/amr',
+    '3gp' => 'audio/3gpp',
+    'wma' => 'audio/x-ms-wma',
+    'aiff' => 'audio/aiff',
     _ => 'audio/mpeg',
   };
 }
