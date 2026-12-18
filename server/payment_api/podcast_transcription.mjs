@@ -521,6 +521,7 @@ function selectTranscriptionConfig() {
       primaryGeminiModel,
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite-preview',
+      'gemini-3.6-flash',
       'gemini-2.5-flash-lite',
       'gemini-2.5-flash',
       'gemini-flash-lite-latest',
@@ -755,6 +756,33 @@ function _pruneTranscriptionJobs() {
       _transcriptionJobs.delete(id);
     }
   }
+}
+
+function formatFriendlyTranscriptionError(err) {
+  const raw = String(err?.message || err || '').trim();
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('429') ||
+    lower.includes('rate limit') ||
+    lower.includes('quota') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('too many requests')
+  ) {
+    return 'Transcription rate limit exceeded. Please wait a few minutes and try again, or paste your .vtt transcript.';
+  }
+  if (
+    lower.includes('401') ||
+    lower.includes('403') ||
+    lower.includes('api key') ||
+    lower.includes('unauthorized')
+  ) {
+    return 'Transcription service authentication failed. Please check the server API key or paste your .vtt transcript.';
+  }
+  if (lower.includes('timeout') || lower.includes('aborted')) {
+    return 'Audio transcription timed out. Please try again in a moment.';
+  }
+  const withoutJson = raw.replace(/\{[\s\S]*\}$/, '').trim();
+  return withoutJson || 'Podcast transcription failed. Please try again.';
 }
 
 export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
@@ -1104,7 +1132,7 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
         _transcriptionJobs.set(jobId, {
           status: 'error',
           ownerUserId: callerUserId,
-          error: err?.message || 'Podcast transcription failed.',
+          error: formatFriendlyTranscriptionError(err),
           updatedAt: Date.now(),
         });
       });
@@ -1117,7 +1145,7 @@ export async function handlePodcastTranscribeRequest({ req, res, log, error }) {
   } catch (err) {
     error(`Podcast transcription failed: ${err?.stack || err?.message || err}`);
     return res.json(
-      { ok: false, error: err?.message || 'Podcast transcription failed.' },
+      { ok: false, error: formatFriendlyTranscriptionError(err) },
       500,
     );
   }
