@@ -573,6 +573,47 @@ function selectTranscriptionConfig() {
   return configs;
 }
 
+function parseGeminiTranscriptPayload(rawText) {
+  const cleaned = String(rawText || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch (_) {}
+
+  // Repair bare [Music] tokens or trailing commas that Gemini occasionally emits.
+  const repaired = cleaned
+    .replace(/,\s*\[Music\]\s*\}?\s*(?=[,\]])/gi, '')
+    .replace(/\[\s*Music\s*\]\s*\}?\s*,/gi, '')
+    .replace(/,\s*([\]}])/g, '$1');
+  try {
+    return JSON.parse(repaired);
+  } catch (_) {}
+
+  // Last-resort regex recovery: extract every well-formed segment object.
+  const segments = [];
+  const segRe =
+    /\{[^{}]*?"start"\s*:\s*(-?\d+(?:\.\d+)?)[^{}]*?"end"\s*:\s*(-?\d+(?:\.\d+)?)[^{}]*?"text"\s*:\s*"((?:\\.|[^"\\])*)"[^{}]*?\}/g;
+  let m;
+  while ((m = segRe.exec(cleaned)) !== null) {
+    try {
+      const textVal = JSON.parse(`"${m[3]}"`);
+      segments.push({
+        start: Number(m[1]),
+        end: Number(m[2]),
+        text: String(textVal || '').trim(),
+      });
+    } catch (_) {}
+  }
+  if (segments.length > 0) {
+    return { language: 'en', durationSeconds: 0, segments };
+  }
+  throw new Error('Gemini returned malformed transcript JSON');
+}
+
 async function transcribeSingleChunkGemini(chunkPath, cfg, { language, prompt, chunkDurationSec = 0 }) {
   const bytes = await fsp.readFile(chunkPath);
   const ext = path.extname(chunkPath).toLowerCase() || '.mp3';
@@ -617,6 +658,26 @@ async function transcribeSingleChunkGemini(chunkPath, cfg, { language, prompt, c
       generationConfig: {
         temperature: 0,
         responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            language: { type: 'STRING' },
+            durationSeconds: { type: 'NUMBER' },
+            segments: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  start: { type: 'NUMBER' },
+                  end: { type: 'NUMBER' },
+                  text: { type: 'STRING' },
+                },
+                required: ['start', 'end', 'text'],
+              },
+            },
+          },
+          required: ['segments'],
+        },
       },
     }),
     signal: AbortSignal.timeout(180_000),
@@ -636,7 +697,7 @@ async function transcribeSingleChunkGemini(chunkPath, cfg, { language, prompt, c
     throw new Error(`gemini (${cfg.model}) returned empty transcription payload`);
   }
 
-  const parsed = JSON.parse(rawText);
+  const parsed = parseGeminiTranscriptPayload(rawText);
   const rawSegments = Array.isArray(parsed?.segments) ? parsed.segments : [];
   const segments = rawSegments
     .map((s) => ({
@@ -780,6 +841,9 @@ function formatFriendlyTranscriptionError(err) {
   }
   if (lower.includes('timeout') || lower.includes('aborted')) {
     return 'Audio transcription timed out. Please try again in a moment.';
+  }
+  if (lower.includes('is not valid json') || lower.includes('malformed transcript json')) {
+    return 'Transcription response could not be parsed. Please retry in a moment or paste your .vtt transcript.';
   }
   const withoutJson = raw.replace(/\{[\s\S]*\}$/, '').trim();
   return withoutJson || 'Podcast transcription failed. Please try again.';
