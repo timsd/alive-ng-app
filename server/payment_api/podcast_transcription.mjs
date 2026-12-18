@@ -1,8 +1,9 @@
 /**
  * Automatic Podcast Audio -> Synchronized WebVTT (.vtt) Transcription Service
  *
- * Uses Google Gemini AI (`gemini-2.5-flash-lite` by default, with Gemini 2.5 Flash /
- * OpenAI / Deepgram / Whisper fallbacks) to generate speech transcripts aligned to audio
+ * Uses Google Gemini AI (`gemini-3.5-flash-lite` first, cascading through
+ * `gemini-3.1-flash-lite-preview`, `gemini-2.5-flash-lite`, `gemini-2.5-flash`,
+ * and `gemini-flash-lite-latest`, then OpenAI / Deepgram / Whisper fallbacks)
  * playback timestamps from 00:00 to the end of the episode.
  *
  * Long episodes (> 10–20 MB) are cleanly transcoded & split via `ffmpeg` into
@@ -508,13 +509,9 @@ function selectTranscriptionConfig() {
 
   const configs = [];
   if (geminiKey && (forced === 'auto' || forced === 'gemini')) {
-    const rawGeminiModel = String(
-      process.env.GEMINI_TRANSCRIPTION_MODEL || process.env.GEMINI_MODEL || '',
-    ).trim();
     const primaryGeminiModel =
-      !rawGeminiModel || rawGeminiModel === 'gemini-3.5-flash-lite'
-        ? 'gemini-2.5-flash-lite'
-        : rawGeminiModel;
+      String(process.env.GEMINI_TRANSCRIPTION_MODEL || process.env.GEMINI_MODEL || '').trim() ||
+      'gemini-3.5-flash-lite';
     const baseGeminiUrl = String(
       process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
     )
@@ -522,12 +519,15 @@ function selectTranscriptionConfig() {
       .replace(/\/+$/, '');
     const geminiModels = [
       primaryGeminiModel,
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite-preview',
+      'gemini-2.5-flash-lite',
       'gemini-2.5-flash',
       'gemini-flash-lite-latest',
     ];
     const seenModels = new Set();
     for (const modelName of geminiModels) {
-      if (seenModels.has(modelName)) continue;
+      if (!modelName || seenModels.has(modelName)) continue;
       seenModels.add(modelName);
       configs.push({
         provider: 'gemini',
