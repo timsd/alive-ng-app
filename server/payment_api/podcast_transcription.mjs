@@ -1,8 +1,8 @@
 /**
  * Automatic Podcast Audio -> Synchronized WebVTT (.vtt) Transcription Service
  *
- * Uses Google Gemini AI (`gemini-3.5-flash-lite` by default, with OpenAI /
- * Deepgram / Whisper fallbacks) to generate speech transcripts aligned to audio
+ * Uses Google Gemini AI (`gemini-2.5-flash-lite` by default, with Gemini 2.5 Flash /
+ * OpenAI / Deepgram / Whisper fallbacks) to generate speech transcripts aligned to audio
  * playback timestamps from 00:00 to the end of the episode.
  *
  * Long episodes (> 10–20 MB) are cleanly transcoded & split via `ffmpeg` into
@@ -508,26 +508,32 @@ function selectTranscriptionConfig() {
 
   const configs = [];
   if (geminiKey && (forced === 'auto' || forced === 'gemini')) {
+    const rawGeminiModel = String(
+      process.env.GEMINI_TRANSCRIPTION_MODEL || process.env.GEMINI_MODEL || '',
+    ).trim();
     const primaryGeminiModel =
-      String(process.env.GEMINI_TRANSCRIPTION_MODEL || process.env.GEMINI_MODEL || '').trim() ||
-      'gemini-3.5-flash-lite';
+      !rawGeminiModel || rawGeminiModel === 'gemini-3.5-flash-lite'
+        ? 'gemini-2.5-flash-lite'
+        : rawGeminiModel;
     const baseGeminiUrl = String(
       process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
     )
       .trim()
       .replace(/\/+$/, '');
-    configs.push({
-      provider: 'gemini',
-      url: `${baseGeminiUrl}/models/${encodeURIComponent(primaryGeminiModel)}:generateContent`,
-      apiKey: geminiKey,
-      model: primaryGeminiModel,
-    });
-    if (primaryGeminiModel !== 'gemini-flash-lite-latest') {
+    const geminiModels = [
+      primaryGeminiModel,
+      'gemini-2.5-flash',
+      'gemini-flash-lite-latest',
+    ];
+    const seenModels = new Set();
+    for (const modelName of geminiModels) {
+      if (seenModels.has(modelName)) continue;
+      seenModels.add(modelName);
       configs.push({
         provider: 'gemini',
-        url: `${baseGeminiUrl}/models/gemini-flash-lite-latest:generateContent`,
+        url: `${baseGeminiUrl}/models/${encodeURIComponent(modelName)}:generateContent`,
         apiKey: geminiKey,
-        model: 'gemini-flash-lite-latest',
+        model: modelName,
       });
     }
   }
