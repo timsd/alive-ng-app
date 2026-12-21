@@ -119,6 +119,7 @@ class _ProfileCompletionScreenState
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 6),
             ModernDropdownFormField<String>(
               initialValue: _commitmentType,
               decoration: _decoration('Commitment Type',
@@ -144,9 +145,7 @@ class _ProfileCompletionScreenState
                     email: authUser?.email ?? '',
                     userId: authUser?.uid,
                     initialAmountText: _financialController.text,
-                    showSkipButton: true,
                     onAmountChanged: (val) => _financialController.text = val,
-                    onSkip: _advanceOrSave,
                   );
                 },
               ),

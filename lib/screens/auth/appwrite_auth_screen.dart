@@ -330,6 +330,12 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
                   rawError.contains('user already exists'))) {
             displayMsg =
                 'An account with this email was registered using email and password. Please sign in with your email and password above.';
+          } else if (rawError.contains('access_denied') ||
+              rawError.contains('user_oauth2_provider_error') ||
+              rawError.contains('cancelled') ||
+              rawError.contains('canceled')) {
+            displayMsg =
+                'Google Sign-In was cancelled. You can try again anytime or sign in with email and password.';
           } else if (rawError.contains('key and secret not available') ||
               rawError.contains('invalid oauth2 response')) {
             displayMsg =
@@ -1583,12 +1589,19 @@ class _AppwriteAuthScreenState extends ConsumerState<AppwriteAuthScreen> {
       ),
       child: Row(
         children: [
-          Icon(
-            isGoogle ? Icons.g_mobiledata_rounded : Icons.mark_email_read_outlined,
-            size: isGoogle ? 24 : 18,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
+          if (isGoogle)
+            SvgPicture.asset(
+              'assets/images/google_logo.svg',
+              width: 20,
+              height: 20,
+            )
+          else
+            Icon(
+              Icons.mark_email_read_outlined,
+              size: 18,
+              color: theme.colorScheme.primary,
+            ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               label,
