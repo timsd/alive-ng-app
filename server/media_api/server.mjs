@@ -124,16 +124,48 @@ async function translateTextCached(text, targetLang) {
     }
   } catch (_) {}
 
-  if (!translated && process.env.MYMEMORY_EMAIL) {
+  if (!translated) {
     try {
+      const emailParam = process.env.MYMEMORY_EMAIL
+        ? `&de=${encodeURIComponent(process.env.MYMEMORY_EMAIL)}`
+        : '';
       const mUrl =
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=en|${encodeURIComponent(lang)}&de=${encodeURIComponent(process.env.MYMEMORY_EMAIL)}`;
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed.slice(0, 500))}&langpair=en|${encodeURIComponent(lang)}${emailParam}`;
       const r = await fetch(mUrl, { signal: AbortSignal.timeout(8000) });
       if (r.ok) {
         const data = await r.json();
-        translated = String(data?.responseData?.translatedText || '').trim();
+        const candidate = String(data?.responseData?.translatedText || '').trim();
+        if (candidate && !candidate.toUpperCase().includes('INVALID')) {
+          translated = candidate;
+        }
       }
     } catch (_) {}
+  }
+
+  if (!translated && process.env.GEMINI_API_KEY) {
+    const langNames = { en: 'English', yo: 'Yoruba', ig: 'Igbo', ha: 'Hausa' };
+    const baseGemini = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite-preview']) {
+      try {
+        const gr = await fetch(`${baseGemini}/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-goog-api-key': process.env.GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `Translate the following text accurately into ${langNames[lang] || lang}. Return ONLY the translated text without quotes or commentary:\n\n${trimmed}` }] }],
+            generationConfig: { temperature: 0.1 },
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (gr.ok) {
+          const gd = await gr.json();
+          const cand = gd?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (cand) {
+            translated = cand;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   if (!translated) {
