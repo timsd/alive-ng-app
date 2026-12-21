@@ -162,7 +162,7 @@ class _MonthlySupportSetupCardState extends State<MonthlySupportSetupCard> {
           ),
           const SizedBox(height: 8),
           Text(
-            'As an active member, monthly support keeps ALIVE Nigeria marching forward in campus evangelism and missions without you having to remember each month.',
+            'As an active member, monthly support keeps ALIVE Nigeria marching forward in her various projects, campus evangelism, mission outreaches etc. without you having to remember each month.',
             style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
           ),
           const SizedBox(height: 8),
@@ -186,7 +186,7 @@ class _MonthlySupportSetupCardState extends State<MonthlySupportSetupCard> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '• One-time mandate check: Paystack may place a small verification charge (₦50–₦100 or \$1, refunded or applied to your first gift). You can deactivate anytime in Profile.',
+                  '• One-time mandate check: Paystack may place a small verification charge (₦50–₦100 or \$1, refunded or applied to your first gift). You can deactivate anytime under your Profile.',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -300,7 +300,7 @@ class _MonthlySupportSetupCardState extends State<MonthlySupportSetupCard> {
               if (widget.showSkipButton)
                 TextButton(
                   onPressed: widget.onSkip,
-                  child: const Text('Skip for now (set up later in Profile)'),
+                  child: const Text('Skip for now (Set up later under Profile)'),
                 ),
             ],
           ),
