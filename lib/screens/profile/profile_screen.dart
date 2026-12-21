@@ -6,6 +6,7 @@ import '../../services/file_picker_facade.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -1995,49 +1996,41 @@ class _SignInMethodTileState extends State<_SignInMethodTile> {
             ? 'Signed in with Google'
             : 'Signed in with Email & Password';
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    final iconColor = isGoogle ? const Color(0xFF4285F4) : theme.colorScheme.primary;
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: theme.colorScheme.primary.withValues(alpha: 0.2),
-          ),
+          color: iconColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(10),
         ),
-        child: Row(
-          children: [
-            Icon(
-              isGoogle ? Icons.g_mobiledata_rounded : Icons.mark_email_read_outlined,
-              color: theme.colorScheme.primary,
-              size: isGoogle ? 28 : 22,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (widget.email.isNotEmpty)
-                    Text(
-                      widget.email,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
+        child: isGoogle
+            ? SvgPicture.asset(
+                'assets/images/google_logo.svg',
+                width: 22,
+                height: 22,
+              )
+            : Icon(
+                Icons.mark_email_read_outlined,
+                color: iconColor,
+                size: 22,
               ),
-            ),
-          ],
+      ),
+      title: Text(
+        label,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          fontWeight: FontWeight.w500,
         ),
       ),
+      subtitle: widget.email.isNotEmpty
+          ? Text(
+              widget.email,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+              overflow: TextOverflow.ellipsis,
+            )
+          : null,
     );
   }
 }
