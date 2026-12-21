@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/monthly_support_setup_card.dart';
 import '../../widgets/modern_dropdown.dart';
 import '../../utils/error_handler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -135,9 +136,24 @@ class _ProfileCompletionScreenState
                 _commitmentType == 'both') ...[
               const SizedBox(height: 14),
               _field(_financialController,
-                  'Monthly Financial Commitment (₦, optional)',
+                  'Monthly Financial Commitment (₦,)',
                   Icons.payments_outlined,
                   type: const TextInputType.numberWithOptions(decimal: true)),
+              const SizedBox(height: 14),
+              Builder(
+                builder: (context) {
+                  final authUser = AuthService.instance.currentUser ??
+                      ref.read(currentUserProvider) ??
+                      ref.read(appwriteUserStreamProvider).value;
+                  return MonthlySupportSetupCard(
+                    email: authUser?.email ?? '',
+                    userId: authUser?.uid,
+                    initialAmountText: _financialController.text,
+                    showSkipButton: true,
+                    onSkip: _advanceOrSave,
+                  );
+                },
+              ),
             ],
             if (_commitmentType == 'active_availability' ||
                 _commitmentType == 'both') ...[

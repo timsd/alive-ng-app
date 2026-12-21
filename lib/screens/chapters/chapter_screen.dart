@@ -1540,19 +1540,92 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
   }
 
   Widget _buildTaskCard(ChapterTask task) {
+    final isDone = task.status == ActivityStatus.completed;
+    final report = task.metadata['completion_report']?.toString().trim();
+    final theme = Theme.of(context);
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        side: BorderSide(
+          color: isDone
+              ? Colors.green.withValues(alpha: 0.45)
+              : theme.colorScheme.outlineVariant,
+        ),
       ),
-      child: ListTile(
-        title: Text(task.title),
-        subtitle: Text('Due: ${_formatDate(task.dueDate)}'),
-        trailing: Checkbox(
-          value: task.status == ActivityStatus.completed,
-          onChanged: (value) => _completeTask(task),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: isDone ? null : () => _showTaskReportDialog(task),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    isDone
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: isDone ? Colors.green : theme.colorScheme.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      task.title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        decoration: isDone ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                  ),
+                  if (!isDone)
+                    TextButton.icon(
+                      onPressed: () => _showTaskReportDialog(task),
+                      icon: const Icon(Icons.assignment_turned_in_outlined,
+                          size: 16),
+                      label: const Text('Report'),
+                    ),
+                ],
+              ),
+              if (task.description.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  task.description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                'Due: ${_formatDate(task.dueDate)}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (report != null && report.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Member Report: $report',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.green.shade800,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -2099,10 +2172,81 @@ class _ChapterScreenState extends ConsumerState<ChapterScreen>
     }
   }
 
-  Future<void> _completeTask(ChapterTask task) async {
+  Future<void> _showTaskReportDialog(ChapterTask task) async {
+    final reportController = TextEditingController();
+    var submitting = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: const Text('Report Task Completion'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                task.title,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reportController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Activity / Completion Report',
+                  hintText: 'Share what was accomplished, attendees, or notes...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.pop(dialogCtx),
+              child: Text(context.l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      setDialogState(() => submitting = true);
+                      await _completeTask(
+                        task,
+                        completionReport: reportController.text.trim(),
+                      );
+                      if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                    },
+              child: submitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Submit & Complete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reportController.dispose();
+  }
+
+  Future<void> _completeTask(
+    ChapterTask task, {
+    String? completionReport,
+  }) async {
     try {
-      await _chapterService.completeTask(task.id);
+      await _chapterService.completeTask(
+        task.id,
+        completionReport: completionReport,
+        reportedBy: _currentUserId,
+      );
       _loadData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task completed & report recorded!')),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

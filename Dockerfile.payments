@@ -2,8 +2,7 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Install ffmpeg/ffprobe for long podcast audio compression & chunked WebVTT transcription
-RUN apk add --no-cache ffmpeg
+# Core Auth + Payments + LiveKit + Push/Email API
 
 # Install lightweight dependencies for all always-on interactive backend routes
 COPY appwrite_functions/paystackPayments/package.json ./appwrite_functions/paystackPayments/

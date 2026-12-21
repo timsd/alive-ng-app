@@ -807,7 +807,9 @@ export default async ({ req, res, log, error }) => {
       callbackUrl = 'https://meet.alivenigeria.org/payment/callback';
     }
 
-    const channels = Array.isArray(body.channels) ? body.channels : undefined;
+    const channels = Array.isArray(body.channels)
+      ? body.channels
+      : (Array.isArray(rawMeta.channels) ? rawMeta.channels : undefined);
     // Enforce platform-wide currency standard: only NGN or USD (any other
     // foreign currency defaults cleanly to USD, matching the ALIVE main app).
     const rawCurrency = typeof body.currency === 'string' ? body.currency.trim().toUpperCase() : '';
@@ -987,6 +989,24 @@ export default async ({ req, res, log, error }) => {
       body: JSON.stringify(payload),
     });
     let json = await paystackResponse.json();
+
+    // If an explicit channels filter (e.g. direct_debit/bank) is rejected by
+    // Paystack for this plan/account, retry without channels so all enabled
+    // Paystack recurring channels are shown cleanly instead of failing.
+    if (!json?.status && payload.channels && String(json?.message || '').toLowerCase().includes('channel')) {
+      log(`Paystack rejected explicit channels (${json?.message}); retrying with default account channels.`);
+      const fallbackPayload = { ...payload };
+      delete fallbackPayload.channels;
+      paystackResponse = await paystackFetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(fallbackPayload),
+      });
+      json = await paystackResponse.json();
+    }
 
     // ── Invalid key recovery (same mode only) ───────────────────────────────
     // Never silently fall back from Live mode to a Test key (or vice versa),

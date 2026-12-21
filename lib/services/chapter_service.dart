@@ -622,18 +622,42 @@ class ChapterService {
     }
   }
 
-  Future<ChapterTask> completeTask(String taskId) async {
+  Future<ChapterTask> completeTask(
+    String taskId, {
+    String? completionReport,
+    String? reportedBy,
+  }) async {
     try {
       final now = DateTime.now().toUtc();
+      final payload = <String, dynamic>{
+        'status': ActivityStatus.completed.name,
+        'completed_at': _iso(now),
+        'updated_at': _iso(now),
+      };
+      if (completionReport != null && completionReport.trim().isNotEmpty) {
+        final existing = await _tables.getRow(
+          databaseId: AppwriteBackendConfig.databaseId,
+          tableId: _tasksCollection,
+          rowId: AppwriteIdUtils.toValidUid(taskId),
+        );
+        final rawMeta = existing.data['metadata'];
+        final meta = rawMeta is String && rawMeta.isNotEmpty
+            ? Map<String, dynamic>.from(jsonDecode(rawMeta) as Map)
+            : (rawMeta is Map
+                ? Map<String, dynamic>.from(rawMeta)
+                : <String, dynamic>{});
+        meta['completion_report'] = completionReport.trim();
+        meta['reported_at'] = _iso(now);
+        if (reportedBy != null && reportedBy.trim().isNotEmpty) {
+          meta['reported_by'] = reportedBy.trim();
+        }
+        payload['metadata'] = jsonEncode(meta);
+      }
       final document = await _tables.updateRow(
         databaseId: AppwriteBackendConfig.databaseId,
         tableId: _tasksCollection,
         rowId: AppwriteIdUtils.toValidUid(taskId),
-        data: {
-          'status': ActivityStatus.completed.name,
-          'completed_at': _iso(now),
-          'updated_at': _iso(now),
-        },
+        data: payload,
       );
       return _taskFromDocument(document);
     } catch (e) {

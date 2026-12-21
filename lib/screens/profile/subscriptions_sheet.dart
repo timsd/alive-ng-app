@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../models/payment_models.dart';
 import '../../services/payment_service.dart';
+import '../../widgets/monthly_support_setup_card.dart';
 import '../../l10n/l10n_extensions.dart';
 
 /// Lists the signed-in donor's active Paystack subscriptions and lets them
@@ -239,25 +239,29 @@ class _SubscriptionsSheetState extends State<SubscriptionsSheet> {
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      context.push('/donation');
-                    },
-                    icon: const Icon(Icons.favorite_rounded, size: 18),
-                    label: Text(context.l10n.start_monthly_giving),
+                  const SizedBox(height: 16),
+                  MonthlySupportSetupCard(
+                    email: widget.email,
+                    onCompleted: () => setState(() => _future = _load()),
                   ),
                 ],
               ),
             ),
           );
         }
-        return ListView.separated(
+        return ListView(
           controller: widget.scrollController,
-          itemCount: subs.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (context, index) => _buildTile(theme, subs[index]),
+          children: [
+            for (var i = 0; i < subs.length; i++) ...[
+              _buildTile(theme, subs[i]),
+              if (i < subs.length - 1) const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 16),
+            MonthlySupportSetupCard(
+              email: widget.email,
+              onCompleted: () => setState(() => _future = _load()),
+            ),
+          ],
         );
       },
     );

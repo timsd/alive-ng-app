@@ -30,6 +30,9 @@ class AlwaysOnApiClient {
   String get baseUrl =>
       AppwriteBackendConfig.alwaysOnApiUrl.trim().replaceAll(RegExp(r'/+$'), '');
 
+  String get mediaBaseUrl =>
+      AppwriteBackendConfig.mediaApiUrl.trim().replaceAll(RegExp(r'/+$'), '');
+
   bool get isConfigured => baseUrl.isNotEmpty;
 
   /// Clears cached JWT (e.g. on sign-out or account switch).
@@ -88,13 +91,15 @@ class AlwaysOnApiClient {
     required Map<String, dynamic> body,
     bool includeAuth = true,
     bool asyncFallback = false,
+    bool useMediaWorker = false,
     Duration timeout = const Duration(seconds: 15),
   }) async {
     final encodedBody = jsonEncode(body);
     final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final effectiveBase = useMediaWorker && mediaBaseUrl.isNotEmpty ? mediaBaseUrl : baseUrl;
 
     // 1. Primary: Always-on zero-sleep Coolify Node API
-    if (isConfigured) {
+    if (effectiveBase.isNotEmpty) {
       try {
         final headers = <String, String>{
           'Content-Type': 'application/json',
@@ -107,7 +112,7 @@ class AlwaysOnApiClient {
           }
         }
 
-        final uri = Uri.parse('$baseUrl$normalizedPath');
+        final uri = Uri.parse('$effectiveBase$normalizedPath');
         http.Response response = await http
             .post(uri, headers: headers, body: encodedBody)
             .timeout(timeout);
@@ -166,9 +171,11 @@ class AlwaysOnApiClient {
   Future<AlwaysOnResponse> get({
     required String path,
     bool includeAuth = true,
+    bool useMediaWorker = false,
     Duration timeout = const Duration(seconds: 12),
   }) async {
-    if (!isConfigured) {
+    final effectiveBase = useMediaWorker && mediaBaseUrl.isNotEmpty ? mediaBaseUrl : baseUrl;
+    if (effectiveBase.isEmpty) {
       return const AlwaysOnResponse(
         statusCode: 503,
         rawBody: '',
@@ -187,7 +194,7 @@ class AlwaysOnApiClient {
         headers['X-Appwrite-JWT'] = jwt;
       }
     }
-    final uri = Uri.parse('$baseUrl$normalizedPath');
+    final uri = Uri.parse('$effectiveBase$normalizedPath');
     http.Response response =
         await http.get(uri, headers: headers).timeout(timeout);
     if (response.statusCode == 401 && includeAuth && _cachedJwt != null) {

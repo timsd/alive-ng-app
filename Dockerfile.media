@@ -1,0 +1,21 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Dedicated Media & AI Worker: ffmpeg/ffprobe + Gemini transcription + IDP PDF + Translation
+# Zero payment keys (PAYSTACK_SECRET_KEY) or auth secrets live in this container.
+RUN apk add --no-cache ffmpeg
+
+COPY server/payment_api/podcast_transcription.mjs ./server/payment_api/
+COPY server/payment_api/admin_pdf_ai.mjs ./server/payment_api/
+COPY server/media_api/server.mjs ./server/media_api/
+
+ENV NODE_ENV=production
+ENV PORT=4041
+
+EXPOSE 4041
+
+HEALTHCHECK --interval=20s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:4041/health || exit 1
+
+CMD ["node", "server/media_api/server.mjs"]

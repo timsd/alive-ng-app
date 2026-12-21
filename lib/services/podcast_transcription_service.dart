@@ -62,6 +62,7 @@ class PodcastTranscriptionService {
       final resp = await AlwaysOnApiClient.instance.post(
         path: '/api/podcasts/transcribe',
         fallbackFunctionId: '',
+        useMediaWorker: true,
         body: <String, dynamic>{
           'audioUrl': cleanUrl,
           if (episodeId != null && episodeId.trim().isNotEmpty)
@@ -88,6 +89,7 @@ class PodcastTranscriptionService {
           await Future<void>.delayed(const Duration(seconds: 3));
           final poll = await AlwaysOnApiClient.instance.get(
             path: '/api/podcasts/transcribe?jobId=${Uri.encodeQueryComponent(jobId)}',
+            useMediaWorker: true,
             timeout: const Duration(seconds: 15),
           );
           final status = poll.data['status']?.toString() ?? '';

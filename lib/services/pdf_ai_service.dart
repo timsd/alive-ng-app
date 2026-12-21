@@ -63,6 +63,7 @@ class PdfAiService {
       final resp = await AlwaysOnApiClient.instance.post(
         path: '/api/admin/extract-format-pdf',
         fallbackFunctionId: '',
+        useMediaWorker: true,
         body: <String, dynamic>{
           'contentType': contentType,
           if (fileName != null && fileName.trim().isNotEmpty)

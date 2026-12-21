@@ -84,6 +84,7 @@ class TranslationApiService {
       final resp = await AlwaysOnApiClient.instance.post(
         path: '/api/translate',
         fallbackFunctionId: '',
+        useMediaWorker: true,
         body: <String, dynamic>{
           'text': trimmed,
           'targetLang': lang,

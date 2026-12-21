@@ -14,6 +14,13 @@ class AppwriteBackendConfig {
       defaultValue: 'https://pay.alivenigeria.org',
     ),
   );
+  /// Dedicated Media & AI Worker (`https://media.alivenigeria.org`) serving
+  /// `/api/podcasts/transcribe`, `/api/admin/extract-format-pdf`, and `/api/translate`
+  /// with ffmpeg + Gemini AI, completely isolated from payment keys.
+  static const String mediaApiUrl = String.fromEnvironment(
+    'MEDIA_API_URL',
+    defaultValue: 'https://media.alivenigeria.org',
+  );
   static const String projectId = String.fromEnvironment(
     'APPWRITE_PROJECT_ID',
     defaultValue: '6a3bef53002f5090dedf',

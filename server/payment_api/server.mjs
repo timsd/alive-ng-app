@@ -59,8 +59,6 @@ import {
   handleSendRecovery,
   handleSendVerification,
 } from './auth_mail.mjs';
-import { handlePodcastTranscribeRequest } from './podcast_transcription.mjs';
-import { handleAdminPdfEnhanceRequest } from './admin_pdf_ai.mjs';
 
 const PORT = Number(process.env.PORT || 4040);
 const APPWRITE_ENDPOINT = (
@@ -186,9 +184,6 @@ const ROUTES = [
   '/api/auth/delete-account',
   '/api/push',
   '/api/email',
-  '/api/translate',
-  '/api/podcasts/transcribe',
-  '/api/admin/extract-format-pdf',
   '/downloads/alive-ng-app.apk',
   '/api/app/latest-apk',
 ];
@@ -231,67 +226,6 @@ async function resolveLatestApkMetadata() {
     }
   } catch (_) {}
   return { ..._cachedApkMeta, expiresAt: Date.now() + 15_000 };
-}
-
-// ---------------------------------------------------------------------------
-// Layer 3 On-Demand Dynamic Translation (`POST /api/translate`) with LRU cache
-// ---------------------------------------------------------------------------
-const _translateCache = new Map();
-const MAX_TRANSLATE_CACHE = 2500;
-const SUPPORTED_TRANSLATE_LANGS = new Set(['en', 'yo', 'ig', 'ha']);
-
-async function translateTextCached(text, targetLang) {
-  const trimmed = String(text || '').trim().slice(0, 4000);
-  const lang = String(targetLang || '').toLowerCase().trim();
-  if (!trimmed || !SUPPORTED_TRANSLATE_LANGS.has(lang)) {
-    return { ok: false, error: 'Invalid text or targetLang (en, yo, ig, ha)' };
-  }
-
-  const hash = crypto.createHash('sha256').update(`${lang}:${trimmed}`).digest('hex');
-  if (_translateCache.has(hash)) {
-    return { ok: true, translatedText: _translateCache.get(hash), targetLang: lang, cached: true };
-  }
-
-  let translated = '';
-  // Primary: Google Translate lightweight gtx endpoint (supports en/yo/ig/ha)
-  try {
-    const gUrl =
-      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(trimmed)}`;
-    const r = await fetch(gUrl, { signal: AbortSignal.timeout(8000) });
-    if (r.ok) {
-      const data = await r.json();
-      if (Array.isArray(data) && Array.isArray(data[0])) {
-        translated = data[0].map((seg) => (Array.isArray(seg) ? seg[0] || '' : '')).join('').trim();
-      }
-    }
-  } catch (_) {}
-
-  // Fallback: MyMemory public translation API
-  if (!translated) {
-    try {
-      const mUrl =
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed.slice(0, 500))}&langpair=en|${encodeURIComponent(lang)}`;
-      const r = await fetch(mUrl, { signal: AbortSignal.timeout(8000) });
-      if (r.ok) {
-        const data = await r.json();
-        const candidate = data?.responseData?.translatedText;
-        if (typeof candidate === 'string' && candidate.trim()) {
-          translated = candidate.trim();
-        }
-      }
-    } catch (_) {}
-  }
-
-  if (!translated) {
-    return { ok: false, error: 'Translation service temporarily unavailable' };
-  }
-
-  if (_translateCache.size >= MAX_TRANSLATE_CACHE) {
-    const firstKey = _translateCache.keys().next().value;
-    if (firstKey) _translateCache.delete(firstKey);
-  }
-  _translateCache.set(hash, translated);
-  return { ok: true, translatedText: translated, targetLang: lang, cached: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -622,10 +556,7 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
   const error = (msg) => console.error(`[alive-api] ERROR: ${msg}`);
 
   try {
-    const bodyLimit = pathname === '/api/admin/extract-format-pdf'
-      ? 12 * 1024 * 1024
-      : 1024 * 1024;
-    const rawBody = await readBody(nodeReq, bodyLimit);
+    const rawBody = await readBody(nodeReq, 1024 * 1024);
     const reqHeaders = { ...nodeReq.headers };
 
     // Verify caller JWT (never trust client-supplied x-appwrite-user-id or x-appwrite-trigger headers)
@@ -703,36 +634,6 @@ const server = http.createServer(async (nodeReq, nodeRes) => {
         break;
       case '/api/email':
         await sendEmailHandler({ req: reqAdapter, res: resAdapter, log, error });
-        break;
-      case '/api/translate': {
-        if (nodeReq.method !== 'POST') {
-          resAdapter.json({ error: 'Method not allowed' }, 405);
-          break;
-        }
-        let parsed = {};
-        try {
-          parsed = rawBody ? JSON.parse(rawBody) : {};
-        } catch {
-          resAdapter.json({ error: 'Invalid JSON body' }, 400);
-          break;
-        }
-        const result = await translateTextCached(parsed.text, parsed.targetLang);
-        resAdapter.json(result, result.ok ? 200 : 400);
-        break;
-      }
-      case '/api/podcasts/transcribe':
-        if (nodeReq.method !== 'POST' && nodeReq.method !== 'GET') {
-          resAdapter.json({ error: 'Method not allowed' }, 405);
-          break;
-        }
-        await handlePodcastTranscribeRequest({ req: reqAdapter, res: resAdapter, log, error });
-        break;
-      case '/api/admin/extract-format-pdf':
-        if (nodeReq.method !== 'POST') {
-          resAdapter.json({ error: 'Method not allowed' }, 405);
-          break;
-        }
-        await handleAdminPdfEnhanceRequest({ req: reqAdapter, res: resAdapter, log, error });
         break;
       case '/':
       case '/api/paystack':
