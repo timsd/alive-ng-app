@@ -69,7 +69,7 @@ async function ensureReleaseBucket() {
     permissions: ['read("any")'],
     fileSecurity: false,
     enabled: true,
-    maximumFileSize: 200 * 1024 * 1024,
+    maximumFileSize: 350 * 1024 * 1024,
     allowedFileExtensions: ['apk'],
     compression: 'none',
     encryption: false,
