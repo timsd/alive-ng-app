@@ -135,11 +135,6 @@ class _ProfileCompletionScreenState
             if (_commitmentType == 'financial' ||
                 _commitmentType == 'both') ...[
               const SizedBox(height: 14),
-              _field(_financialController,
-                  'Monthly Financial Commitment (₦,)',
-                  Icons.payments_outlined,
-                  type: const TextInputType.numberWithOptions(decimal: true)),
-              const SizedBox(height: 14),
               Builder(
                 builder: (context) {
                   final authUser = AuthService.instance.currentUser ??
@@ -150,6 +145,7 @@ class _ProfileCompletionScreenState
                     userId: authUser?.uid,
                     initialAmountText: _financialController.text,
                     showSkipButton: true,
+                    onAmountChanged: (val) => _financialController.text = val,
                     onSkip: _advanceOrSave,
                   );
                 },

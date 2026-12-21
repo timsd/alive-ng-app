@@ -129,6 +129,11 @@ class MainActivity: AudioServiceFragmentActivity() {
                         if (mutedArg != null) {
                             isAudioMuted = mutedArg
                         }
+                        if (active) {
+                            MeetingCallForegroundService.start(this@MainActivity)
+                        } else {
+                            MeetingCallForegroundService.stop(this@MainActivity)
+                        }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isPipSupported()) {
                             try {
                                 setPictureInPictureParams(buildPipParams(autoEnter = isInActiveMeeting || isPlayingVideo))
@@ -417,6 +422,7 @@ class MainActivity: AudioServiceFragmentActivity() {
     }
 
     override fun onDestroy() {
+        MeetingCallForegroundService.stop(this)
         pipReceiver?.let {
             try {
                 unregisterReceiver(it)

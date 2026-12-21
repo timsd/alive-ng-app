@@ -17,6 +17,7 @@ class MonthlySupportSetupCard extends StatefulWidget {
   final bool showSkipButton;
   final VoidCallback? onSkip;
   final VoidCallback? onCompleted;
+  final ValueChanged<String>? onAmountChanged;
 
   const MonthlySupportSetupCard({
     super.key,
@@ -26,6 +27,7 @@ class MonthlySupportSetupCard extends StatefulWidget {
     this.showSkipButton = false,
     this.onSkip,
     this.onCompleted,
+    this.onAmountChanged,
   });
 
   @override
@@ -48,6 +50,9 @@ class _MonthlySupportSetupCardState extends State<MonthlySupportSetupCard> {
           ? widget.initialAmountText!.trim()
           : '5000',
     );
+    _amountCtrl.addListener(() {
+      widget.onAmountChanged?.call(_amountCtrl.text.trim());
+    });
   }
 
   @override
