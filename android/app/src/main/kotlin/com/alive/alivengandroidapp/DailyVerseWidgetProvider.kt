@@ -247,12 +247,18 @@ class DailyVerseWidgetProvider : AppWidgetProvider() {
                 )
 
                 val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280) ?: 280
-                val ticketBmp = buildTicketBackgroundBitmap(
-                    context = context,
-                    widthDp = minWidthDp.coerceAtLeast(180),
-                    heightDp = minHeightDp.coerceAtLeast(56),
-                )
-                views.setImageViewBitmap(R.id.widget_bg_image, ticketBmp)
+                val safeWidthDp = minWidthDp.coerceAtLeast(180)
+                val safeHeightDp = minHeightDp.coerceAtLeast(56)
+                try {
+                    val ticketBmp = buildTicketBackgroundBitmap(
+                        widthDp = safeWidthDp,
+                        heightDp = safeHeightDp,
+                    )
+                    views.setImageViewBitmap(R.id.widget_bg_image, ticketBmp)
+                } catch (bmpErr: Exception) {
+                    Log.w(TAG, "Ticket bitmap skipped; using drawable fallback", bmpErr)
+                    views.setImageViewResource(R.id.widget_bg_image, R.drawable.daily_verse_widget_bg)
+                }
 
                 // Launch app when user taps the widget
                 val launchIntent = Intent(context, MainActivity::class.java).apply {
@@ -266,29 +272,40 @@ class DailyVerseWidgetProvider : AppWidgetProvider() {
                 val pendingIntent = PendingIntent.getActivity(context, 4201, launchIntent, flags)
                 views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-                appWidgetManager.updateAppWidget(appWidgetId, views)
+                try {
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                } catch (ipcErr: Exception) {
+                    // Binder TransactionTooLargeException safety net: drop bitmap and use XML drawable
+                    Log.w(TAG, "updateAppWidget with bitmap failed; retrying with drawable", ipcErr)
+                    views.setImageViewResource(R.id.widget_bg_image, R.drawable.daily_verse_widget_bg)
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Error updating Daily Verse widget $appWidgetId", e)
             }
         }
 
         private fun buildTicketBackgroundBitmap(
-            context: Context,
             widthDp: Int,
             heightDp: Int
         ): Bitmap {
-            val density = context.resources.displayMetrics.density.coerceIn(1.0f, 3.5f)
-            val w = (widthDp * density).toInt().coerceIn(360, 1400)
-            val h = (heightDp * density).toInt().coerceIn(112, 1200)
+            // Keep bitmap strictly below Android's 1 MB RemoteViews Binder IPC limit
+            // (~520x260 ARGB_8888 = ~540 KB max) while preserving exact aspect ratio
+            // and transparent top/bottom semicircle ticket cutouts.
+            val aspectScale = minOf(520f / widthDp.toFloat(), 260f / heightDp.toFloat(), 1.5f)
+                .coerceAtLeast(0.75f)
+            val w = (widthDp * aspectScale).toInt().coerceIn(220, 520)
+            val h = (heightDp * aspectScale).toInt().coerceIn(72, 260)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
 
-            val cornerR = 18f * density
-            val strokeW = 1f * density
+            val cornerR = 18f * aspectScale
+            val strokeW = (1.2f * aspectScale).coerceAtLeast(1f)
             val halfStroke = strokeW / 2f
-            val notchR = 8f * density
+            val notchR = 8f * aspectScale
             // Align notch center with the 16dp perforation divider right before the 92dp right stub
-            val notchCenterX = (w - (92f + 8f) * density).coerceIn(cornerR + notchR + 4f, w - cornerR - notchR - 4f)
+            val notchCenterX = (w - (92f + 8f) * aspectScale)
+                .coerceIn(cornerR + notchR + 4f, w - cornerR - notchR - 4f)
 
             val outerRect = RectF(halfStroke, halfStroke, w - halfStroke, h - halfStroke)
             val ticketPath = Path().apply {

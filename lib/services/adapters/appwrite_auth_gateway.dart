@@ -290,10 +290,10 @@ class AppwriteAuthGateway implements AuthGateway {
           displayName: 'Redirecting...',
         ));
       }
-      final sdkUser = await _service.getCurrentUser();
+      final sdkUser = _service.currentUser ?? await _service.getCurrentUser();
       if (sdkUser == null) {
         return AppAuthResult.failure(
-            'Google sign-in succeeded but user was null.');
+            'Could not load your account after Google sign-in. Please try again.');
       }
       _cachedUser = _mapSdkUserToAppUser(sdkUser);
       unawaited(_persistOfflineUser(_cachedUser!));

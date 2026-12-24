@@ -146,7 +146,11 @@ class AppwriteAuthService {
       _sharedCurrentUser =
           await _account.get().timeout(const Duration(seconds: 12));
       if (_sharedCurrentUser != null) {
-        await verifyAndSyncAdminRights(_sharedCurrentUser!.$id);
+        try {
+          await verifyAndSyncAdminRights(_sharedCurrentUser!.$id);
+        } catch (syncErr) {
+          debugPrint('verifyAndSyncAdminRights non-fatal note: $syncErr');
+        }
       }
       return _sharedCurrentUser;
     } on AppwriteException catch (e) {
@@ -792,21 +796,51 @@ class AppwriteAuthService {
           'Google sign-in could not be completed. Please try again.',
         );
       }
+      // Clear any stale current session before activating the new Google session
+      try {
+        await _account
+            .deleteSession(sessionId: 'current')
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {}
       await _account
           .createSession(userId: userId, secret: secret)
           .timeout(const Duration(seconds: 15));
     }
 
-    final user = await getCurrentUser();
+    // Retry _account.get() briefly so Android's CookieJar finishes flushing
+    // the freshly created Appwrite session before profile sync.
+    models.User? user;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        user = await _account.get().timeout(const Duration(seconds: 10));
+        _sharedCurrentUser = user;
+        break;
+      } catch (e) {
+        if (attempt < 2) {
+          await Future<void>.delayed(Duration(milliseconds: 250 * (attempt + 1)));
+        } else {
+          debugPrint('Post-Google-session _account.get() note: $e');
+        }
+      }
+    }
+    user ??= await getCurrentUser();
     if (user != null) {
-      final row = await _profileService
-          .ensureUserProfile(
-            userId: user.$id,
-            email: user.email,
-            fullName: user.name.isEmpty ? user.email.split('@').first : user.name,
-          )
-          .timeout(const Duration(seconds: 15));
-      await _syncAuthNameIfMissing(user, row);
+      try {
+        await verifyAndSyncAdminRights(user.$id);
+      } catch (_) {}
+      try {
+        final row = await _profileService
+            .ensureUserProfile(
+              userId: user.$id,
+              email: user.email,
+              fullName:
+                  user.name.isEmpty ? user.email.split('@').first : user.name,
+            )
+            .timeout(const Duration(seconds: 15));
+        await _syncAuthNameIfMissing(user, row);
+      } catch (e) {
+        debugPrint('Post-Google profile sync non-fatal note: $e');
+      }
       await saveLastSignInMethod(provider: 'google', email: user.email);
     }
   }
