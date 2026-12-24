@@ -135,6 +135,9 @@ class PodcastEpisode {
   final int? compressedFileSize;
   final double? compressionRatio;
   final String? compressionStatus;
+  final String? speakerName;
+  final String? speakerImage;
+  final String? speakerBio;
 
   /// Returns the highest-efficiency playable audio URL (preferring compressed Opus/HE-AAC if available).
   String get playableAudioUrl {
@@ -165,6 +168,9 @@ class PodcastEpisode {
     this.compressedFileSize,
     this.compressionRatio,
     this.compressionStatus,
+    this.speakerName,
+    this.speakerImage,
+    this.speakerBio,
   });
 
   factory PodcastEpisode.fromJson(Map<String, dynamic> json) {
@@ -203,6 +209,12 @@ class PodcastEpisode {
           ? _double(json['compression_ratio'])
           : null,
       compressionStatus: json['compression_status'] as String?,
+      speakerName: json['speakerName'] as String? ??
+          json['speaker_name'] as String?,
+      speakerImage: json['speakerImage'] as String? ??
+          json['speaker_image'] as String?,
+      speakerBio: json['speakerBio'] as String? ??
+          json['speaker_bio'] as String?,
     );
   }
 
@@ -227,6 +239,9 @@ class PodcastEpisode {
       'compressedFileSize': compressedFileSize,
       'compressionRatio': compressionRatio,
       'compressionStatus': compressionStatus,
+      'speakerName': speakerName,
+      'speakerImage': speakerImage,
+      'speakerBio': speakerBio,
     };
   }
 }

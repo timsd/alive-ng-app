@@ -52,6 +52,12 @@ Map<String, dynamic> podcastEpisodePayload(PodcastEpisode episode) {
     'transcript': episode.transcript,
     if (episode.notes != null && episode.notes!.isNotEmpty)
       'notes': episode.notes,
+    if (episode.speakerName != null && episode.speakerName!.trim().isNotEmpty)
+      'speaker_name': episode.speakerName!.trim(),
+    if (episode.speakerImage != null && episode.speakerImage!.trim().isNotEmpty)
+      'speaker_image': episode.speakerImage!.trim(),
+    if (episode.speakerBio != null && episode.speakerBio!.trim().isNotEmpty)
+      'speaker_bio': episode.speakerBio!.trim(),
   };
 }
 
@@ -93,6 +99,8 @@ class PodcastEpisodeFormDialog extends StatefulWidget {
 class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
+  final _speakerNameController = TextEditingController();
+  final _speakerBioController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _durationController = TextEditingController();
   final _audioContentController = TextEditingController();
@@ -102,6 +110,9 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
   DateTime _publishDate = DateTime.now();
   Uint8List? _audioBytes;
   String? _audioFileName;
+  Uint8List? _speakerImageBytes;
+  String? _speakerImageFileName;
+  String? _speakerImageUrl;
   String? _pendingEpisodeId;
   String? _uploadedAudioUrl;
   bool _isUploading = false;
@@ -118,6 +129,12 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
         DateTime.now().millisecondsSinceEpoch.toString();
     if (widget.episode != null) {
       _titleController.text = widget.episode!.title;
+      _speakerNameController.text =
+          (widget.episode!.speakerName ?? '').trim().isNotEmpty
+              ? widget.episode!.speakerName!.trim()
+              : widget.podcast.host;
+      _speakerBioController.text = widget.episode!.speakerBio ?? '';
+      _speakerImageUrl = widget.episode!.speakerImage;
       _descriptionController.text = widget.episode!.description;
       _durationController.text = widget.episode!.duration;
       _publishDate = widget.episode!.publishDate;
@@ -128,18 +145,37 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
       _notesController.text = widget.episode!.notes ?? '';
       _transcriptController.text = widget.episode!.transcript ?? '';
       _autoTranscribeOnSave = _transcriptController.text.trim().isEmpty;
+    } else {
+      _speakerNameController.text = widget.podcast.host;
     }
   }
 
   @override
   void dispose() {
     _titleController.dispose();
+    _speakerNameController.dispose();
+    _speakerBioController.dispose();
     _descriptionController.dispose();
     _durationController.dispose();
     _audioContentController.dispose();
     _notesController.dispose();
     _transcriptController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickSpeakerPhoto() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    if (file.bytes == null || file.bytes!.isEmpty) return;
+    setState(() {
+      _speakerImageBytes = file.bytes;
+      _speakerImageFileName = file.name;
+    });
   }
 
   Future<void> _pickAudioFile() async {
@@ -302,7 +338,26 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
         storageService: storageService,
       );
 
+      String? finalSpeakerImage = _speakerImageUrl;
+      if (_speakerImageBytes != null && _speakerImageFileName != null) {
+        final safeImg = _speakerImageFileName!.replaceAll(
+          RegExp(r'[^a-zA-Z0-9._-]'),
+          '_',
+        );
+        final ext = safeImg.split('.').last.toLowerCase();
+        final imgMime = ext == 'png'
+            ? 'image/png'
+            : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+        finalSpeakerImage = await storageService.uploadFile(
+          'podcast_media/${widget.podcast.id}/speakers/${episodeId}_$safeImg',
+          _speakerImageBytes!,
+          contentType: imgMime,
+        );
+      }
+
       final manualTranscript = _transcriptController.text.trim();
+      final speakerName = _speakerNameController.text.trim();
+      final speakerBio = _speakerBioController.text.trim();
       final episode = PodcastEpisode(
         id: episodeId,
         title: _titleController.text.trim(),
@@ -316,6 +371,9 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
         localPath: null,
         transcript: manualTranscript.isEmpty ? null : manualTranscript,
         notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        speakerName: speakerName.isEmpty ? null : speakerName,
+        speakerImage: (finalSpeakerImage ?? '').trim().isEmpty ? null : finalSpeakerImage!.trim(),
+        speakerBio: speakerBio.isEmpty ? null : speakerBio,
       );
 
       await contentService.upsertDocument(
@@ -503,11 +561,95 @@ class _PodcastEpisodeFormDialogState extends State<PodcastEpisodeFormDialog> {
                       TextFormField(
                         controller: _descriptionController,
                         decoration: const InputDecoration(
-                          labelText: 'Description',
+                          labelText: 'Session / Message Description',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.description),
                         ),
                         maxLines: 3,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Speaker / Preacher Details (for Retreats & Conferences with multiple speakers)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 26,
+                                  backgroundImage: _speakerImageBytes != null
+                                      ? MemoryImage(_speakerImageBytes!)
+                                      : (_speakerImageUrl != null &&
+                                              _speakerImageUrl!.isNotEmpty
+                                          ? NetworkImage(_speakerImageUrl!)
+                                              as ImageProvider
+                                          : null),
+                                  child: (_speakerImageBytes == null &&
+                                          (_speakerImageUrl == null ||
+                                              _speakerImageUrl!.isEmpty))
+                                      ? const Icon(Icons.person_rounded)
+                                      : null,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Speaker / Preacher',
+                                        style: TextStyle(fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _speakerImageFileName ??
+                                            (_speakerImageUrl != null &&
+                                                    _speakerImageUrl!.isNotEmpty
+                                                ? 'Speaker photo attached'
+                                                : 'Optional speaker photo for retreats & conferences'),
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _isUploading ? null : _pickSpeakerPhoto,
+                                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                                  label: const Text('Photo'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _speakerNameController,
+                              decoration: const InputDecoration(
+                                labelText: 'Speaker Name',
+                                hintText: 'e.g. Pastor John Doe',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.record_voice_over_outlined),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _speakerBioController,
+                              decoration: const InputDecoration(
+                                labelText: 'Short Speaker Bio / Role (optional)',
+                                hintText: 'e.g. Guest Speaker, ALIVE Nigeria Director',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.badge_outlined),
+                              ),
+                              maxLines: 2,
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
 

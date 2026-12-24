@@ -649,50 +649,122 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
                                 final isCurrent = _audioService.isCurrentEpisode(episode);
                                 final isPlaying = isCurrent && _audioService.isPlaying;
 
+                                final speakerImg = (episodeModel.speakerImage ?? '').trim();
+                                final speakerName = (episodeModel.speakerName ?? '').trim();
+                                final speakerBio = (episodeModel.speakerBio ?? '').trim();
+                                final effectiveCover = speakerImg.isNotEmpty
+                                    ? speakerImg
+                                    : podcast.coverImage;
+
                                 return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 4),
                                   leading: InkWell(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(24),
                                     onTap: () {
                                       if (isPlaying) {
                                         _audioService.pause();
                                       } else if (isCurrent) {
                                         _audioService.resume();
                                       } else {
-                                        _playEpisode(context, episode, coverImage: podcast.coverImage);
+                                        _playEpisode(context, episode,
+                                            coverImage: effectiveCover);
                                       }
                                     },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 200),
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: isPlaying
-                                            ? Theme.of(context).colorScheme.primary
-                                            : Theme.of(context)
-                                                .colorScheme
-                                                .primary
-                                                .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Icon(
-                                        isPlaying
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
-                                        color: isPlaying
-                                            ? Theme.of(context).colorScheme.onPrimary
-                                            : Theme.of(context).colorScheme.primary,
-                                      ),
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        if (speakerImg.isNotEmpty)
+                                          CircleAvatar(
+                                            radius: 23,
+                                            backgroundImage:
+                                                NetworkImage(speakerImg),
+                                          )
+                                        else
+                                          AnimatedContainer(
+                                            duration:
+                                                const Duration(milliseconds: 200),
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: isPlaying
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                      .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                        Container(
+                                          width: speakerImg.isNotEmpty ? 26 : 44,
+                                          height: speakerImg.isNotEmpty ? 26 : 44,
+                                          decoration: speakerImg.isNotEmpty
+                                              ? BoxDecoration(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.52),
+                                                  shape: BoxShape.circle,
+                                                )
+                                              : null,
+                                          child: Icon(
+                                            isPlaying
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            size: speakerImg.isNotEmpty ? 18 : 24,
+                                            color: speakerImg.isNotEmpty
+                                                ? Colors.white
+                                                : (isPlaying
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .onPrimary
+                                                    : Theme.of(context)
+                                                        .colorScheme
+                                                        .primary),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   title: Text(
                                     episodeModel.title,
                                     style: TextStyle(
-                                      fontWeight: isPlaying ? FontWeight.bold : FontWeight.w500,
-                                      color: isPlaying ? Theme.of(context).colorScheme.primary : null,
+                                      fontWeight: isPlaying
+                                          ? FontWeight.bold
+                                          : FontWeight.w600,
+                                      color: isPlaying
+                                          ? Theme.of(context).colorScheme.primary
+                                          : null,
                                     ),
                                   ),
-                                  subtitle: Text(
-                                      '${episodeModel.duration} • ${episodeModel.publishDate.toIso8601String().split('T').first}'),
+                                  subtitle: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (speakerName.isNotEmpty)
+                                        Text(
+                                          speakerBio.isNotEmpty
+                                              ? '$speakerName • $speakerBio'
+                                              : speakerName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                          ),
+                                        ),
+                                      Text(
+                                        '${episodeModel.duration} • ${episodeModel.publishDate.toIso8601String().split('T').first}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
                                   trailing: Builder(
                                     builder: (buttonContext) => IconButton(
                                       icon: const Icon(Icons.more_vert),
@@ -1126,8 +1198,15 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen>
       'notes': episode.notes,
       'downloadDate': '',
       'category': podcast?.categoryDisplayName ?? '',
-      'coverImage': podcast?.coverImage ?? '',
-      'cover_image': podcast?.coverImage ?? '',
+      'coverImage': (episode.speakerImage?.trim().isNotEmpty == true)
+          ? episode.speakerImage!.trim()
+          : (podcast?.coverImage ?? ''),
+      'cover_image': (episode.speakerImage?.trim().isNotEmpty == true)
+          ? episode.speakerImage!.trim()
+          : (podcast?.coverImage ?? ''),
+      'speakerName': episode.speakerName ?? podcast?.host ?? '',
+      'speakerImage': episode.speakerImage ?? '',
+      'speakerBio': episode.speakerBio ?? '',
     };
   }
 
