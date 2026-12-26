@@ -269,40 +269,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
-  Future<void> _loadMessages() async {
-    if (_selectedChannel == null) return;
-
-    try {
-      setState(() {
-        _isLoadingMessages = true;
-      });
-
-      final messages =
-          await _chatService.getChannelMessages(_selectedChannel!.id);
-
-      setState(() {
-        _messages = messages;
-        _isLoadingMessages = false;
-      });
-
-      // Scroll to bottom
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
-      });
-    } catch (e) {
-      setState(() {
-        _isLoadingMessages = false;
-      });
-      _showError('Messages could not be loaded. Please try again.');
-    }
-  }
-
   Future<void> _sendMessage(String content, {String? replyToId}) async {
     if (_selectedChannel == null || content.trim().isEmpty) return;
 

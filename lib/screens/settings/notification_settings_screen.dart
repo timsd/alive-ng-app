@@ -75,7 +75,7 @@ class _NotificationSettingsScreenState extends ConsumerState<NotificationSetting
         await _syncReminderSchedules(settings);
       }
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });

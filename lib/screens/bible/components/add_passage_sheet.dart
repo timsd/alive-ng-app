@@ -207,7 +207,7 @@ class _AddPassageSheetState extends State<AddPassageSheet> {
 
   void _submit() {
     final entry = VersePackEntry(
-      id: 'vp_${DateTime.now().millisecondsSinceEpoch}_${_selectedBook.toLowerCase().replaceAll(' ', '_')}_${_selectedChapter}_$_startVerse\_$_endVerse',
+      id: 'vp_${DateTime.now().millisecondsSinceEpoch}_${_selectedBook.toLowerCase().replaceAll(' ', '_')}_${_selectedChapter}_${_startVerse}_$_endVerse',
       book: _selectedBook,
       chapter: _selectedChapter,
       startVerse: _startVerse,

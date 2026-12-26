@@ -148,7 +148,7 @@ class VersePackEntry {
 
   /// Unique canonical key for deduplication across packs and devices.
   String get canonicalKey =>
-      '${book.toLowerCase().trim()}_$chapter\_$startVerse\_$endVerse';
+      '${book.toLowerCase().trim()}_${chapter}_${startVerse}_$endVerse';
 
   VersePackEntry copyWith({
     PassageMasteryStatus? status,
@@ -185,7 +185,7 @@ class VersePackEntry {
     final end = (json['endVerse'] as num?)?.toInt() ?? start;
     return VersePackEntry(
       id: json['id'] as String? ??
-          '${json['book']}_${json['chapter']}_$start\_$end',
+          '${json['book']}_${json['chapter']}_${start}_$end',
       book: json['book'] as String? ?? 'John',
       chapter: (json['chapter'] as num?)?.toInt() ?? 1,
       startVerse: start,
