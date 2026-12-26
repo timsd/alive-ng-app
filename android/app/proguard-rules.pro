@@ -9,6 +9,7 @@
 # Android 14+ media projection FGS: keep dedicated class intact so R8 never
 # outlines its startForeground call into unrelated synthetic classes.
 -keep class com.alive.alivengandroidapp.MediaProjectionForegroundService { *; }
+-keep class com.alive.alivengandroidapp.DailyVerseWidgetProvider { *; }
 
 # flutter_local_notifications / workmanager style plugins that use reflection.
 -keep class com.dexterous.** { *; }

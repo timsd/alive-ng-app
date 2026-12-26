@@ -174,9 +174,26 @@ export default async ({ req, res, log, error }) => {
       }
     };
 
-    // Core profile & settings rows
+    // Core profile & settings rows (including any orphan profile row matching the deleted email)
     await deleteDocSafe(usersColId, targetId);
     await deleteDocSafe('notification_settings', targetId);
+    if (memberEmail) {
+      try {
+        const qEmail = encodeURIComponent(JSON.stringify({ method: 'equal', attribute: 'email', values: [memberEmail.toLowerCase()] }));
+        const lEmail = encodeURIComponent(JSON.stringify({ method: 'limit', values: [25] }));
+        const rEmail = await fetch(
+          `${endpoint}/databases/${dbId}/collections/${usersColId}/documents?queries[]=${qEmail}&queries[]=${lEmail}`,
+          { headers: authHeaders },
+        );
+        if (rEmail.ok) {
+          const emailData = await rEmail.json();
+          const emailDocs = Array.isArray(emailData.documents) ? emailData.documents : [];
+          for (const doc of emailDocs) {
+            if (doc?.$id) await deleteDocSafe(usersColId, doc.$id);
+          }
+        }
+      } catch (_) {}
+    }
 
     // Purge user-owned records across all personal collections (preserving org_office_holders)
     await Promise.allSettled([

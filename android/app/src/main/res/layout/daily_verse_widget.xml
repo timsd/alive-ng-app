@@ -89,27 +89,22 @@
     </LinearLayout>
 
     <!-- TICKET PERFORATION DIVIDER ALIGNED WITH TRANSPARENT SEMICIRCLE NOTCHES -->
+    <!-- NOTE: Android RemoteViews forbids plain <View>; use margins on <ImageView> instead. -->
     <LinearLayout
         android:layout_width="16dp"
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <View
-            android:layout_width="16dp"
-            android:layout_height="9dp" />
-
         <ImageView
             android:layout_width="4dp"
             android:layout_height="0dp"
+            android:layout_marginTop="9dp"
+            android:layout_marginBottom="9dp"
             android:layout_weight="1"
             android:contentDescription="@null"
             android:scaleType="fitXY"
             android:src="@drawable/ticket_perforation_line" />
-
-        <View
-            android:layout_width="16dp"
-            android:layout_height="9dp" />
     </LinearLayout>
 
     <!-- RIGHT COMPACT STUB: Digital Clock (Top) + Date (Bottom) -->

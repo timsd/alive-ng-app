@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/appwrite_backend_config.dart';
 import 'always_on_api_client.dart';
 import 'appwrite_client.dart';
+import '../utils/appwrite_cookie_cleaner.dart';
 import '../utils/appwrite_upsert_helper.dart';
 import '../utils/web_launch_params.dart';
 import '../utils/web_redirect.dart';
@@ -200,9 +201,7 @@ class AppwriteAuthService {
       // No active session (e.g. user_unauthorized) is fine — log for diagnosis.
       debugPrint('Pre-auth session cleanup (non-fatal): $e');
     }
-    if (kIsWeb) {
-      clearAppwriteCookieFallback();
-    }
+    await clearLocalAppwriteCookies(appwriteClient);
   }
 
   Future<void> verifyAndSyncAdminRights(String userId) async {
@@ -404,9 +403,7 @@ class AppwriteAuthService {
     _sharedCurrentUser = null;
     AlwaysOnApiClient.instance.clearAuthCache();
 
-    if (kIsWeb) {
-      clearAppwriteCookieFallback();
-    }
+    await clearLocalAppwriteCookies(appwriteClient);
 
     // 1. Flush in-memory role & profile cache
     try {
@@ -495,6 +492,13 @@ class AppwriteAuthService {
     }
     _sharedCurrentUser = null;
     AlwaysOnApiClient.instance.clearAuthCache();
+    await clearLocalAppwriteCookies(appwriteClient);
+    if (!kIsWeb) {
+      try {
+        await _ensureGoogleSignInInitialized();
+        await GoogleSignIn.instance.signOut().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
     // Clear cached sign-in hint so a deleted account's email is not retained on /auth.
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -743,12 +747,13 @@ class AppwriteAuthService {
           throw Exception('Google authentication did not return a session token.');
         }
 
-        // Clear any stale current session before activating the new Google session
+        // Clear any stale session & local cookie jar before activating the new Google session
         try {
           await _account
               .deleteSession(sessionId: 'current')
               .timeout(const Duration(seconds: 5));
         } catch (_) {}
+        await clearLocalAppwriteCookies(appwriteClient);
 
         await _account
             .createSession(userId: userId, secret: secret)
@@ -796,34 +801,42 @@ class AppwriteAuthService {
           'Google sign-in could not be completed. Please try again.',
         );
       }
-      // Clear any stale current session before activating the new Google session
+      // Clear any stale session & local cookie jar before activating the new Google session
       try {
         await _account
             .deleteSession(sessionId: 'current')
             .timeout(const Duration(seconds: 5));
       } catch (_) {}
+      await clearLocalAppwriteCookies(appwriteClient);
       await _account
           .createSession(userId: userId, secret: secret)
           .timeout(const Duration(seconds: 15));
     }
 
-    // Retry _account.get() briefly so Android's CookieJar finishes flushing
-    // the freshly created Appwrite session before profile sync.
+    // Give package:appwrite's fire-and-forget CookieManager._saveCookies() a
+    // brief moment to finish writing PersistCookieJar to disk, then retry
+    // _account.get() with backoff before syncing profile data.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     models.User? user;
-    for (var attempt = 0; attempt < 3; attempt++) {
+    Object? lastGetError;
+    for (var attempt = 0; attempt < 4; attempt++) {
       try {
         user = await _account.get().timeout(const Duration(seconds: 10));
         _sharedCurrentUser = user;
         break;
       } catch (e) {
-        if (attempt < 2) {
-          await Future<void>.delayed(Duration(milliseconds: 250 * (attempt + 1)));
+        lastGetError = e;
+        if (attempt < 3) {
+          await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
         } else {
-          debugPrint('Post-Google-session _account.get() note: $e');
+          debugPrint('Post-Google-session _account.get() failed: $e');
         }
       }
     }
     user ??= await getCurrentUser();
+    if (user == null && lastGetError != null) {
+      throw Exception('Google sign-in session could not be verified: $lastGetError');
+    }
     if (user != null) {
       try {
         await verifyAndSyncAdminRights(user.$id);

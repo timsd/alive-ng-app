@@ -117,6 +117,12 @@ export default async ({ req, res, log, error }) => {
     const existing = await users.list([Query.equal('email', [profile.email]), Query.limit(1)]);
     if (existing.users && existing.users.length > 0) {
       user = existing.users[0];
+      if (user.status === false) {
+        return res.json(
+          { error: 'This account has been disabled. Please contact support.' },
+          403,
+        );
+      }
       if (!user.emailVerification) {
         // Prevent pre-account takeover: if an unverified account was pre-created
         // with this email before the real owner signed in via Google, invalidate
