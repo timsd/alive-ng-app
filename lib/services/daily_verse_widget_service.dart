@@ -69,7 +69,7 @@ class DailyVerseWidgetService {
       await prefs.setString(_cachedTranslationKey, safeTranslation);
     } catch (_) {}
 
-    if (!isAndroidMobile) return;
+    if (!isMobilePlatform) return;
     try {
       await _channel.invokeMethod<bool>('updateWidgetData', {
         'verse': trimmedVerse,

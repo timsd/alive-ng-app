@@ -63,12 +63,18 @@
 	<!-- Photo library permission -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app needs photo library access to select images for profile pictures and prayer requests.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>This app saves donation receipts and ministry media to your photo library when you request it.</string>
 	
 	<!-- Microphone & Speech Recognition permissions -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app needs microphone access for Bible verse recitation, meeting audio, and voice transcription.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>This app uses speech recognition for the Bible memorization recitation game and live meeting transcription.</string>
+	
+	<!-- Local Network (LiveKit / WebRTC meeting audio & video) -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>This app uses the local network to deliver low-latency audio and video during ALIVE Meet sessions.</string>
 	
 	<!-- Face ID / Biometric authentication permission -->
 	<key>NSFaceIDUsageDescription</key>
@@ -82,9 +88,29 @@
 	<key>NSContactsUsageDescription</key>
 	<string>This app needs contacts access to help you connect with other ministry members.</string>
 	
-	<!-- Calendar permission -->
+	<!-- Calendar permissions (iOS 16 & iOS 17+) -->
 	<key>NSCalendarsUsageDescription</key>
 	<string>This app needs calendar access to add ministry events and reminders.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>This app needs calendar access to add scheduled ALIVE meetings and ministry events to your calendar.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>This app needs calendar access to add and manage ministry events and scheduled ALIVE meetings.</string>
+
+	<!-- Deep Linking & Sibling App URL Schemes -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+		<string>mailto</string>
+		<string>tel</string>
+		<string>whatsapp</string>
+		<string>alivemeet</string>
+		<string>disciplepath</string>
+		<string>wonderjunction</string>
+		<string>keepersofthekingdom</string>
+	</array>
 	
 	<!-- Notifications & Background Audio -->
 	<key>UIBackgroundModes</key>
