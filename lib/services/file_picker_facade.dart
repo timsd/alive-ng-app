@@ -113,17 +113,6 @@ class FilePicker {
     return FilePickerResult(converted);
   }
 
-  Future<String?> getDirectoryPath({
-    String? dialogTitle,
-    bool lockParentWindow = false,
-    String? initialDirectory,
-  }) {
-    return fp.FilePicker.getDirectoryPath(
-      dialogTitle: dialogTitle,
-      initialDirectory: initialDirectory,
-    );
-  }
-
   Future<bool?> clearTemporaryFiles() async {
     await fp.FilePicker.clearTemporaryFiles();
     return true;

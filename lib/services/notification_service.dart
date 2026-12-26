@@ -462,7 +462,9 @@ class NotificationService {
 
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-    // Listen for token refreshes
+    // Listen for FCM device token refreshes (required by Appwrite FCM push provider;
+    // Firebase's newer register()/onRegistered uses FID which is disabled on mobile by default).
+    // ignore: deprecated_member_use
     fcm.onTokenRefresh.listen((newToken) async {
       _logger.info('FCM token refreshed');
       _currentToken = newToken;
@@ -619,6 +621,8 @@ class NotificationService {
 
       String? token = _currentToken;
       if (token == null || token.isEmpty || force) {
+        // Appwrite FCM provider requires the FCM registration token (not FID).
+        // ignore: deprecated_member_use
         token = await fcm.getToken();
       }
       if (token != null && token.isNotEmpty) {
