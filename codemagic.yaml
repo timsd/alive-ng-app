@@ -1,0 +1,71 @@
+workflows:
+  ios-testflight:
+    name: ALIVE Nigeria iOS (TestFlight / App Store)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: alive_app_store_connect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.alive.alivengiosapp
+      groups:
+        - alive_production_env
+      vars:
+        BUNDLE_ID: com.alive.alivengiosapp
+        XCODE_WORKSPACE: ios/Runner.xcworkspace
+        XCODE_SCHEME: Runner
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Build iOS IPA for App Store / TestFlight
+        script: |
+          if [ -n "${FLUTTER_BUILD_ARGS:-}" ]; then
+            flutter build ipa --release \
+              $FLUTTER_BUILD_ARGS \
+              --build-name=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1) \
+              --build-number=$(($(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" 2>/dev/null || echo 36) + 1)) \
+              --export-options-plist=/Users/builder/export_options.plist
+          else
+            flutter build ipa --release \
+              --build-name=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1) \
+              --build-number=$(($(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" 2>/dev/null || echo 36) + 1)) \
+              --export-options-plist=/Users/builder/export_options.plist
+          fi
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
+  ios-unsigned-smoke:
+    name: ALIVE Nigeria iOS (Unsigned Compile Verification)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Build unsigned iOS release bundle (verifies Xcode + Pods + Dart)
+        script: flutter build ios --release --no-codesign
+    artifacts:
+      - /tmp/xcodebuild_logs/*.log
